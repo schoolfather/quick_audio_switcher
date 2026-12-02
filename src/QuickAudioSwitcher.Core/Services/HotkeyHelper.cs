@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows.Input;
 using QuickAudioSwitcher.Core.Models;
 
 namespace QuickAudioSwitcher.Core.Services
@@ -24,104 +23,25 @@ namespace QuickAudioSwitcher.Core.Services
             "Ctrl+Shift+Esc"
         };
 
-        public static string? NormalizeKey(Key key, Key systemKey)
+        public static string? NormalizeVirtualKey(int virtualKey)
         {
-            Key target = key == Key.System ? systemKey : key;
-            if (target == Key.ImeProcessed)
-            {
-                target = systemKey != Key.None ? systemKey : target;
-            }
-
-            // Letters A-Z
-            if (target >= Key.A && target <= Key.Z)
-            {
-                return target.ToString();
-            }
-
-            // Digits 0-9 (top row)
-            if (target >= Key.D0 && target <= Key.D9)
-            {
-                return ((int)target - (int)Key.D0).ToString();
-            }
-
-            // Numpad 0-9
-            if (target >= Key.NumPad0 && target <= Key.NumPad9)
-            {
-                return target.ToString();
-            }
-
-            // Function keys F1-F24
-            if (target >= Key.F1 && target <= Key.F24)
-            {
-                return target.ToString();
-            }
-
-            // Arrow keys
-            if (target == Key.Up) return "Up";
-            if (target == Key.Down) return "Down";
-            if (target == Key.Left) return "Left";
-            if (target == Key.Right) return "Right";
-
-            // Media keys
-            if (target == Key.MediaPlayPause) return "MediaPlayPause";
-            if (target == Key.MediaStop) return "MediaStop";
-            if (target == Key.MediaNextTrack) return "MediaNextTrack";
-            if (target == Key.MediaPreviousTrack) return "MediaPreviousTrack";
-            if (target == Key.VolumeMute) return "VolumeMute";
-            if (target == Key.VolumeDown) return "VolumeDown";
-            if (target == Key.VolumeUp) return "VolumeUp";
-
-            // Special / Navigation keys
-            return target switch
-            {
-                Key.Space => "Space",
-                Key.Tab => "Tab",
-                Key.Return => "Enter",
-                Key.PageUp => "PageUp",
-                Key.PageDown => "PageDown",
-                Key.End => "End",
-                Key.Home => "Home",
-                Key.Insert => "Insert",
-                Key.Pause => "Pause",
-                Key.Capital => "Capital",
-                Key.Multiply => "Multiply",
-                Key.Add => "Add",
-                Key.Subtract => "Subtract",
-                Key.Decimal => "Decimal",
-                Key.Divide => "Divide",
-                _ => null
-            };
+            if (virtualKey <= 0) return null;
+            return VirtualKeyMap.NormalizeVirtualKey((uint)virtualKey);
         }
 
-        public static bool IsModifierKey(Key key)
+        public static bool IsModifierVirtualKey(int virtualKey)
         {
-            return key is Key.LeftCtrl or Key.RightCtrl
-                       or Key.LeftAlt or Key.RightAlt or Key.System
-                       or Key.LeftShift or Key.RightShift
-                       or Key.LWin or Key.RWin;
+            if (virtualKey <= 0) return false;
+            return VirtualKeyMap.IsModifierVirtualKey((uint)virtualKey);
         }
 
-        public static List<string> ExtractModifiers(ModifierKeys modifiers, bool isLWinDown = false, bool isRWinDown = false)
+        public static List<string> ExtractModifiers(bool ctrl, bool alt, bool shift, bool win)
         {
             var list = new List<string>(4);
-
-            if ((modifiers & ModifierKeys.Control) != 0)
-            {
-                list.Add("Ctrl");
-            }
-            if ((modifiers & ModifierKeys.Alt) != 0)
-            {
-                list.Add("Alt");
-            }
-            if ((modifiers & ModifierKeys.Shift) != 0)
-            {
-                list.Add("Shift");
-            }
-            if ((modifiers & ModifierKeys.Windows) != 0 || isLWinDown || isRWinDown)
-            {
-                list.Add("Win");
-            }
-
+            if (ctrl) list.Add("Ctrl");
+            if (alt) list.Add("Alt");
+            if (shift) list.Add("Shift");
+            if (win) list.Add("Win");
             return list;
         }
 

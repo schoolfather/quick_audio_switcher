@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Windows;
+using QuickAudioSwitcher.Core;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
 using Windows.Services.Store;
@@ -13,12 +14,13 @@ namespace QuickAudioSwitcher.Services
         int SuccessfulActionsCount { get; }
         bool HasPromptedReview { get; }
         void RecordAction();
+        Task RequestReviewNowAsync();
         void OpenStoreReviewPage();
     }
 
     /// <summary>
-    /// Asks for a Store rating at most once, and only after the user has clearly gotten value from the app
-    /// (enough successful actions AND several days of use).
+    /// Asks for a Store rating at most once, either via the 5-switch Dynamic Island prompt
+    /// (<see cref="RequestReviewNowAsync"/>) or the legacy action threshold.
     ///
     /// Uses the system Rate &amp; Review dialog (StoreContext.RequestRateAndReviewAppAsync): it is localized by
     /// Windows, neutral (no "please give 5 stars", which Store policy treats as rating manipulation), and
@@ -26,9 +28,38 @@ namespace QuickAudioSwitcher.Services
     /// </summary>
     public class StoreReviewService : IStoreReviewService
     {
-        public const string ProductId = "9PC7TTDCCN2V";
+        public const string ProductId = StoreConstants.ProductId;
+        public const int DeviceSwitchesThreshold = 5;
+        public const int MinDistinctUsageDays = 2;
+        public const int ReviewCooldownDays = 60;
         public const int ActionsThreshold = 30;
         public static readonly TimeSpan MinimumUsage = TimeSpan.FromDays(3);
+
+        /// <summary>
+        /// Strict Prompt 3 eligibility check for requesting a native Microsoft Store rating dialog.
+        /// Pure and deterministic for unit testing.
+        /// </summary>
+        public static bool ShouldRequestReview(AppSettings settings, bool isFullscreen, bool isNotchExpanded, DateTime utcNow)
+        {
+            if (settings?.General == null) return false;
+            if (isFullscreen || isNotchExpanded) return false;
+
+            var general = settings.General;
+            if (general.LastSessionCrashed) return false;
+            if (general.DeviceSwitchCount < DeviceSwitchesThreshold) return false;
+            if ((general.DistinctUsageDays?.Count ?? 0) < MinDistinctUsageDays) return false;
+
+            if (general.LastReviewPromptUtc.HasValue &&
+                (utcNow - general.LastReviewPromptUtc.Value).TotalDays < ReviewCooldownDays)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        public static bool ShouldPromptRating(int deviceSwitchCount, bool hasPromptedStoreReview, bool hasDismissedRatingPrompt)
+            => deviceSwitchCount >= DeviceSwitchesThreshold && !hasPromptedStoreReview && !hasDismissedRatingPrompt;
 
         private readonly SettingsManager _settingsManager;
         private readonly object _lock = new();
@@ -65,7 +96,9 @@ namespace QuickAudioSwitcher.Services
                     SaveState();
                 }
 
+                bool dismissed = _settingsManager.CurrentSettings.General?.HasDismissedRatingPrompt == true;
                 shouldPrompt = !HasPromptedReview
+                               && !dismissed
                                && !_promptInFlight
                                && SuccessfulActionsCount >= ActionsThreshold
                                && DateTime.UtcNow - _firstRunUtc >= MinimumUsage
@@ -76,6 +109,55 @@ namespace QuickAudioSwitcher.Services
             if (shouldPrompt)
             {
                 Application.Current?.Dispatcher?.BeginInvoke(async () => await PromptAsync());
+            }
+        }
+
+        /// <summary>
+        /// Launches the native Microsoft Store in-app Rate &amp; Review dialog (<c>StoreContext.RequestRateAndReviewAppAsync</c>)
+        /// and persists <c>GeneralSettings.LastReviewPromptUtc</c> so the 60-day cooldown is enforced.
+        /// </summary>
+        public async Task RequestReviewNowAsync()
+        {
+            lock (_lock)
+            {
+                if (_promptInFlight) return;
+                _promptInFlight = true;
+            }
+
+            try
+            {
+                bool succeeded = false;
+                if (StoreLicenseService.IsRunningPackaged())
+                {
+                    IntPtr owner = StoreWindowInterop.ResolveOwnerWindow();
+                    var context = StoreWindowInterop.CreateContextForUi(owner);
+                    StoreRateAndReviewResult result = await context.RequestRateAndReviewAppAsync();
+                    DiagnosticLogger.Instance.LogInfo($"[StoreReviewService] RequestReviewNowAsync result: {result.Status}");
+                    succeeded = result.Status is StoreRateAndReviewStatus.Succeeded or StoreRateAndReviewStatus.CanceledByUser;
+                }
+                else
+                {
+                    DiagnosticLogger.Instance.LogInfo("[StoreReviewService] Unpackaged run; skipping StoreContext.RequestRateAndReviewAppAsync.");
+                }
+
+                if (succeeded)
+                {
+                    lock (_lock)
+                    {
+                        HasPromptedReview = true;
+                        _settingsManager.CurrentSettings.General.LastReviewPromptUtc = DateTime.UtcNow;
+                        SaveState();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // M-8: Do NOT persist HasPromptedReview / LastReviewPromptUtc on failure so transient errors don't burn the 60-day cooldown.
+                DiagnosticLogger.Instance.LogError("[StoreReviewService] RequestReviewNowAsync failed", ex);
+            }
+            finally
+            {
+                lock (_lock) { _promptInFlight = false; }
             }
         }
 
@@ -94,10 +176,14 @@ namespace QuickAudioSwitcher.Services
                 StoreRateAndReviewResult result = await context.RequestRateAndReviewAppAsync();
                 DiagnosticLogger.Instance.LogInfo($"[StoreReviewService] Rate & review result: {result.Status}");
 
-                lock (_lock)
+                if (result.Status is StoreRateAndReviewStatus.Succeeded or StoreRateAndReviewStatus.CanceledByUser)
                 {
-                    HasPromptedReview = true; // once per install, whatever the user chose
-                    SaveState();
+                    lock (_lock)
+                    {
+                        HasPromptedReview = true;
+                        _settingsManager.CurrentSettings.General.LastReviewPromptUtc = DateTime.UtcNow;
+                        SaveState();
+                    }
                 }
             }
             catch (Exception ex)
@@ -115,14 +201,14 @@ namespace QuickAudioSwitcher.Services
         {
             try
             {
-                Process.Start(new ProcessStartInfo($"ms-windows-store://review/?ProductId={ProductId}") { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(StoreConstants.ReviewUri) { UseShellExecute = true });
             }
             catch (Exception ex)
             {
                 DiagnosticLogger.Instance.LogError("[StoreReviewService] Failed to open review URI", ex);
                 try
                 {
-                    Process.Start(new ProcessStartInfo($"https://apps.microsoft.com/detail/{ProductId}") { UseShellExecute = true });
+                    Process.Start(new ProcessStartInfo(StoreConstants.StoreWebUrl) { UseShellExecute = true });
                 }
                 catch (Exception inner)
                 {

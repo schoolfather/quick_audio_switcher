@@ -13,6 +13,7 @@ namespace QuickAudioSwitcher.ViewModels
         private readonly IAudioRoutingService? _routingService;
         private readonly ILicenseService? _licenseService;
         private readonly Action? _onRequestPaywall;
+        private readonly Func<bool>? _onTryConsumePerAppMixer;
         private float _volume;
         private bool _isMuted;
         private float _peakValue;
@@ -216,11 +217,13 @@ namespace QuickAudioSwitcher.ViewModels
         public FlyoutSessionViewModel(
             IAudioRoutingService? routingService = null,
             ILicenseService? licenseService = null,
-            Action? onRequestPaywall = null)
+            Action? onRequestPaywall = null,
+            Func<bool>? onTryConsumePerAppMixer = null)
         {
             _routingService = routingService;
             _licenseService = licenseService;
             _onRequestPaywall = onRequestPaywall;
+            _onTryConsumePerAppMixer = onTryConsumePerAppMixer;
         }
 
         public void UpdateAvailableDevices(IEnumerable<RoutingDeviceOption> devices, string? currentRouteDeviceId)
@@ -284,7 +287,11 @@ namespace QuickAudioSwitcher.ViewModels
 
             if (!option.IsSystemDefault && !string.IsNullOrEmpty(option.Id))
             {
-                if (_licenseService != null && !_licenseService.IsPro)
+                bool allowed = _onTryConsumePerAppMixer != null
+                    ? _onTryConsumePerAppMixer()
+                    : (_licenseService == null || _licenseService.IsPro || _licenseService.TryConsumeFreeUse(ProFeature.PerAppMixer));
+
+                if (!allowed)
                 {
                     _isUpdatingFromService = true;
                     try
@@ -295,7 +302,10 @@ namespace QuickAudioSwitcher.ViewModels
                     {
                         _isUpdatingFromService = false;
                     }
-                    _onRequestPaywall?.Invoke();
+                    if (_onTryConsumePerAppMixer == null)
+                    {
+                        _onRequestPaywall?.Invoke();
+                    }
                     return;
                 }
             }

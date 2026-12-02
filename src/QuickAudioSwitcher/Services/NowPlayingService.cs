@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using QuickAudioSwitcher.Core.Services;
@@ -28,6 +29,7 @@ namespace QuickAudioSwitcher.Services
 
         private readonly SemaphoreSlim _gate = new(1, 1);
         private readonly List<Subscription> _subscriptions = [];
+        private readonly ConditionalWeakTable<GlobalSystemMediaTransportControlsSession, string> _sessionKeys = new();
         private readonly object _stateLock = new();
         private GlobalSystemMediaTransportControlsSessionManager? _manager;
         private GlobalSystemMediaTransportControlsSession? _selected;
@@ -75,34 +77,61 @@ namespace QuickAudioSwitcher.Services
             if (nextId != null) _ = RefreshAsync();
         }
 
+        private string _lastLoggedSessionsKey = "";
+
         public async Task StartAsync()
         {
+            if (_disposed) return;
+            if (_manager != null)
+            {
+                await RefreshAsync();
+                return;
+            }
             if (_started) return;
             _started = true;
             try
             {
-                _manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+                var mgr = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+                if (_disposed || mgr == null)
+                {
+                    _started = false;
+                    return;
+                }
+                _manager = mgr;
                 _manager.SessionsChanged += (_, _) => _ = RefreshAsync();
                 _manager.CurrentSessionChanged += (_, _) => _ = RefreshAsync();
                 await RefreshAsync();
             }
             catch (Exception ex)
             {
+                _started = false; // Allow retry when Music tab opens or after Sleep/Resume
                 DiagnosticLogger.Instance.LogError("[NowPlaying] Media session manager unavailable", ex);
             }
         }
 
+        public async Task RefreshNowAsync()
+        {
+            if (_disposed) return;
+            if (_manager == null)
+            {
+                await StartAsync();
+                return;
+            }
+            await RefreshAsync();
+        }
+
         private void SyncSubscriptions(IReadOnlyList<GlobalSystemMediaTransportControlsSession> sessions)
         {
-            // Drop subscriptions for sessions that are gone, add the new ones.
+            // Compare by reference ONLY so recreated browser sessions (same SourceAppUserModelId, e.g. chrome.exe)
+            // always drop the stale session object and subscribe to the new live session.
             foreach (var sub in _subscriptions.ToList())
             {
-                if (sessions.Any(s => ReferenceEquals(s, sub.Session) || s.SourceAppUserModelId == sub.Session.SourceAppUserModelId)) continue;
+                if (sessions.Any(s => ReferenceEquals(s, sub.Session))) continue;
                 Unsubscribe(sub);
             }
             foreach (var session in sessions)
             {
-                if (_subscriptions.Any(s => s.Session.SourceAppUserModelId == session.SourceAppUserModelId)) continue;
+                if (_subscriptions.Any(s => ReferenceEquals(s.Session, session))) continue;
                 var sub = new Subscription
                 {
                     Session = session,
@@ -161,13 +190,33 @@ namespace QuickAudioSwitcher.Services
                 var sessions = _manager!.GetSessions();
                 SyncSubscriptions(sessions);
 
+                // Log session snapshot whenever the set of AUMID+PlaybackStatus changes for diagnostics.
+                var logKey = string.Join("|", sessions.Select(s =>
+                {
+                    string st = "?";
+                    try { st = s.GetPlaybackInfo()?.PlaybackStatus.ToString() ?? "?"; } catch { }
+                    return $"{s.SourceAppUserModelId}:{st}";
+                }));
+                if (!string.Equals(logKey, _lastLoggedSessionsKey, StringComparison.Ordinal))
+                {
+                    _lastLoggedSessionsKey = logKey;
+                    DiagnosticLogger.Instance.LogInfo($"[NowPlaying] SMTC sessions ({sessions.Count}): {(string.IsNullOrEmpty(logKey) ? "<none>" : logKey)}");
+                }
+
                 string? preferredId;
                 lock (_stateLock) preferredId = _preferredSessionId;
+
+                string KeyFor(GlobalSystemMediaTransportControlsSession s) =>
+                    _sessionKeys.GetValue(s, static sess => $"{sess.SourceAppUserModelId}#{Guid.NewGuid():N}");
 
                 GlobalSystemMediaTransportControlsSession? chosen = null;
                 if (!string.IsNullOrWhiteSpace(preferredId))
                 {
-                    chosen = sessions.FirstOrDefault(s => string.Equals(s.SourceAppUserModelId, preferredId, StringComparison.OrdinalIgnoreCase));
+                    chosen = sessions.FirstOrDefault(s => string.Equals(KeyFor(s), preferredId, StringComparison.Ordinal))
+                        ?? sessions.FirstOrDefault(s =>
+                            string.Equals(s.SourceAppUserModelId, preferredId, StringComparison.OrdinalIgnoreCase) &&
+                            s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                        ?? sessions.FirstOrDefault(s => string.Equals(s.SourceAppUserModelId, preferredId, StringComparison.OrdinalIgnoreCase));
                     if (chosen == null)
                     {
                         lock (_stateLock) _preferredSessionId = null;
@@ -178,17 +227,17 @@ namespace QuickAudioSwitcher.Services
                 {
                     var playing = sessions.FirstOrDefault(s =>
                         s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing);
-                    chosen = playing ?? _manager.GetCurrentSession();
+                    chosen = playing ?? _manager.GetCurrentSession() ?? sessions.FirstOrDefault();
                 }
 
                 lock (_stateLock) _selected = chosen;
 
-                // Collect summaries for multi-source switching (deduped by AUMID).
-                var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                // Collect summaries for ALL active SMTC sessions (distinct per live session instance, even if same AUMID).
                 foreach (var s in sessions)
                 {
-                    string id = s.SourceAppUserModelId ?? "";
-                    if (string.IsNullOrWhiteSpace(id) || !seenIds.Add(id)) continue;
+                    string aumid = s.SourceAppUserModelId ?? "";
+                    if (string.IsNullOrWhiteSpace(aumid)) continue;
+                    string key = KeyFor(s);
                     try
                     {
                         var spb = s.GetPlaybackInfo();
@@ -202,21 +251,33 @@ namespace QuickAudioSwitcher.Services
                         catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
 
                         if (string.IsNullOrWhiteSpace(sTitle) && !isPlaying && !ReferenceEquals(s, chosen)) continue;
-                        bool isSel = chosen != null && string.Equals(id, chosen.SourceAppUserModelId, StringComparison.OrdinalIgnoreCase);
-                        summaries.Add(new MediaSessionSummary(id, FriendlySource(id), sTitle, isPlaying, isSel));
+                        bool isSel = ReferenceEquals(s, chosen);
+                        summaries.Add(new MediaSessionSummary(key, FriendlySource(aumid), sTitle, isPlaying, isSel));
                     }
                     catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
                 }
 
                 if (chosen != null)
                 {
-                    var props = await chosen.TryGetMediaPropertiesAsync();
+                    GlobalSystemMediaTransportControlsSessionMediaProperties? props = null;
+                    try { props = await chosen.TryGetMediaPropertiesAsync(); }
+                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+
                     var pb = chosen.GetPlaybackInfo();
+                    string source = FriendlySource(chosen.SourceAppUserModelId);
                     string title = (props?.Title ?? "").Trim();
+                    bool isPlaying = pb?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+
+                    // If Chrome is actively Playing during a brief track/ad transition where Title is temporarily empty,
+                    // still show the active session instead of flashing "Nothing Playing".
+                    if (string.IsNullOrWhiteSpace(title) && isPlaying && !string.IsNullOrWhiteSpace(source))
+                    {
+                        title = source;
+                    }
+
                     if (!string.IsNullOrWhiteSpace(title) && pb != null)
                     {
                         string artist = (props?.Artist ?? "").Trim();
-                        string source = FriendlySource(chosen.SourceAppUserModelId);
 
                         // Timeline: where in the track we are (and when that was measured, to extrapolate).
                         TimeSpan duration = default, position = default;
@@ -237,18 +298,36 @@ namespace QuickAudioSwitcher.Services
                         // Fetch the cover only when the track changed (it is a stream read).
                         byte[]? art;
                         var previous = Current;
-                        if (previous != null && previous.Title == title && previous.Artist == artist && previous.SourceApp == source)
+                        if (previous != null && previous.Title == title && previous.Artist == artist && previous.SourceApp == source && previous.Art != null)
                             art = previous.Art;
                         else
                             art = await ReadArtAsync(props);
 
+                        bool canPlayPause = pb.Controls != null &&
+                            ((pb.Controls.IsPlayEnabled) || (pb.Controls.IsPauseEnabled) || (pb.Controls.IsPlayPauseToggleEnabled));
+                        bool canShuffle = pb.Controls?.IsShuffleEnabled ?? false;
+                        bool isShuffle = pb.IsShuffleActive ?? false;
+                        bool canRepeat = pb.Controls?.IsRepeatEnabled ?? false;
+                        var repeatMode = pb.AutoRepeatMode switch
+                        {
+                            Windows.Media.MediaPlaybackAutoRepeatMode.Track => MediaRepeatMode.Track,
+                            Windows.Media.MediaPlaybackAutoRepeatMode.List => MediaRepeatMode.List,
+                            _ => MediaRepeatMode.None
+                        };
+
                         info = new NowPlayingInfo(
                             title, artist, source,
-                            pb.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
+                            isPlaying,
                             pb.Controls?.IsPreviousEnabled ?? false,
                             pb.Controls?.IsNextEnabled ?? false,
                             art, duration, position, positionAt,
-                            (pb.Controls?.IsPlaybackPositionEnabled ?? false) && duration > TimeSpan.Zero);
+                            (pb.Controls?.IsPlaybackPositionEnabled ?? false) && duration > TimeSpan.Zero,
+                            canPlayPause,
+                            canShuffle,
+                            isShuffle,
+                            canRepeat,
+                            repeatMode,
+                            chosen.SourceAppUserModelId ?? "");
                     }
                 }
             }
@@ -358,6 +437,37 @@ namespace QuickAudioSwitcher.Services
         {
             try { if (Selected is { } s) await s.TrySkipPreviousAsync(); }
             catch (Exception ex) { DiagnosticLogger.Instance.LogError("[NowPlaying] Previous failed", ex); }
+        }
+
+        public async Task ToggleShuffleAsync()
+        {
+            try
+            {
+                if (Selected is not { } s) return;
+                var pb = s.GetPlaybackInfo();
+                if (pb?.Controls?.IsShuffleEnabled != true) return;
+                bool next = !(pb.IsShuffleActive ?? false);
+                await s.TryChangeShuffleActiveAsync(next);
+            }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogError("[NowPlaying] ToggleShuffle failed", ex); }
+        }
+
+        public async Task CycleRepeatAsync()
+        {
+            try
+            {
+                if (Selected is not { } s) return;
+                var pb = s.GetPlaybackInfo();
+                if (pb?.Controls?.IsRepeatEnabled != true) return;
+                var next = pb.AutoRepeatMode switch
+                {
+                    Windows.Media.MediaPlaybackAutoRepeatMode.None => Windows.Media.MediaPlaybackAutoRepeatMode.List,
+                    Windows.Media.MediaPlaybackAutoRepeatMode.List => Windows.Media.MediaPlaybackAutoRepeatMode.Track,
+                    _ => Windows.Media.MediaPlaybackAutoRepeatMode.None
+                };
+                await s.TryChangeAutoRepeatModeAsync(next);
+            }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogError("[NowPlaying] CycleRepeat failed", ex); }
         }
 
         public async Task SeekAsync(TimeSpan position)

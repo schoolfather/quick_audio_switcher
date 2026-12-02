@@ -145,16 +145,27 @@ public sealed class PushToTalkService : IPushToTalkService
 
     private void OnDefaultDeviceChanged(object? sender, (string DeviceId, ERole Role) e)
     {
+        // Ignore playback (eRender) switches: only update capture tracker when matching default capture device.
+        var mic = _deviceService.GetDefaultDevice(EDataFlow.eCapture);
+        if (mic == null || !string.Equals(mic.Id, e.DeviceId, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        string? previousMicId = _activeCaptureDeviceId;
         _activeCaptureDeviceId = e.DeviceId;
+
         if (!_isRunning) return;
 
-        // If capture default changed while PTT is enabled, enforce current PTT state on new device
-        var mic = _deviceService.GetDefaultDevice(EDataFlow.eCapture);
-        if (mic != null && string.Equals(mic.Id, e.DeviceId, StringComparison.OrdinalIgnoreCase))
+        // If user was holding PTT during a mic switch, restore mute on the previous mic so it isn't left hot.
+        if (IsPttActive &&
+            !string.IsNullOrEmpty(previousMicId) &&
+            !string.Equals(previousMicId, e.DeviceId, StringComparison.OrdinalIgnoreCase))
         {
-            bool shouldMute = !IsPttActive;
-            _deviceService.SetMasterMute(e.DeviceId, shouldMute);
+            _deviceService.SetMasterMute(previousMicId, true);
         }
+
+        // Enforce current PTT state on the newly active capture device.
+        bool shouldMute = !IsPttActive;
+        _deviceService.SetMasterMute(e.DeviceId, shouldMute);
     }
 
     private void EnforceMuteState(bool isMuted)

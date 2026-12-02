@@ -248,7 +248,7 @@ Details are in the log file:
   <data name="Onboarding_IslandTipAltTitle" xml:space="preserve"><value>Hold Alt to click through browser tabs</value></data>
   <data name="Onboarding_IslandTipDragDesc" xml:space="preserve"><value>Drag the resting pill horizontally along the top edge to park it anywhere. Right-click to hide for 5 seconds, sync devices, or recenter.</value></data>
   <data name="Onboarding_IslandTipDragTitle" xml:space="preserve"><value>Drag left/right or right-click to hide</value></data>
-  <data name="Onboarding_IslandTitle" xml:space="preserve"><value>Meet Bloom Dynamic Island</value></data>
+  <data name="Onboarding_IslandTitle" xml:space="preserve"><value>Meet the Dynamic Island</value></data>
   <data name="Onboarding_KeyCycle" xml:space="preserve"><value>Switch to the next speaker or headphones</value></data>
   <data name="Onboarding_KeyFlyout" xml:space="preserve"><value>Open the control panel</value></data>
   <data name="Onboarding_KeyMic" xml:space="preserve"><value>Mute or unmute your microphone</value></data>
@@ -587,7 +587,9 @@ Save them before closing?</value></data>
   <data name="Settings_IslandChangeText" xml:space="preserve"><value>Shows the new playback or recording device, also when Windows or another app changed it.</value></data>
   <data name="Settings_IslandChangeTitle" xml:space="preserve"><value>Announce device changes</value></data>
   <data name="Settings_IslandEdgeNotchText" xml:space="preserve"><value>Dock the island flush against the top screen edge with flared corners instead of a floating pill.</value></data>
-  <data name="Settings_IslandEdgeNotchTitle" xml:space="preserve"><value>Bloom Edge Notch style</value></data>
+  <data name="Settings_IslandMinimalTitle" xml:space="preserve"><value>Minimal black style</value></data>
+  <data name="Settings_IslandMinimalText" xml:space="preserve"><value>Solid black shell with white sound bars and a bold clock, no glass tint.</value></data>
+  <data name="Settings_IslandEdgeNotchTitle" xml:space="preserve"><value>Edge notch style</value></data>
   <data name="Settings_IslandMeterText" xml:space="preserve"><value>A thin bar under the resting pill that moves with the sound that is playing. Uses a little CPU while visible.</value></data>
   <data name="Settings_IslandMeterTitle" xml:space="preserve"><value>Level meter</value></data>
   <data name="Settings_IslandMicText" xml:space="preserve"><value>An orange dot appears on the island while an app is recording, so you always know who is listening.</value></data>
@@ -663,7 +665,7 @@ Save them before closing?</value></data>
   <data name="Settings_SafeFadeText" xml:space="preserve"><value>Going from speakers to headphones, the sound rises over about 1.5 seconds instead of blasting at the speaker level. Touch the volume and it stops.</value></data>
   <data name="Settings_SafeFadeTitle" xml:space="preserve"><value>Fade in when switching to headphones</value></data>
   <data name="Settings_SideEdgeLeft" xml:space="preserve"><value>Left edge</value></data>
-  <data name="Settings_SideEdgeNotchText" xml:space="preserve"><value>Dock a vertical Bloom Edge Notch along the left or right edge of your screen for quick audio and media control.</value></data>
+  <data name="Settings_SideEdgeNotchText" xml:space="preserve"><value>Dock a vertical edge notch along the left or right edge of your screen for quick audio and media control.</value></data>
   <data name="Settings_SideEdgeNotchTitle" xml:space="preserve"><value>Side Edge Notch</value></data>
   <data name="Settings_SideEdgeRight" xml:space="preserve"><value>Right edge</value></data>
   <data name="Settings_StreamDeckDescription" xml:space="preserve"><value>Control volume dials, mute states, chat-mix balance, and switch audio devices directly from your Elgato Stream Deck, Loupedeck, or macro pads.</value></data>
@@ -705,11 +707,11 @@ Save them before closing?</value></data>
   <data name="StreamerHud_LockClickThrough" xml:space="preserve"><value>Lock click-through mode</value></data>
   <data name="StreamerHud_ResetPosition" xml:space="preserve"><value>Reset position (bottom right)</value></data>
   <data name="StreamerHud_UnlockClickThrough" xml:space="preserve"><value>Unlock click-through (Hold Ctrl to click)</value></data>
-  <data name="Support_Disclaimer" xml:space="preserve"><value>Optional voluntary tip to support indie development. Donations do not unlock Pro features — Pro licenses are purchased securely through Microsoft Store.</value></data>
-  <data name="Support_PayPalBtn" xml:space="preserve"><value>Buy me a coffee via PayPal</value></data>
-  <data name="Support_RateBtn" xml:space="preserve"><value>Rate 5★ on Microsoft Store</value></data>
+  <data name="Support_Disclaimer" xml:space="preserve"><value>Every rating on Microsoft Store helps indie development. Pro unlocks all advanced features with a one-time Microsoft Store purchase.</value></data>
+  <data name="Support_RateBtn" xml:space="preserve"><value>Rate on Microsoft Store</value></data>
   <data name="Support_Subtitle" xml:space="preserve"><value>Quick Audio Switcher is crafted by an indie developer. Your support keeps new features and updates coming!</value></data>
   <data name="Support_Title" xml:space="preserve"><value>Support MTD Studio</value></data>
+  <data name="Support_UpgradeProBtn" xml:space="preserve"><value>Upgrade to Pro</value></data>
   <data name="Theme_AdaptiveAlbum" xml:space="preserve"><value>Adaptive Album Art</value></data>
   <data name="Theme_CyberpunkNeon" xml:space="preserve"><value>Cyberpunk Neon</value></data>
   <data name="Theme_EmeraldMatrix" xml:space="preserve"><value>Emerald Matrix</value></data>
@@ -765,4 +767,104 @@ Start your free trial now?</value></data>
 Both are on by default. Keep them on?</value></data>
   <data name="VolMem_NoticeTitle" xml:space="preserve"><value>Volume safety</value></data>
   <data name="VolMem_TurnOff" xml:space="preserve"><value>Turn off</value></data>
+  <data name="Island_TabAudio" xml:space="preserve"><value>Audio</value></data>
+  <data name="Island_TabControls" xml:space="preserve"><value>Controls</value></data>
+  <data name="Island_TabCalendar" xml:space="preserve"><value>Calendar</value></data>
+  <data name="Island_TabMusic" xml:space="preserve"><value>Music</value></data>
+  <data name="Island_Output" xml:space="preserve"><value>Output</value></data>
+  <data name="Island_Input" xml:space="preserve"><value>Input</value></data>
+  <data name="Island_Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Island_Apps" xml:space="preserve"><value>Apps</value></data>
+  <data name="Island_MixAndBalance" xml:space="preserve"><value>Mix &amp; L/R</value></data>
+  <data name="Island_ChatMix" xml:space="preserve"><value>Chat-Mix</value></data>
+  <data name="Island_AudioStudio" xml:space="preserve"><value>Audio Studio</value></data>
+  <data name="Island_OneClickProfiles" xml:space="preserve"><value>1-Click Profiles</value></data>
+  <data name="Island_NoActiveApps" xml:space="preserve"><value>No active audio apps</value></data>
+  <data name="Island_SwitchedToFormat" xml:space="preserve"><value>Switched to {0}</value></data>
+  <data name="Pro_SoftUnlockMessageFormat" xml:space="preserve"><value>Unlock Pro for unlimited {0}</value></data>
+  <data name="Pro_UnlockButton" xml:space="preserve"><value>Unlock Pro</value></data>
+  <data name="Pro_FreeTriesLeftFormat" xml:space="preserve"><value>{0} free tries left</value></data>
+  <data name="Pro_FeaturePerAppMixer" xml:space="preserve"><value>Per-App Mixer</value></data>
+  <data name="Pro_FeatureAutoSwitchProfiles" xml:space="preserve"><value>Auto-Switch &amp; Profiles</value></data>
+  <data name="Pro_FeatureAudioStudio" xml:space="preserve"><value>Audio Studio</value></data>
+  <data name="Prompt_StartupTitle" xml:space="preserve"><value>Launch Quick Audio Switcher at startup?</value></data>
+  <data name="Prompt_StartupEnable" xml:space="preserve"><value>Enable</value></data>
+  <data name="Prompt_StartupNotNow" xml:space="preserve"><value>Not now</value></data>
+  <data name="Prompt_RatingTitle" xml:space="preserve"><value>Enjoying Quick Audio Switcher? Rate us on Microsoft Store</value></data>
+  <data name="Prompt_RatingRate" xml:space="preserve"><value>Rate</value></data>
+  <data name="Prompt_RatingDismiss" xml:space="preserve"><value>Dismiss</value></data>
+  <data name="Onboarding_Step1Title" xml:space="preserve"><value>Pick your favorite audio devices</value></data>
+  <data name="Onboarding_Step1Subtitle" xml:space="preserve"><value>Star the speakers or headphones you switch between most.</value></data>
+  <data name="Onboarding_Step1Empty" xml:space="preserve"><value>No active output devices detected.</value></data>
+  <data name="Onboarding_Step2Title" xml:space="preserve"><value>Set your quick-switch shortcut</value></data>
+  <data name="Onboarding_Step2Subtitle" xml:space="preserve"><value>Press this shortcut anytime to cycle through your favorite devices — even in fullscreen games.</value></data>
+  <data name="Onboarding_Step2HotkeyLabel" xml:space="preserve"><value>Cycle favorite output devices</value></data>
+  <data name="Onboarding_Step3Title" xml:space="preserve"><value>Meet your Dynamic Island</value></data>
+  <data name="Onboarding_Step3Subtitle" xml:space="preserve"><value>Hover or click the top notch to switch devices, adjust volume, and control media in one place.</value></data>
+  <data name="Onboarding_Step3TryBtn" xml:space="preserve"><value>Try expanding notch</value></data>
+  <data name="Onboarding_Finish" xml:space="preserve"><value>Finish</value></data>
+  <data name="Onboarding_StepIndicatorFormat" xml:space="preserve"><value>Step {0} of {1}</value></data>
+  <data name="Island_ProPreviewChipFormat" xml:space="preserve"><value>Pro Preview · {0}s</value></data>
+  <data name="Onboarding_Step1OutputHeader" xml:space="preserve"><value>Output devices (Speakers / Headphones)</value></data>
+  <data name="Onboarding_Step1InputHeader" xml:space="preserve"><value>Input devices (Microphones)</value></data>
+  <data name="Onboarding_Step1EmptyInput" xml:space="preserve"><value>No active microphones detected.</value></data>
+  <data name="Onboarding_Step2ConflictWarning" xml:space="preserve"><value>This shortcut conflicts with another hotkey or Windows shortcut. Pick a different combination.</value></data>
+  <data name="Onboarding_Step3FlyoutTitle" xml:space="preserve"><value>Quick Flyout Panel</value></data>
+  <data name="Onboarding_Step3FlyoutTip" xml:space="preserve"><value>Click the tray icon in the bottom-right corner or press Win + Alt + V anytime for the full mixer and Chat-Mix.</value></data>
+  <data name="Pro_FeatureChatMix" xml:space="preserve"><value>Chat-Mix</value></data>
+  <data name="Pro_ComparisonFreeHeader" xml:space="preserve"><value>Included Free</value></data>
+  <data name="Pro_ComparisonProHeader" xml:space="preserve"><value>Pro (One-time unlock)</value></data>
+  <data name="Pro_FreeItem1" xml:space="preserve"><value>Dynamic Island audio notch &amp; quick switching</value></data>
+  <data name="Pro_FreeItem2" xml:space="preserve"><value>Global favorite-cycle hotkeys &amp; mic mute</value></data>
+  <data name="Pro_FreeItem3" xml:space="preserve"><value>3 free tries for Chat-Mix, Per-App Mixer &amp; Audio Studio</value></data>
+  <data name="Pro_ProItem1" xml:space="preserve"><value>Unlimited Per-App Mixer, routing &amp; Chat-Mix</value></data>
+  <data name="Pro_ProItem2" xml:space="preserve"><value>Auto-switch profiles, Audio Studio &amp; hijack guards</value></data>
+  <data name="Pro_ProItem3" xml:space="preserve"><value>4 Pro floating surfaces, Stream Deck &amp; local API</value></data>
+  <data name="Hotkey_ConflictTooltip" xml:space="preserve"><value>This shortcut is already in use by another app or Windows.</value></data>
+  <data name="Hotkey_ConflictBannerFormat" xml:space="preserve"><value>{0} hotkey conflict(s) detected — open Hotkeys to resolve</value></data>
+  <data name="Hotkey_ConflictTrayTooltipFormat" xml:space="preserve"><value>⚠ {0} hotkey conflicts — check Settings → Hotkeys</value></data>
+  <data name="Hotkey_ConflictTraySingleFormat" xml:space="preserve"><value>⚠ Hotkey conflict: {0}</value></data>
+  <data name="Osd_SwitchFailedFormat" xml:space="preserve"><value>Failed to switch to {0}</value></data>
+  <data name="Osd_SafeVolumeCappedFormat" xml:space="preserve"><value>Volume capped at {0}% (was {1}%)</value></data>
+  <data name="Osd_Undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="Flyout_NoOutputDevices" xml:space="preserve"><value>No output devices connected</value></data>
+  <data name="Flyout_NoInputDevices" xml:space="preserve"><value>No microphones connected</value></data>
+  <data name="Flyout_LoadingDevices" xml:space="preserve"><value>Loading audio devices...</value></data>
+  <data name="Flyout_OpenSoundSettings" xml:space="preserve"><value>Open Windows Sound Settings</value></data>
+  <data name="Startup_DisabledByUserHint" xml:space="preserve"><value>Startup was disabled in Windows Settings or Task Manager.</value></data>
+  <data name="Startup_DisabledByPolicyHint" xml:space="preserve"><value>Startup is disabled by your organization's policy.</value></data>
+  <data name="Startup_OpenWindowsStartup" xml:space="preserve"><value>Open Windows Startup Apps</value></data>
+  <data name="Diag_CreateBundle" xml:space="preserve"><value>Create Diagnostic Bundle</value></data>
+  <data name="Diag_IncludeSettings" xml:space="preserve"><value>Include sanitized settings (settings.json)</value></data>
+  <data name="Diag_IncludeLogs" xml:space="preserve"><value>Include recent diagnostic logs</value></data>
+  <data name="Diag_CreatedSuccess" xml:space="preserve"><value>Diagnostic bundle saved to {0}</value></data>
+  <data name="Diag_OpenFolder" xml:space="preserve"><value>Open Folder</value></data>
+  <data name="Diag_CopySupport" xml:space="preserve"><value>Copy Support Info</value></data>
+  <data name="SafeVol_SectionTitle" xml:space="preserve"><value>Safe Volume Cap</value></data>
+  <data name="SafeVol_Enable" xml:space="preserve"><value>Protect ears by capping sudden volume spikes on connect</value></data>
+  <data name="SafeVol_CapPercent" xml:space="preserve"><value>Maximum volume cap</value></data>
+  <data name="SafeVol_BtNote" xml:space="preserve"><value>Applies to Bluetooth and USB devices when they reconnect louder than your cap.</value></data>
+  <data name="FormatBadge_ProHint" xml:space="preserve"><value>Pro: live sample rate &amp; bit depth</value></data>
+  <data name="FormatBadge_AlwaysShow" xml:space="preserve"><value>Always show audio format badge on device rows</value></data>
+  <data name="SideNotch_MuteTooltip" xml:space="preserve"><value>Mute / Unmute</value></data>
+  <data name="SideNotch_MicMuteTooltip" xml:space="preserve"><value>Toggle Microphone Mute</value></data>
+  <data name="SideNotch_QuickSwapTooltip" xml:space="preserve"><value>Quick Switch Output</value></data>
+  <data name="SideNotch_MixerToggleTooltip" xml:space="preserve"><value>App Mixer &amp; Chat-Mix</value></data>
+  <data name="SideNotch_MixerHeader" xml:space="preserve"><value>MIXER</value></data>
+  <data name="SideNotch_NoActiveApps" xml:space="preserve"><value>No active apps</value></data>
+  <data name="SideNotch_MutedShort" xml:space="preserve"><value>MUTE</value></data>
+  <data name="SideNotch_AppMuteTooltipFormat" xml:space="preserve"><value>{0} (click to mute)</value></data>
+  <data name="SpectrumDock_Live" xml:space="preserve"><value>LIVE</value></data>
+  <data name="SpectrumDock_Muted" xml:space="preserve"><value>MUTE</value></data>
+  <data name="SpectrumDock_MicMuteTooltip" xml:space="preserve"><value>Toggle Microphone Mute</value></data>
+  <data name="SpectrumDock_OpenFlyoutTooltip" xml:space="preserve"><value>Click to open Quick Audio Flyout</value></data>
+  <data name="SpectrumDock_OutputTooltip" xml:space="preserve"><value>Left-click: Switch Output · Right-click: Mute · Scroll: Volume</value></data>
+  <data name="Island_SystemVolumeLabel" xml:space="preserve"><value>System</value></data>
+  <data name="Island_AudioCompactHint" xml:space="preserve"><value>Click Audio again to view all devices</value></data>
+  <data name="Island_AudioShowDetails" xml:space="preserve"><value>All devices</value></data>
+  <data name="Island_AudioHideDetails" xml:space="preserve"><value>Compact</value></data>
+  <data name="Island_TabShowDetails" xml:space="preserve"><value>Tap again for details</value></data>
+  <data name="Island_TabHideDetails" xml:space="preserve"><value>Tap again to go back</value></data>
+  <data name="Island_AudioMoreMenu" xml:space="preserve"><value>More audio options</value></data>
+  <data name="Island_FavoriteTooltip" xml:space="preserve"><value>Pin to quick chips</value></data>
 </root>

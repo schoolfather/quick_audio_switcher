@@ -2,6 +2,7 @@ using QuickAudioSwitcher.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -71,6 +72,20 @@ namespace QuickAudioSwitcher.Views.Controls
                 typeof(HotKeyRecorderControl),
                 new PropertyMetadata(true));
 
+        public static readonly DependencyProperty HotkeyStatusProperty =
+            DependencyProperty.Register(
+                nameof(HotkeyStatus),
+                typeof(HotkeyStatus),
+                typeof(HotKeyRecorderControl),
+                new PropertyMetadata(null, OnHotkeyStatusChanged));
+
+        public static readonly DependencyProperty ProbeHotkeyFuncProperty =
+            DependencyProperty.Register(
+                nameof(ProbeHotkeyFunc),
+                typeof(Func<HotkeyBinding, Task<int>>),
+                typeof(HotKeyRecorderControl),
+                new PropertyMetadata(null));
+
         public HotkeyBinding? Hotkey
         {
             get => (HotkeyBinding?)GetValue(HotkeyProperty);
@@ -117,6 +132,18 @@ namespace QuickAudioSwitcher.Views.Controls
         {
             get => (bool)GetValue(AllowNoModifierForFunctionKeysProperty);
             set => SetValue(AllowNoModifierForFunctionKeysProperty, value);
+        }
+
+        public HotkeyStatus? HotkeyStatus
+        {
+            get => (HotkeyStatus?)GetValue(HotkeyStatusProperty);
+            set => SetValue(HotkeyStatusProperty, value);
+        }
+
+        public Func<HotkeyBinding, Task<int>>? ProbeHotkeyFunc
+        {
+            get => (Func<HotkeyBinding, Task<int>>?)GetValue(ProbeHotkeyFuncProperty);
+            set => SetValue(ProbeHotkeyFuncProperty, value);
         }
 
         #endregion
@@ -207,6 +234,31 @@ namespace QuickAudioSwitcher.Views.Controls
             if (d is HotKeyRecorderControl c)
             {
                 c.UpdateVisualState();
+            }
+        }
+
+        private static void OnHotkeyStatusChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            if (d is HotKeyRecorderControl c)
+            {
+                c.ApplyStatusConflict();
+                c.UpdateVisualState();
+            }
+        }
+
+        private void ApplyStatusConflict()
+        {
+            var st = HotkeyStatus;
+            if (st != null && st.Enabled && !st.IsRegistered && st.LastWin32Error != 0)
+            {
+                ConflictMessage = st.LastWin32Error == 1409
+                    ? Loc.Get("Hotkey_ConflictTooltip")
+                    : (!string.IsNullOrWhiteSpace(st.ErrorDescription) ? st.ErrorDescription : Loc.Get("Hotkey_ConflictTooltip"));
+                HasConflict = true;
+            }
+            else
+            {
+                ValidateAndCheckConflict();
             }
         }
 
@@ -362,22 +414,26 @@ namespace QuickAudioSwitcher.Views.Controls
             }
 
             // 3. Modifier Keys: Update live preview without finalizing
-            if (HotkeyHelper.IsModifierKey(key))
+            int vk = KeyInterop.VirtualKeyFromKey(key);
+            if (HotkeyHelper.IsModifierVirtualKey(vk))
             {
                 UpdateLiveChordPreview();
                 return;
             }
 
             // 4. Main Key Pressed: Finalize chord
-            string? normalizedKey = HotkeyHelper.NormalizeKey(e.Key, e.SystemKey);
+            string? normalizedKey = HotkeyHelper.NormalizeVirtualKey(vk);
             if (string.IsNullOrEmpty(normalizedKey))
             {
                 return;
             }
 
-            bool isLWin = Keyboard.IsKeyDown(Key.LWin);
-            bool isRWin = Keyboard.IsKeyDown(Key.RWin);
-            var modifiers = HotkeyHelper.ExtractModifiers(Keyboard.Modifiers, isLWin, isRWin);
+            var modsNow = Keyboard.Modifiers;
+            bool isCtrl = (modsNow & ModifierKeys.Control) != 0;
+            bool isAlt = (modsNow & ModifierKeys.Alt) != 0;
+            bool isShift = (modsNow & ModifierKeys.Shift) != 0;
+            bool isWin = Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin);
+            var modifiers = HotkeyHelper.ExtractModifiers(isCtrl, isAlt, isShift, isWin);
 
             // Validate modifiers
             if (!HotkeyHelper.ValidateModifiers(normalizedKey, modifiers, AllowNoModifierForFunctionKeys, out string? modError))
@@ -389,7 +445,7 @@ namespace QuickAudioSwitcher.Views.Controls
 
             var candidate = new HotkeyBinding(modifiers, normalizedKey, true);
 
-            // Check conflict
+            // Check internal conflict
             if (HotkeyHelper.CheckConflict(candidate, ExistingBindings, out string? conflictWarning))
             {
                 ConflictMessage = conflictWarning;
@@ -399,9 +455,33 @@ namespace QuickAudioSwitcher.Views.Controls
             {
                 ConflictMessage = null;
                 Hotkey = candidate;
+                _ = ProbeRecordedHotkeyAsync(candidate);
             }
 
             StopRecording();
+        }
+
+        private async Task ProbeRecordedHotkeyAsync(HotkeyBinding candidate)
+        {
+            var probe = ProbeHotkeyFunc;
+            if (probe == null) return;
+            try
+            {
+                int err = await probe(candidate);
+                if (err == 1409 && ReferenceEquals(Hotkey, candidate))
+                {
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        ConflictMessage = Loc.Get("Hotkey_ConflictTooltip");
+                        HasConflict = true;
+                        UpdateVisualState();
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
         }
 
         private void OnControlPreviewKeyUp(object sender, KeyEventArgs e)
@@ -414,9 +494,12 @@ namespace QuickAudioSwitcher.Views.Controls
 
         private void UpdateLiveChordPreview()
         {
-            bool isLWin = Keyboard.IsKeyDown(Key.LWin);
-            bool isRWin = Keyboard.IsKeyDown(Key.RWin);
-            var mods = HotkeyHelper.ExtractModifiers(Keyboard.Modifiers, isLWin, isRWin);
+            var modsNow = Keyboard.Modifiers;
+            bool isCtrl = (modsNow & ModifierKeys.Control) != 0;
+            bool isAlt = (modsNow & ModifierKeys.Alt) != 0;
+            bool isShift = (modsNow & ModifierKeys.Shift) != 0;
+            bool isWin = Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin);
+            var mods = HotkeyHelper.ExtractModifiers(isCtrl, isAlt, isShift, isWin);
 
             if (mods.Count > 0)
             {

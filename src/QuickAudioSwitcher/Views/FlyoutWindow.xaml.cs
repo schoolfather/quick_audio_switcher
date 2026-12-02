@@ -1,6 +1,7 @@
 using QuickAudioSwitcher.Localization;
 using System;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,6 +11,7 @@ using System.Windows.Threading;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Services;
 using QuickAudioSwitcher.ViewModels;
 
 namespace QuickAudioSwitcher.Views
@@ -28,7 +30,11 @@ namespace QuickAudioSwitcher.Views
         private readonly ILicenseService? _licenseService;
         private readonly AppSettings? _settings;
         private readonly DispatcherTimer _peakTimer;
-        private long _lastDeactivatedTimestamp;
+        private long _deactivatedOnTrayTimestamp;
+        private bool _disposed;
+
+        /// <summary>Optional hit-test supplied by TrayManager (Shell_NotifyIconGetRect) to suppress immediate reopen on tray click.</summary>
+        public Func<bool>? IsCursorOverTrayIcon { get; set; }
 
         public FlyoutViewModel ViewModel { get; }
 
@@ -45,13 +51,13 @@ namespace QuickAudioSwitcher.Views
             _settings = settings;
             DataContext = ViewModel;
 
-            ViewModel.RequestPaywall += (s, e) => ShowPaywall();
+            ViewModel.RequestPaywall += OnViewModelRequestPaywall;
 
             _peakTimer = new DispatcherTimer(DispatcherPriority.Render)
             {
                 Interval = TimeSpan.FromMilliseconds(33) // ~30-60 FPS
             };
-            _peakTimer.Tick += (s, e) => UpdatePeakMeters();
+            _peakTimer.Tick += OnPeakTimerTick;
 
             Loaded += (s, e) =>
             {
@@ -59,7 +65,7 @@ namespace QuickAudioSwitcher.Views
                 PositionBottomRight();
             };
 
-            Deactivated += OnWindowDeactivated;
+            // Note: Deactivated="OnWindowDeactivated" is already wired in FlyoutWindow.xaml; do not double-subscribe.
 
             // The flyout sizes to its content and the app list fills in after it opens, so the first placement can
             // be too high/low. Re-anchor to the taskbar whenever the size changes so it never spills off screen.
@@ -116,42 +122,71 @@ namespace QuickAudioSwitcher.Views
             // Keep pure WPF layered transparency so the rounded glass shell and soft shadow render cleanly.
         }
 
+        /// <summary>Re-anchors the flyout to the active monitor's taskbar work area (H-8 DisplaySettingsChanged / DPI).</summary>
+        public void Reanchor()
+        {
+            if (!_disposed && IsVisible)
+            {
+                PositionNextToTaskbar(updateLayout: false);
+            }
+        }
+
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+        {
+            base.OnDpiChanged(oldDpi, newDpi);
+            if (!_disposed && IsVisible)
+            {
+                PositionNextToTaskbar(updateLayout: false);
+            }
+        }
+
         /// <summary>
-        /// Places the flyout next to the taskbar, wherever it is (bottom, top, left or right), on the
-        /// primary screen: the work area excludes the taskbar, so the edge it was trimmed from tells us where it is.
+        /// Places the flyout next to the taskbar on the active cursor monitor using physical-pixel-accurate
+        /// <see cref="MonitorPlacementHelper"/> and clamps MaxHeight to the monitor work area.
         /// </summary>
         public void PositionBottomRight() => PositionNextToTaskbar(updateLayout: true);
 
         private void PositionNextToTaskbar(bool updateLayout)
         {
-            if (updateLayout) UpdateLayout();
-            double h = ActualHeight > 0 ? ActualHeight : (double.IsNaN(Height) || Height <= 0 ? 380 : Height);
-            double w = ActualWidth > 0 ? ActualWidth : (double.IsNaN(Width) || Width <= 0 ? 360 : Width);
-
-            var work = SystemParameters.WorkArea;
-            double screenW = SystemParameters.PrimaryScreenWidth;
-            double screenH = SystemParameters.PrimaryScreenHeight;
-            const double gap = 4; // the window already has a 12px shadow margin
-
-            bool taskbarTop = work.Top > 0;
-            bool taskbarLeft = work.Left > 0;
-            bool taskbarRight = work.Right < screenW - 1 && !taskbarLeft;
-
-            double bottomGap = gap;
-            if (!taskbarTop && _settings?.DynamicIsland.TaskbarSpectrumDockEnabled == true)
+            try
             {
-                // Leave room for the 34px Unified Spectrum Dock (docked 8px above work.Bottom -> 42px)
-                // minus FlyoutWindow's 12px shadow margin so the Flyout floats cleanly 6px above the Dock.
-                bottomGap = 36;
+                if (updateLayout) UpdateLayout();
+
+                nint hMonitor = MonitorPlacementHelper.GetMonitorFromCursor();
+                var mon = MonitorPlacementHelper.GetMonitorInfo(hMonitor);
+                double workDipHeight = mon.ScaleY > 0 ? mon.WorkArea.Height / mon.ScaleY : SystemParameters.WorkArea.Height;
+                MaxHeight = Math.Max(260, Math.Min(680, workDipHeight - 24));
+
+                double h = ActualHeight > 0 ? ActualHeight : (double.IsNaN(Height) || Height <= 0 ? 380 : Height);
+                h = Math.Min(h, MaxHeight);
+                double w = ActualWidth > 0 ? ActualWidth : (double.IsNaN(Width) || Width <= 0 ? 404 : Width);
+
+                var taskbar = MonitorPlacementHelper.GetTaskbarEdge(hMonitor);
+                _opensDownward = taskbar.Edge == TaskbarEdge.Top;
+
+                double marginDip = 4;
+                if (taskbar.Edge == TaskbarEdge.Bottom && _settings?.DynamicIsland.TaskbarSpectrumDockEnabled == true)
+                {
+                    marginDip = 36;
+                }
+
+                nint hwnd = new WindowInteropHelper(this).EnsureHandle();
+                if (hwnd != nint.Zero)
+                {
+                    MonitorPlacementHelper.PlaceWindowBottomRight(
+                        hwnd,
+                        hMonitor,
+                        w,
+                        h,
+                        marginDip: marginDip,
+                        keepSize: true,
+                        noActivate: true);
+                }
             }
-
-            double left = taskbarLeft ? work.Left + gap : work.Right - w - gap;
-            double top = taskbarTop ? work.Top + gap : work.Bottom - h - bottomGap;
-            if (taskbarRight) left = work.Right - w - gap;
-
-            Left = Math.Max(work.Left, Math.Min(left, work.Right - w));
-            Top = Math.Max(work.Top, Math.Min(top, work.Bottom - h));
-            _opensDownward = taskbarTop;
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
         }
 
         private bool _opensDownward;
@@ -178,10 +213,11 @@ namespace QuickAudioSwitcher.Views
             }
             else
             {
-                // UI-05: Prevent rapid reopen if deactivated within 250ms due to tray icon click
-                if (_lastDeactivatedTimestamp > 0 &&
-                    System.Diagnostics.Stopwatch.GetElapsedTime(_lastDeactivatedTimestamp).TotalMilliseconds < 250)
+                // M-5: Suppress immediate reopen only when deactivation occurred from clicking the tray icon itself.
+                if (_deactivatedOnTrayTimestamp > 0 &&
+                    Stopwatch.GetElapsedTime(_deactivatedOnTrayTimestamp).TotalMilliseconds < 400)
                 {
+                    _deactivatedOnTrayTimestamp = 0;
                     return;
                 }
                 ShowFlyout();
@@ -192,8 +228,16 @@ namespace QuickAudioSwitcher.Views
         {
             ViewModel.Refresh();
 
-            Visibility = Visibility.Visible;
+            // H-6: Position via MonitorPlacementHelper BEFORE showing to eliminate 1-frame flash.
             PositionBottomRight();
+            if (!IsLoaded)
+            {
+                Show();
+            }
+            else
+            {
+                Visibility = Visibility.Visible;
+            }
             PlayOpenAnimation();
             Activate();
             Focus();
@@ -207,7 +251,11 @@ namespace QuickAudioSwitcher.Views
             Visibility = Visibility.Hidden;
             _peakTimer.Stop();
             ViewModel.StopPeakMonitoring();
+            ViewModel.ResetSessionSoftTrialGrants();
         }
+
+        private void OnViewModelRequestPaywall(object? sender, EventArgs e) => ShowPaywall();
+        private void OnPeakTimerTick(object? sender, EventArgs e) => UpdatePeakMeters();
 
         public void RouteSessionToDevice(string groupKey, string? deviceId)
         {
@@ -229,32 +277,39 @@ namespace QuickAudioSwitcher.Views
 
         private void UpdatePeakMeters()
         {
-            if (Visibility != Visibility.Visible) return;
+            if (_disposed || Visibility != Visibility.Visible) return;
 
-            var gen = _settings?.General ?? App.Settings?.General;
-            bool enabled = gen?.EnableFluentAudioGlow ?? true;
-            if (!enabled)
+            try
             {
-                return;
-            }
-
-            bool pauseOnBattery = gen?.PauseGlowOnBatterySaver ?? true;
-            if (pauseOnBattery && Win32Native.IsBatterySaverActive())
-            {
-                if (_peakTimer.Interval != TimeSpan.FromMilliseconds(120))
+                var gen = _settings?.General ?? App.Settings?.General;
+                bool enabled = gen?.EnableFluentAudioGlow ?? true;
+                if (!enabled)
                 {
-                    _peakTimer.Interval = TimeSpan.FromMilliseconds(120);
+                    return;
                 }
-            }
-            else
-            {
-                if (_peakTimer.Interval != TimeSpan.FromMilliseconds(33))
-                {
-                    _peakTimer.Interval = TimeSpan.FromMilliseconds(33);
-                }
-            }
 
-            ViewModel.UpdatePeakMeters();
+                bool pauseOnBattery = gen?.PauseGlowOnBatterySaver ?? true;
+                if (pauseOnBattery && Win32Native.IsBatterySaverActive())
+                {
+                    if (_peakTimer.Interval != TimeSpan.FromMilliseconds(120))
+                    {
+                        _peakTimer.Interval = TimeSpan.FromMilliseconds(120);
+                    }
+                }
+                else
+                {
+                    if (_peakTimer.Interval != TimeSpan.FromMilliseconds(33))
+                    {
+                        _peakTimer.Interval = TimeSpan.FromMilliseconds(33);
+                    }
+                }
+
+                ViewModel.UpdatePeakMeters();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
         }
 
         private void OnMasterSliderValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -400,6 +455,11 @@ namespace QuickAudioSwitcher.Views
             ShowPaywall();
         }
 
+        private void OnDismissSoftUnlockClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.DismissSoftUnlockPrompt();
+        }
+
         private void OnCompactModeClick(object sender, RoutedEventArgs e)
         {
             ViewModel.ToggleCompactMode();
@@ -427,18 +487,83 @@ namespace QuickAudioSwitcher.Views
             OpenSettingsRequested?.Invoke(this, EventArgs.Empty);
         }
 
+        private void OnOpenSoundSettingsClick(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("ms-settings:sound") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
+        }
+
+        private void OnDeviceRowMouseEnter(object sender, MouseEventArgs e)
+        {
+            if (sender is FrameworkElement fe && fe.DataContext is DeviceViewModel dev)
+            {
+                _ = ViewModel.LoadDeviceFormatAsync(dev);
+            }
+        }
+
+        private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                HideFlyout();
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key is Key.Enter or Key.Space && Keyboard.FocusedElement is ListBoxItem item && item.DataContext is DeviceViewModel dev)
+            {
+                if (dev.DataFlow == EDataFlow.eRender)
+                {
+                    ViewModel.SetDefaultOutputDevice(dev.Id);
+                }
+                else
+                {
+                    ViewModel.SetDefaultInputDevice(dev.Id);
+                }
+                e.Handled = true;
+            }
+        }
+
         private void OnWindowDeactivated(object? sender, EventArgs e)
         {
-            _lastDeactivatedTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+            bool overTray = IsCursorOverTrayIcon?.Invoke() ?? IsCursorInsideTaskbar();
+            _deactivatedOnTrayTimestamp = overTray ? Stopwatch.GetTimestamp() : 0;
             if (!ViewModel.IsPinned)
             {
                 HideFlyout();
             }
         }
 
+        private static bool IsCursorInsideTaskbar()
+        {
+            try
+            {
+                if (!MonitorPlacementHelper.TryGetCursorPos(out int cx, out int cy)) return false;
+                nint hMon = MonitorPlacementHelper.GetMonitorFromCursor();
+                var tb = MonitorPlacementHelper.GetTaskbarEdge(hMon);
+                return cx >= tb.Rect.Left && cx <= tb.Rect.Right && cy >= tb.Rect.Top && cy <= tb.Rect.Bottom;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public void Dispose()
         {
+            if (_disposed) return;
+            _disposed = true;
+
             _peakTimer.Stop();
+            _peakTimer.Tick -= OnPeakTimerTick;
+            ViewModel.RequestPaywall -= OnViewModelRequestPaywall;
+            ViewModel.StopPeakMonitoring();
             ViewModel.Dispose();
         }
     }

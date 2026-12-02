@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using QuickAudioSwitcher.Core.Interop;
+using QuickAudioSwitcher.Services;
 using QuickAudioSwitcher.ViewModels;
 
 namespace QuickAudioSwitcher.Views
@@ -178,46 +179,63 @@ namespace QuickAudioSwitcher.Views
             Top = Math.Clamp(Top, vTop, Math.Max(vTop, vTop + SystemParameters.VirtualScreenHeight - height));
         }
 
-        private (double X, double Y) GetDefaultBottomRightPosition(double width, double height)
+        public void Reanchor() => ApplySavedCoordinates();
+
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
         {
-            var work = SystemParameters.WorkArea;
+            base.OnDpiChanged(oldDpi, newDpi);
+            ApplySavedCoordinates();
+        }
+
+        private (int X, int Y, MonitorDetails Mon) GetDefaultBottomRightPhysical(double widthDip, double heightDip)
+        {
+            nint hMon = _hwnd != 0 ? MonitorPlacementHelper.GetMonitorFromWindow(_hwnd) : MonitorPlacementHelper.GetPrimaryMonitor();
+            var mon = MonitorPlacementHelper.GetMonitorInfo(hMon);
             const double outerMargin = 6.0;
 
             bool dockOn = _viewModel?.IsSpectrumDockEnabled == true;
             bool hudOn = _viewModel?.IsStreamerHudEnabled == true;
 
-            double rightAnchor = work.Right - 16.0;
+            double rightAnchorPx = mon.WorkArea.Right - 16.0 * mon.ScaleX;
             if (dockOn)
             {
-                // TaskbarSpectrumDockWindow is 224px wide at work.Right - 16
-                rightAnchor -= (224.0 + 8.0);
+                rightAnchorPx -= (224.0 + 8.0) * mon.ScaleX;
             }
             if (hudOn)
             {
-                // StreamerHudWindow sits directly left of Spectrum (178px expanded / 96px collapsed)
                 double hudBaseWidth = _viewModel!.IsStreamerHudCollapsed
                     ? StreamerHudWindow.CollapsedWidth
                     : StreamerHudWindow.ExpandedWidth;
                 double hudWidth = hudBaseWidth * Math.Clamp(_viewModel.StreamerHudScale, StreamerHudWindow.MinScale, StreamerHudWindow.MaxScale);
-                rightAnchor -= (hudWidth + 8.0);
+                rightAnchorPx -= (hudWidth + 8.0) * mon.ScaleX;
             }
 
-            double x = rightAnchor - (width - outerMargin);
-            double y = (dockOn || hudOn)
-                ? work.Bottom - 25.0 - (height / 2.0) // vertically aligned in one sleek horizontal strip with Spectrum & HUD
-                : work.Bottom - 8.0 - (height - outerMargin);
+            int x = (int)Math.Round(rightAnchorPx - (widthDip - outerMargin) * mon.ScaleX);
+            int y = (dockOn || hudOn)
+                ? (int)Math.Round(mon.WorkArea.Bottom - (25.0 + heightDip / 2.0) * mon.ScaleY)
+                : (int)Math.Round(mon.WorkArea.Bottom - (8.0 + heightDip - outerMargin) * mon.ScaleY);
 
-            return (x, y);
+            int winW = (int)Math.Round(widthDip * mon.ScaleX);
+            int winH = (int)Math.Round(heightDip * mon.ScaleY);
+            x = Math.Clamp(x, mon.WorkArea.Left, Math.Max(mon.WorkArea.Left, mon.WorkArea.Right - winW));
+            y = Math.Clamp(y, mon.WorkArea.Top, Math.Max(mon.WorkArea.Top, mon.WorkArea.Bottom - winH));
+            return (x, y, mon);
         }
 
         private void ApplyDefaultPosition()
         {
             double width = ActualWidth > 0 ? ActualWidth : 112;
             double height = ActualHeight > 0 ? ActualHeight : 38;
-            var (x, y) = GetDefaultBottomRightPosition(width, height);
-            Left = x;
-            Top = y;
-            KeepOnScreen();
+            var (x, y, mon) = GetDefaultBottomRightPhysical(width, height);
+            if (_hwnd != 0)
+            {
+                MonitorPlacementHelper.PlaceWindowPhysical(_hwnd, x, y, keepSize: true, noActivate: true);
+            }
+            else
+            {
+                Left = x / mon.ScaleX;
+                Top = y / mon.ScaleY;
+            }
         }
 
         private void ApplySavedCoordinates()

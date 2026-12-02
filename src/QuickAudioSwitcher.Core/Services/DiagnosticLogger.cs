@@ -18,7 +18,11 @@ namespace QuickAudioSwitcher.Core.Services
 
         private readonly string _logFilePath;
         private readonly object _lock = new();
-        private const long MaxFileSizeBytes = 2 * 1024 * 1024; // 2MB
+        private const long MaxFileSizeBytes = 1 * 1024 * 1024; // 1MB per file
+        private const int MaxBackupFiles = 2; // diagnostic.log + .1.log + .2.log (~3MB max total)
+        public string LogFilePath => _logFilePath;
+
+        private static string SanitizePersonalData(string content) => DiagnosticRedactor.Redact(content);
 
         public DiagnosticLogger(string? customPath = null)
         {
@@ -100,8 +104,9 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 try
                 {
-                    EnsureFileTrim();
-                    string line = $"[{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff UTC}] [{level}] {content}{Environment.NewLine}";
+                    RotateIfNeeded();
+                    string sanitized = SanitizePersonalData(content);
+                    string line = $"[{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff UTC}] [{level}] {sanitized}{Environment.NewLine}";
                     File.AppendAllText(_logFilePath, line, Encoding.UTF8);
                 }
                 catch
@@ -111,24 +116,34 @@ namespace QuickAudioSwitcher.Core.Services
             }
         }
 
-        private void EnsureFileTrim()
+        private void RotateIfNeeded()
         {
             try
             {
-                if (File.Exists(_logFilePath))
+                if (!File.Exists(_logFilePath)) return;
+
+                var fileInfo = new FileInfo(_logFilePath);
+                if (fileInfo.Length < MaxFileSizeBytes) return;
+
+                string dir = Path.GetDirectoryName(_logFilePath) ?? "";
+                string baseName = Path.GetFileNameWithoutExtension(_logFilePath);
+                string ext = Path.GetExtension(_logFilePath);
+
+                for (int i = MaxBackupFiles; i >= 1; i--)
                 {
-                    var fileInfo = new FileInfo(_logFilePath);
-                    if (fileInfo.Length > MaxFileSizeBytes)
+                    string targetPath = Path.Combine(dir, $"{baseName}.{i}{ext}");
+                    string sourcePath = i == 1
+                        ? _logFilePath
+                        : Path.Combine(dir, $"{baseName}.{i - 1}{ext}");
+
+                    if (i == MaxBackupFiles && File.Exists(targetPath))
                     {
-                        // Keep last ~500KB of content
-                        byte[] allBytes = File.ReadAllBytes(_logFilePath);
-                        int keepBytes = 500 * 1024;
-                        if (allBytes.Length > keepBytes)
-                        {
-                            byte[] trimmed = new byte[keepBytes];
-                            Buffer.BlockCopy(allBytes, allBytes.Length - keepBytes, trimmed, 0, keepBytes);
-                            File.WriteAllBytes(_logFilePath, trimmed);
-                        }
+                        try { File.Delete(targetPath); } catch { }
+                    }
+
+                    if (File.Exists(sourcePath))
+                    {
+                        try { File.Move(sourcePath, targetPath, overwrite: true); } catch { }
                     }
                 }
             }

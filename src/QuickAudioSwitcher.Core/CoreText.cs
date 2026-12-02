@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace QuickAudioSwitcher.Core
 {
@@ -22,6 +23,19 @@ namespace QuickAudioSwitcher.Core
             {
                 return englishFallback;
             }
+        }
+
+        /// <summary>
+        /// Truncates a string by Unicode grapheme clusters (never splitting Vietnamese combining diacritics or surrogate pairs).
+        /// </summary>
+        public static string TruncateGraphemes(string? text, int maxGraphemes, string ellipsis = "…")
+        {
+            if (string.IsNullOrEmpty(text) || maxGraphemes <= 0) return string.Empty;
+            var info = new StringInfo(text);
+            int total = info.LengthInTextElements;
+            if (total <= maxGraphemes) return text;
+            int take = Math.Max(1, maxGraphemes - (string.IsNullOrEmpty(ellipsis) ? 0 : 1));
+            return info.SubstringByTextElements(0, take) + ellipsis;
         }
     }
 }

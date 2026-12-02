@@ -17,7 +17,7 @@
 
     <Window.Resources>
         <SolidColorBrush x:Key="IslandText" Color="#FFFFFFFF"/>
-        <SolidColorBrush x:Key="IslandSubtext" Color="#B8FFFFFF"/>
+        <SolidColorBrush x:Key="IslandSubtext" Color="#CCFFFFFF"/>
 
         <Style x:Key="IslandButton" TargetType="Button">
             <Setter Property="Width" Value="40"/>
@@ -56,9 +56,9 @@
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Foreground" Value="#A6FFFFFF"/>
-            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="Padding" Value="7,3.5"/>
             <Setter Property="Margin" Value="1,0"/>
-            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontSize" Value="10.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -181,7 +181,7 @@
                 </Setter.Value>
             </Setter>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Padding" Value="11,9"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
             <Setter Property="RenderTransform">
@@ -675,7 +675,7 @@
                         </Border.Background>
                     </Border>
 
-                    <!-- Blurred Album Art Ambient Glow (notch-ambient-glow) -->
+                    <!-- Blurred Album Art Ambient Glow (notch-ambient-glow) + Contrast Scrim -->
                     <Image x:Name="NotchAmbientGlow"
                            Stretch="UniformToFill"
                            Opacity="0.35"
@@ -685,6 +685,10 @@
                             <BlurEffect Radius="32"/>
                         </Image.Effect>
                     </Image>
+                    <Border x:Name="NotchAmbientScrim"
+                            Background="#5C090B10"
+                            IsHitTestVisible="False"
+                            Visibility="Collapsed"/>
 
                     <!-- Top Specular Glare Sheen (top ~36% vertical white-to-transparent glass reflection) -->
                     <Grid IsHitTestVisible="False">
@@ -711,16 +715,17 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <!-- Left Wing (side-content left): Visualizer (music), Telemetry Battery+CPU (hover), or Device+Volume (idle) -->
+                        <!-- Left Wing (side-content left): Visualizer+Track (music), Telemetry Battery+CPU (hover), or Device+Volume+% (idle) -->
                         <Grid Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <!-- Idle device + mini volume track -->
+                            <!-- Idle device + mini volume track + % -->
                             <Grid x:Name="RestDeviceWing" VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="38"/>
+                                    <ColumnDefinition Width="34"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <ui:SymbolIcon x:Name="RestIcon" Symbol="Speaker224" FontSize="14" Foreground="{StaticResource IslandText}"
-                                               VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                               VerticalAlignment="Center" Margin="0,0,5,0"/>
                                 <Grid Grid.Column="1" VerticalAlignment="Center">
                                     <Border x:Name="RestTrack" Height="4.5" CornerRadius="2.25" Background="#28FFFFFF"
                                             BorderBrush="#24FFFFFF" BorderThickness="0.8"
@@ -730,15 +735,22 @@
                                     <Border x:Name="RestMeter" Height="2" Width="0" CornerRadius="1" Background="#FF6CCB5F"
                                             HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,9,0,0" IsHitTestVisible="False"/>
                                 </Grid>
+                                <TextBlock x:Name="RestVolPercent" Grid.Column="2" Text="50%" FontSize="10" FontWeight="SemiBold"
+                                           Foreground="{StaticResource IslandSubtext}" VerticalAlignment="Center" Margin="5,0,0,0"/>
                             </Grid>
 
-                            <!-- 5-Bar Spring Audio Visualizer (active media) -->
-                            <StackPanel x:Name="RestVisualizer" Orientation="Horizontal" VerticalAlignment="Center" Height="16" Visibility="Collapsed">
-                                <Border x:Name="RestViz0" Style="{StaticResource VizBar}"/>
-                                <Border x:Name="RestViz1" Style="{StaticResource VizBar}"/>
-                                <Border x:Name="RestViz2" Style="{StaticResource VizBar}"/>
-                                <Border x:Name="RestViz3" Style="{StaticResource VizBar}"/>
-                                <Border x:Name="RestViz4" Style="{StaticResource VizBar}"/>
+                            <!-- 5-Bar Spring Audio Visualizer + short truncated track title (active media) -->
+                            <StackPanel x:Name="RestMediaLeftPanel" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                                <StackPanel x:Name="RestVisualizer" Orientation="Horizontal" VerticalAlignment="Center" Height="16">
+                                    <Border x:Name="RestViz0" Style="{StaticResource VizBar}"/>
+                                    <Border x:Name="RestViz1" Style="{StaticResource VizBar}"/>
+                                    <Border x:Name="RestViz2" Style="{StaticResource VizBar}"/>
+                                    <Border x:Name="RestViz3" Style="{StaticResource VizBar}"/>
+                                    <Border x:Name="RestViz4" Style="{StaticResource VizBar}"/>
+                                </StackPanel>
+                                <TextBlock x:Name="RestTrackTitle" FontSize="10.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource IslandText}" VerticalAlignment="Center"
+                                           MaxWidth="88" TextTrimming="CharacterEllipsis" Margin="6,0,0,0"/>
                             </StackPanel>
 
                             <!-- Hover Status Widgets Left: Battery (%) & CPU (%) -->
@@ -786,29 +798,37 @@
                                                VerticalAlignment="Center"/>
                             </StackPanel>
 
-                            <!-- 22x22 Rounded Album Art with ambient glow (left-click opens Music, right-click skips Prev) -->
-                            <Button x:Name="RestAlbumArtBtn"
-                                    Style="{StaticResource IslandButton}"
-                                    Width="26" Height="26" Padding="0" Margin="0"
-                                    Visibility="Collapsed"
-                                    Click="OnRestAlbumArtClicked"
-                                    MouseRightButtonUp="OnRestAlbumArtRightClicked"
-                                    ToolTip="Left-click: Open Music · Right-click: Previous Track">
-                                <Grid Width="22" Height="22">
-                                    <Image x:Name="RestArtGlow" Stretch="UniformToFill" Opacity="0.8">
-                                        <Image.Effect>
-                                            <BlurEffect Radius="10"/>
-                                        </Image.Effect>
-                                    </Image>
-                                    <Border CornerRadius="6.5" Background="#26FFFFFF" BorderBrush="#38FFFFFF" BorderThickness="1" ClipToBounds="True">
-                                        <Grid>
-                                            <ui:SymbolIcon x:Name="RestArtPlaceholder" Symbol="MusicNote224" FontSize="13" Foreground="#FF4CC2FF"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            <Image x:Name="RestArtImage" Stretch="UniformToFill"/>
-                                        </Grid>
-                                    </Border>
-                                </Grid>
-                            </Button>
+                            <!-- 22x22 Rounded Album Art + persistent Red Mic-Muted Badge (active media) -->
+                            <StackPanel x:Name="RestMediaRightPanel" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                                <Border x:Name="RestMediaMicMutedBadge" CornerRadius="8" Background="#3CFF453A"
+                                        BorderBrush="#AAFF453A" BorderThickness="1" Padding="4,1.5" Margin="0,0,5,0"
+                                        VerticalAlignment="Center" Visibility="Collapsed"
+                                        ToolTip="{loc:Tr Osd_MicMuted}">
+                                    <ui:SymbolIcon Symbol="MicOff24" FontSize="11" Foreground="#FFFF7B89"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Button x:Name="RestAlbumArtBtn"
+                                        Style="{StaticResource IslandButton}"
+                                        Width="26" Height="26" Padding="0" Margin="0"
+                                        Click="OnRestAlbumArtClicked"
+                                        MouseRightButtonUp="OnRestAlbumArtRightClicked"
+                                        ToolTip="Left-click: Open Music · Right-click: Previous Track">
+                                    <Grid Width="22" Height="22">
+                                        <Image x:Name="RestArtGlow" Stretch="UniformToFill" Opacity="0.8">
+                                            <Image.Effect>
+                                                <BlurEffect Radius="10"/>
+                                            </Image.Effect>
+                                        </Image>
+                                        <Border CornerRadius="6.5" Background="#26FFFFFF" BorderBrush="#38FFFFFF" BorderThickness="1" ClipToBounds="True">
+                                            <Grid>
+                                                <ui:SymbolIcon x:Name="RestArtPlaceholder" Symbol="MusicNote224" FontSize="13" Foreground="#FF4CC2FF"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <Image x:Name="RestArtImage" Stretch="UniformToFill"/>
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
 
                             <!-- Hover Status Widgets Right: RAM (%) & Disk (GB) -->
                             <StackPanel x:Name="TelemetryRightPanel" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
@@ -878,76 +898,101 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <!-- Unified Frosted Glass Segmented Tab Dock -->
+                            <!-- Unified Frosted Glass Segmented Tab Dock: Audio | Controls | Calendar | Music -->
                             <Border Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                    CornerRadius="12" Background="#16FFFFFF" BorderBrush="#28FFFFFF" BorderThickness="1"
+                                    CornerRadius="12" Background="#12FFFFFF" BorderThickness="0"
                                     Padding="3,2">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="TabBtnCommandCenter" Style="{StaticResource NotchTabButton}" Padding="5,3" Click="OnTabCommandCenterClicked">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:SymbolIcon Symbol="Options24" FontSize="11.5" Margin="0,0,3,0" VerticalAlignment="Center"
-                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                            <TextBlock Text="Controls" VerticalAlignment="Center"
-                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                <Grid>
+                                <!-- Sliding glass lens: glides behind the active tab instead of the highlight jumping. -->
+                                <Border x:Name="TabLens" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                                        Width="0" Margin="1,0" CornerRadius="9" BorderThickness="1"
+                                        IsHitTestVisible="False" Opacity="0">
+                                    <Border.RenderTransform>
+                                        <TranslateTransform x:Name="TabLensShift" X="0"/>
+                                    </Border.RenderTransform>
+                                </Border>
+                                <StackPanel x:Name="TabStrip" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="TabBtnDevices" Style="{StaticResource NotchTabButton}" Padding="6,3.5" Click="OnTabDevicesClicked">
+                                        <StackPanel x:Name="TabBtnDevicesContent" Orientation="Horizontal" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                            <StackPanel.RenderTransform>
+                                                <ScaleTransform x:Name="TabBtnDevicesScale" ScaleX="1" ScaleY="1"/>
+                                            </StackPanel.RenderTransform>
+                                            <ui:SymbolIcon Symbol="Headphones24" FontSize="12" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
+                                            <TextBlock Text="{loc:Tr Island_TabAudio}" VerticalAlignment="Center"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
+                                            <TextBlock x:Name="TabAudioChevron" Text="⌄" FontSize="10" FontWeight="SemiBold"
+                                                       Margin="3,0,0,1" VerticalAlignment="Center" Visibility="Collapsed"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="TabBtnCalendar" Style="{StaticResource NotchTabButton}" Padding="5,3" Click="OnTabCalendarClicked">
+                                    <Button x:Name="TabBtnCommandCenter" Style="{StaticResource NotchTabButton}" Padding="6,3.5" Click="OnTabCommandCenterClicked">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:SymbolIcon Symbol="Clock24" FontSize="11.5" Margin="0,0,3,0" VerticalAlignment="Center"
-                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                            <TextBlock Text="Calendar" VerticalAlignment="Center"
-                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                            <ui:SymbolIcon Symbol="Options24" FontSize="12" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
+                                            <TextBlock Text="{loc:Tr Island_TabControls}" VerticalAlignment="Center"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
+                                            <TextBlock x:Name="TabControlsChevron" Text="⌄" FontSize="10" FontWeight="SemiBold"
+                                                       Margin="3,0,0,1" VerticalAlignment="Center" Visibility="Collapsed"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="TabBtnDevices" Style="{StaticResource NotchTabButton}" Padding="5,3" Click="OnTabDevicesClicked">
+                                    <Button x:Name="TabBtnCalendar" Style="{StaticResource NotchTabButton}" Padding="6,3.5" Click="OnTabCalendarClicked">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:SymbolIcon Symbol="Headphones24" FontSize="11.5" Margin="0,0,3,0" VerticalAlignment="Center"
-                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                            <TextBlock Text="Devices" VerticalAlignment="Center"
-                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                            <ui:SymbolIcon Symbol="Clock24" FontSize="12" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
+                                            <TextBlock Text="{loc:Tr Island_TabCalendar}" VerticalAlignment="Center"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="TabBtnMedia" Style="{StaticResource NotchTabButton}" Padding="5,3" Click="OnTabMediaClicked">
+                                    <Button x:Name="TabBtnMedia" Style="{StaticResource NotchTabButton}" Padding="6,3.5" Click="OnTabMediaClicked">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:SymbolIcon Symbol="MusicNote224" FontSize="11.5" Margin="0,0,3,0" VerticalAlignment="Center"
-                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                            <TextBlock Text="Music" VerticalAlignment="Center"
-                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                            <ui:SymbolIcon Symbol="MusicNote224" FontSize="12" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
+                                            <TextBlock Text="{loc:Tr Island_TabMusic}" VerticalAlignment="Center"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
+                                            <TextBlock x:Name="TabMediaChevron" Text="⌄" FontSize="10" FontWeight="SemiBold"
+                                                       Margin="3,0,0,1" VerticalAlignment="Center" Visibility="Collapsed"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
+                                </Grid>
                             </Border>
 
-                            <!-- Right: Frosted Clock/Pomodoro Pill + Subtle Prev/Next Chevrons -->
-                            <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                    CornerRadius="12" Background="#16FFFFFF" BorderBrush="#28FFFFFF" BorderThickness="1"
-                                    Padding="2,1" Margin="6,0,0,0">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="BtnPrevPanel" Style="{StaticResource IslandButton}" Width="16" Height="22" Margin="0"
-                                            Click="OnPrevPanelClicked" ToolTip="Previous Panel">
-                                        <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="{StaticResource IslandSubtext}"/>
-                                    </Button>
-                                    <Button x:Name="PanelClockBtn" Style="{StaticResource IslandButton}" Width="Auto" Height="22" Padding="5,0" Margin="0"
-                                            Click="OnTopTimeCenterClicked" ToolTip="Toggle Calendar &amp; Timer">
-                                        <TextBlock x:Name="PanelClockText" Text="12:00" FontSize="11" FontWeight="Bold"
-                                                   Foreground="{StaticResource IslandText}" VerticalAlignment="Center"/>
-                                    </Button>
-                                    <Button x:Name="BtnNextPanel" Style="{StaticResource IslandButton}" Width="16" Height="22" Margin="0"
-                                            Click="OnNextPanelClicked" ToolTip="Next Panel">
-                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="{StaticResource IslandSubtext}"/>
-                                    </Button>
-                                </StackPanel>
-                            </Border>
+                            <!-- Right: Pro Preview Countdown Chip (during 10s preview) + Frosted Clock/Pomodoro Pill -->
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="6,0,0,0">
+                                <Border x:Name="ProPreviewChip"
+                                        Visibility="Collapsed"
+                                        CornerRadius="10"
+                                        Background="#2C4CC2FF"
+                                        BorderBrush="#774CC2FF"
+                                        BorderThickness="1"
+                                        Padding="7,2.5"
+                                        Margin="0,0,5,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock x:Name="ProPreviewChipText"
+                                               Text="Pro Preview · 10s"
+                                               FontSize="10" FontWeight="SemiBold"
+                                               Foreground="#FFE8F6FF"
+                                               VerticalAlignment="Center"/>
+                                </Border>
+                                <Button x:Name="PanelClockBtn" Style="{StaticResource IslandButton}" Width="Auto" Height="22" Padding="6,0" Margin="0"
+                                        Click="OnTopTimeCenterClicked" ToolTip="Toggle Calendar &amp; Timer">
+                                    <TextBlock x:Name="PanelClockText" Text="12:00" FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{StaticResource IslandSubtext}" VerticalAlignment="Center"/>
+                                </Button>
+                            </StackPanel>
                         </Grid>
 
-                        <!-- Inline Glowing Pro Upgrade Banner (flashes 3.2s when Free user clicks a Pro feature) -->
+                        <!-- Inline Feedback & Soft Pro Unlock Prompt Banner -->
                         <Border x:Name="ProUpgradeBanner" Grid.Row="1"
                                 Visibility="Collapsed"
-                                CornerRadius="10"
+                                CornerRadius="11"
                                 BorderBrush="#AAFFD166"
                                 BorderThickness="1"
-                                Padding="10,5"
-                                Margin="0,0,0,7"
+                                Padding="10,6"
+                                Margin="0,0,0,8"
                                 Cursor="Hand"
                                 MouseLeftButtonUp="OnProUpgradeBannerClicked">
                             <Border.Background>
@@ -956,12 +1001,40 @@
                                     <GradientStop Color="#304CC2FF" Offset="1"/>
                                 </LinearGradientBrush>
                             </Border.Background>
-                            <TextBlock x:Name="ProUpgradeBannerText"
-                                       Text="{loc:Tr Island_ProUpgradeBannerDefault}"
-                                       FontSize="10.5" FontWeight="SemiBold"
-                                       Foreground="#FFFFE8A3"
-                                       TextTrimming="CharacterEllipsis"
-                                       HorizontalAlignment="Center"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="ProUpgradeBannerText" Grid.Column="0"
+                                           Text="{loc:Tr Island_ProUpgradeBannerDefault}"
+                                           FontSize="11" FontWeight="SemiBold"
+                                           Foreground="#FFFFE8A3"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center"
+                                           HorizontalAlignment="Center"/>
+                                <Button x:Name="ProUnlockActionBtn" Grid.Column="1"
+                                        Visibility="Collapsed"
+                                        Focusable="False" Cursor="Hand"
+                                        Margin="8,0,0,0"
+                                        Click="OnProUnlockActionClicked">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Bd" CornerRadius="8" Background="#FFFFD166" Padding="9,3.5">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                  TextElement.FontSize="10.5" TextElement.FontWeight="Bold"
+                                                                  TextElement.Foreground="#FF12141C"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Opacity" Value="0.88"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <TextBlock Text="{loc:Tr Pro_UnlockButton}"/>
+                                </Button>
+                            </Grid>
                         </Border>
 
                         <!-- ============================================================ -->
@@ -971,9 +1044,9 @@
                             <!-- Main Command Center Content -->
                             <StackPanel x:Name="CcMainContent">
                                 <!-- 2x2 Pill Tiles Grid (cc-pills-grid) -->
-                                <UniformGrid Rows="2" Columns="2" Margin="0,0,0,8">
+                                <UniformGrid Rows="2" Columns="2" Margin="0,0,0,10">
                                     <!-- 1. Wi-Fi Tile -->
-                                    <Border x:Name="CcWifiTile" Style="{StaticResource CcTileBorder}" Margin="0,0,4,4"
+                                    <Border x:Name="CcWifiTile" Style="{StaticResource CcTileBorder}" Margin="0,0,5,5"
                                             MouseLeftButtonUp="OnCcWifiTileClicked" MouseRightButtonUp="OnCcWifiMoreClicked">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -981,13 +1054,13 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <Border x:Name="CcWifiIconBg" Width="28" Height="28" CornerRadius="14" Background="#284CC2FF" VerticalAlignment="Center" Margin="0,0,8,0">
-                                                <TextBlock x:Name="CcWifiIcon" Text="&#xE701;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FF4CC2FF"
+                                            <Border x:Name="CcWifiIconBg" Width="30" Height="30" CornerRadius="15" Background="#284CC2FF" VerticalAlignment="Center" Margin="0,0,9,0">
+                                                <TextBlock x:Name="CcWifiIcon" Text="&#xE701;" FontFamily="Segoe MDL2 Assets" FontSize="14.5" Foreground="#FF4CC2FF"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="Wi-Fi" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"/>
-                                                <TextBlock x:Name="CcWifiStatusText" Text="Connected" FontSize="10" Foreground="{StaticResource IslandSubtext}"
+                                                <TextBlock Text="Wi-Fi" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"/>
+                                                <TextBlock x:Name="CcWifiStatusText" Text="Connected" FontSize="10.5" Foreground="{StaticResource IslandSubtext}"
                                                            TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                             <Button x:Name="CcWifiMoreBtn" Grid.Column="2" Style="{StaticResource IslandButton}" Width="22" Height="22" Margin="2,0,0,0"
@@ -998,7 +1071,7 @@
                                     </Border>
 
                                     <!-- 2. Output / Profile Tile -->
-                                    <Border x:Name="CcOutputTile" Style="{StaticResource CcTileBorder}" Margin="4,0,0,4"
+                                    <Border x:Name="CcOutputTile" Style="{StaticResource CcTileBorder}" Margin="5,0,0,5"
                                             MouseLeftButtonUp="OnCcOutputTileClicked">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -1006,24 +1079,24 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <Border x:Name="CcOutputIconBg" Width="28" Height="28" CornerRadius="14" Background="#284CC2FF" VerticalAlignment="Center" Margin="0,0,8,0">
-                                                <ui:SymbolIcon x:Name="CcOutputIcon" Symbol="Speaker224" FontSize="15" Foreground="#FF4CC2FF"
+                                            <Border x:Name="CcOutputIconBg" Width="30" Height="30" CornerRadius="15" Background="#284CC2FF" VerticalAlignment="Center" Margin="0,0,9,0">
+                                                <ui:SymbolIcon x:Name="CcOutputIcon" Symbol="Speaker224" FontSize="15.5" Foreground="#FF4CC2FF"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="Output" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"/>
-                                                <TextBlock x:Name="CcOutputStatusText" Text="Speakers" FontSize="10" Foreground="{StaticResource IslandSubtext}"
+                                                <TextBlock Text="{loc:Tr Island_Output}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"/>
+                                                <TextBlock x:Name="CcOutputStatusText" Text="Speakers" FontSize="10.5" Foreground="{StaticResource IslandSubtext}"
                                                            TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                             <Button x:Name="CcOutputMoreBtn" Grid.Column="2" Style="{StaticResource IslandButton}" Width="22" Height="22" Margin="2,0,0,0"
-                                                    Click="OnCcOutputMoreBtnClicked" ToolTip="Connected Audio Devices">
+                                                    Click="OnCcOutputMoreBtnClicked" ToolTip="{loc:Tr Island_TabAudio}">
                                                 <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{StaticResource IslandSubtext}"/>
                                             </Button>
                                         </Grid>
                                     </Border>
 
                                     <!-- 3. Bluetooth Tile -->
-                                    <Border x:Name="CcBtTile" Style="{StaticResource CcTileBorder}" Margin="0,4,4,0"
+                                    <Border x:Name="CcBtTile" Style="{StaticResource CcTileBorder}" Margin="0,5,5,0"
                                             MouseLeftButtonUp="OnCcBtTileClicked" MouseRightButtonUp="OnCcBtMoreClicked">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -1031,13 +1104,13 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <Border x:Name="CcBtIconBg" Width="28" Height="28" CornerRadius="14" Background="#284CC2FF" VerticalAlignment="Center" Margin="0,0,8,0">
-                                                <TextBlock x:Name="CcBtIcon" Text="&#xE702;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FF4CC2FF"
+                                            <Border x:Name="CcBtIconBg" Width="30" Height="30" CornerRadius="15" Background="#284CC2FF" VerticalAlignment="Center" Margin="0,0,9,0">
+                                                <TextBlock x:Name="CcBtIcon" Text="&#xE702;" FontFamily="Segoe MDL2 Assets" FontSize="14.5" Foreground="#FF4CC2FF"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="Bluetooth" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"/>
-                                                <TextBlock x:Name="CcBtStatusText" Text="On" FontSize="10" Foreground="{StaticResource IslandSubtext}"
+                                                <TextBlock Text="Bluetooth" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"/>
+                                                <TextBlock x:Name="CcBtStatusText" Text="On" FontSize="10.5" Foreground="{StaticResource IslandSubtext}"
                                                            TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                             <Button x:Name="CcBtMoreBtn" Grid.Column="2" Style="{StaticResource IslandButton}" Width="22" Height="22" Margin="2,0,0,0"
@@ -1048,76 +1121,76 @@
                                     </Border>
 
                                     <!-- 4. Notch Mode Tile -->
-                                    <Border x:Name="CcNotchModeTile" Style="{StaticResource CcTileBorder}" Margin="4,4,0,0"
+                                    <Border x:Name="CcNotchModeTile" Style="{StaticResource CcTileBorder}" Margin="5,5,0,0"
                                             MouseLeftButtonUp="OnCcNotchModeTileClicked">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto"/>
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
-                                            <Border x:Name="CcNotchModeIconBg" Width="28" Height="28" CornerRadius="14" Background="#286CCB5F" VerticalAlignment="Center" Margin="0,0,8,0">
-                                                <ui:SymbolIcon x:Name="CcNotchModeIcon" Symbol="Window24" FontSize="14" Foreground="#FF6CCB5F"
+                                            <Border x:Name="CcNotchModeIconBg" Width="30" Height="30" CornerRadius="15" Background="#286CCB5F" VerticalAlignment="Center" Margin="0,0,9,0">
+                                                <ui:SymbolIcon x:Name="CcNotchModeIcon" Symbol="Window24" FontSize="14.5" Foreground="#FF6CCB5F"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="Notch Mode" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"/>
-                                                <TextBlock x:Name="CcNotchModeStatusText" Text="Fixed" FontSize="10" Foreground="{StaticResource IslandSubtext}"/>
+                                                <TextBlock Text="Notch Mode" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"/>
+                                                <TextBlock x:Name="CcNotchModeStatusText" Text="Fixed" FontSize="10.5" Foreground="{StaticResource IslandSubtext}"/>
                                             </StackPanel>
                                         </Grid>
                                     </Border>
                                 </UniformGrid>
 
-                                <!-- Tier 2: 5 Intuitive Bento Quick-Action Glass Tiles (Icon + Mini Label) -->
-                                <UniformGrid Rows="1" Columns="5" Margin="0,2,0,9">
-                                    <Button x:Name="CcBtnDnd" Style="{StaticResource ProPillToggleButton}" Height="46" Padding="2,4" Margin="0,0,3,0"
+                                <!-- Tier 2: 5 Intuitive Bento Quick-Action Glass Tiles (Icon + Label) -->
+                                <UniformGrid Rows="1" Columns="5" Margin="0,2,0,10">
+                                    <Button x:Name="CcBtnDnd" Style="{StaticResource ProPillToggleButton}" Height="50" Padding="3,5" Margin="0,0,4,0"
                                             Click="OnCcDndClicked" MouseRightButtonUp="OnCcDndRightClicked"
                                             ToolTip="{loc:Tr Island_AudioDndTooltip}">
                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                            <ui:SymbolIcon x:Name="CcDndIcon" Symbol="WeatherMoon24" FontSize="15.5" Foreground="{StaticResource IslandText}" HorizontalAlignment="Center"/>
-                                            <TextBlock Text="{loc:Tr Island_TileDnd}" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"
+                                            <ui:SymbolIcon x:Name="CcDndIcon" Symbol="WeatherMoon24" FontSize="16" Foreground="{StaticResource IslandText}" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{loc:Tr Island_TileDnd}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"
                                                        HorizontalAlignment="Center" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="CcBtnBatterySaver" Style="{StaticResource ProPillToggleButton}" Height="46" Padding="2,4" Margin="2,0,2,0"
+                                    <Button x:Name="CcBtnBatterySaver" Style="{StaticResource ProPillToggleButton}" Height="50" Padding="3,5" Margin="2,0,2,0"
                                             Click="OnCcBatterySaverClicked" MouseRightButtonUp="OnCcBatteryRightClicked"
                                             ToolTip="{loc:Tr Island_PowerTooltip}">
                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                            <ui:SymbolIcon x:Name="CcBatterySaverIcon" Symbol="Battery524" FontSize="15.5" Foreground="{StaticResource IslandText}" HorizontalAlignment="Center"/>
-                                            <TextBlock Text="{loc:Tr Island_TilePower}" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"
+                                            <ui:SymbolIcon x:Name="CcBatterySaverIcon" Symbol="Battery524" FontSize="16" Foreground="{StaticResource IslandText}" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{loc:Tr Island_TilePower}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"
                                                        HorizontalAlignment="Center" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="CcBtnMicQuick" Style="{StaticResource ProPillToggleButton}" Height="46" Padding="2,4" Margin="2,0,2,0"
+                                    <Button x:Name="CcBtnMicQuick" Style="{StaticResource ProPillToggleButton}" Height="50" Padding="3,5" Margin="2,0,2,0"
                                             Click="OnCcMicQuickClicked" MouseRightButtonUp="OnCcSettingsRightClicked"
                                             ToolTip="{loc:Tr Flyout_ToggleMute}">
                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                            <ui:SymbolIcon x:Name="CcMicQuickIcon" Symbol="Mic24" FontSize="15.5" Foreground="{StaticResource IslandText}" HorizontalAlignment="Center"/>
-                                            <TextBlock Text="{loc:Tr Island_TileMic}" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"
+                                            <ui:SymbolIcon x:Name="CcMicQuickIcon" Symbol="Mic24" FontSize="16" Foreground="{StaticResource IslandText}" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{loc:Tr Island_TileMic}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"
                                                        HorizontalAlignment="Center" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="CcBtnNotifications" Style="{StaticResource ProPillToggleButton}" Height="46" Padding="2,4" Margin="2,0,2,0"
+                                    <Button x:Name="CcBtnNotifications" Style="{StaticResource ProPillToggleButton}" Height="50" Padding="3,5" Margin="2,0,2,0"
                                             Click="OnCcNotificationsClicked" MouseRightButtonUp="OnCcNotificationsRightClicked"
                                             ToolTip="{loc:Tr Island_NotifBtnTooltip}">
                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                             <Grid HorizontalAlignment="Center">
-                                                <TextBlock Text="&#xEA8F;" FontFamily="Segoe MDL2 Assets" FontSize="14.5" Foreground="{StaticResource IslandText}"
+                                                <TextBlock Text="&#xEA8F;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource IslandText}"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 <Ellipse x:Name="CcNotifUnreadDot" Width="6" Height="6" Fill="#FFFF5252"
                                                          Stroke="#CC000000" StrokeThickness="0.8"
                                                          HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-4,0"
                                                          Visibility="Collapsed"/>
                                             </Grid>
-                                            <TextBlock Text="{loc:Tr Island_TileAlerts}" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"
+                                            <TextBlock Text="{loc:Tr Island_TileAlerts}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"
                                                        HorizontalAlignment="Center" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="CcBtnSettings" Style="{StaticResource ProPillToggleButton}" Height="46" Padding="2,4" Margin="3,0,0,0"
+                                    <Button x:Name="CcBtnSettings" Style="{StaticResource ProPillToggleButton}" Height="50" Padding="3,5" Margin="4,0,0,0"
                                             Click="OnCcSettingsClicked" MouseRightButtonUp="OnCcSettingsRightClicked"
                                             ToolTip="{loc:Tr Island_SettingsTooltip}">
                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                            <ui:SymbolIcon Symbol="Settings24" FontSize="15.5" Foreground="{StaticResource IslandText}" HorizontalAlignment="Center"/>
-                                            <TextBlock Text="{loc:Tr Island_TileSettings}" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"
+                                            <ui:SymbolIcon Symbol="Settings24" FontSize="16" Foreground="{StaticResource IslandText}" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{loc:Tr Island_TileSettings}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"
                                                        HorizontalAlignment="Center" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                     </Button>
@@ -1126,7 +1199,7 @@
                                 <!-- Tier 3 & 4: Silky 120fps Dual Frosted Capsules + 2-Column Bento Studio Row -->
                                 <StackPanel>
                                     <!-- Tier 3: Full-Width Dual Frosted Capsules (Volume 6* | Brightness 4*) -->
-                                    <Grid Height="32" Margin="0,0,0,8">
+                                    <Grid Height="34" Margin="0,0,0,10">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="6*"/>
                                             <ColumnDefinition Width="8"/>
@@ -1134,8 +1207,8 @@
                                         </Grid.ColumnDefinitions>
 
                                         <!-- Col 0: Master Volume Frosted Capsule -->
-                                        <Grid Grid.Column="0" Height="32" PreviewMouseWheel="OnNotchVolWheel">
-                                            <Border x:Name="NotchVolTrack" Height="32" CornerRadius="16" Background="#1AFFFFFF"
+                                        <Grid Grid.Column="0" Height="34" PreviewMouseWheel="OnNotchVolWheel">
+                                            <Border x:Name="NotchVolTrack" Height="34" CornerRadius="17" Background="#1AFFFFFF"
                                                     BorderThickness="1" ClipToBounds="True">
                                                 <Border.BorderBrush>
                                                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -1144,7 +1217,7 @@
                                                     </LinearGradientBrush>
                                                 </Border.BorderBrush>
                                                 <Border x:Name="NotchVolFill" HorizontalAlignment="Left" Width="0"
-                                                        CornerRadius="15" Background="#FF4CC2FF" Opacity="0.86" ClipToBounds="True">
+                                                        CornerRadius="16" Background="#FF4CC2FF" Opacity="0.86" ClipToBounds="True">
                                                     <Border Width="2.5" HorizontalAlignment="Right" VerticalAlignment="Stretch"
                                                             Margin="0,3,1,3" CornerRadius="1.25" Background="#DDFFFFFF" IsHitTestVisible="False"/>
                                                 </Border>
@@ -1154,16 +1227,16 @@
                                             <Button x:Name="NotchVolMuteBtn" Style="{StaticResource IslandButton}" Width="28" Height="26"
                                                     HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0,0,0"
                                                     Click="OnPeekMuteClicked" ToolTip="Mute / Unmute">
-                                                <ui:SymbolIcon x:Name="NotchVolMuteIcon" Symbol="Speaker224" FontSize="14" Foreground="#FFFFFFFF"/>
+                                                <ui:SymbolIcon x:Name="NotchVolMuteIcon" Symbol="Speaker224" FontSize="14.5" Foreground="#FFFFFFFF"/>
                                             </Button>
-                                            <TextBlock x:Name="NotchVolPercent" FontSize="11" FontWeight="SemiBold" Foreground="#F0FFFFFF"
+                                            <TextBlock x:Name="NotchVolPercent" FontSize="11.5" FontWeight="SemiBold" Foreground="#F0FFFFFF"
                                                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
                                                        IsHitTestVisible="False" Text="0%"/>
                                         </Grid>
 
                                         <!-- Col 2: Display Brightness Frosted Capsule -->
-                                        <Grid Grid.Column="2" Height="32" PreviewMouseWheel="OnCcBrightnessWheel">
-                                            <Border x:Name="CcBrightnessTrack" Height="32" CornerRadius="16" Background="#1AFFFFFF"
+                                        <Grid Grid.Column="2" Height="34" PreviewMouseWheel="OnCcBrightnessWheel">
+                                            <Border x:Name="CcBrightnessTrack" Height="34" CornerRadius="17" Background="#1AFFFFFF"
                                                     BorderThickness="1" ClipToBounds="True">
                                                 <Border.BorderBrush>
                                                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -1172,7 +1245,7 @@
                                                     </LinearGradientBrush>
                                                 </Border.BorderBrush>
                                                 <Border x:Name="CcBrightnessFill" HorizontalAlignment="Left" Width="0"
-                                                        CornerRadius="15" ClipToBounds="True">
+                                                        CornerRadius="16" ClipToBounds="True">
                                                     <Border.Background>
                                                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                                                             <GradientStop Color="#D8F59E0B" Offset="0"/>
@@ -1188,46 +1261,42 @@
                                             <Button x:Name="CcBrightnessBtn" Style="{StaticResource IslandButton}" Width="26" Height="24"
                                                     HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0,0,0"
                                                     Click="OnCcBrightnessToggleClicked" ToolTip="Toggle Display Brightness">
-                                                <TextBlock x:Name="CcBrightnessIcon" Text="&#xE706;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#FFFFFFFF"/>
+                                                <TextBlock x:Name="CcBrightnessIcon" Text="&#xE706;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#FFFFFFFF"/>
                                             </Button>
-                                            <TextBlock x:Name="CcBrightnessPercent" FontSize="10.5" FontWeight="SemiBold" Foreground="#F0FFFFFF"
+                                            <TextBlock x:Name="CcBrightnessPercent" FontSize="11" FontWeight="SemiBold" Foreground="#F0FFFFFF"
                                                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0"
                                                        IsHitTestVisible="False" Text="80%"/>
                                         </Grid>
                                     </Grid>
 
                                     <!-- Tier 4: Symmetrical 2-Column Bento Action Row (App Mixer | Audio Studio) -->
-                                    <UniformGrid Rows="1" Columns="2" Height="36">
+                                    <UniformGrid Rows="1" Columns="2" Height="40">
                                         <!-- Left: App Mixer Bento Card -->
-                                        <Button x:Name="CcBtnMixerToggle" Style="{StaticResource ProPillToggleButton}" Height="36"
-                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,0" Margin="0,0,4,0"
-                                                Click="OnCcMixerToggleClicked" ToolTip="Per-App Audio Mixer &amp; Routing">
+                                        <Button x:Name="CcBtnMixerToggle" Style="{StaticResource ProPillToggleButton}" Height="40"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="11,0" Margin="0,0,5,0"
+                                                Click="OnCcMixerToggleClicked" ToolTip="{loc:Tr Island_AppMixer}">
                                             <Grid HorizontalAlignment="Stretch">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <ui:SymbolIcon x:Name="CcMixerToggleIcon" Symbol="Options24" FontSize="14" Foreground="{StaticResource IslandText}"
-                                                                   VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                                    <TextBlock Text="{loc:Tr Island_AppMixer}" FontSize="11" FontWeight="SemiBold"
+                                                    <ui:SymbolIcon x:Name="CcMixerToggleIcon" Symbol="Options24" FontSize="15" Foreground="{StaticResource IslandText}"
+                                                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                    <TextBlock Text="{loc:Tr Island_AppMixer}" FontSize="11.5" FontWeight="SemiBold"
                                                                Foreground="{StaticResource IslandText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
-                                                    <Border x:Name="CcMixerProBadge" CornerRadius="5" Background="#33FFD166" BorderBrush="#88FFD166" BorderThickness="1"
-                                                            Padding="4,1" VerticalAlignment="Center" Cursor="Hand"
-                                                            MouseLeftButtonUp="OnCcMixerProBadgeClicked">
-                                                        <TextBlock Text="PRO" FontSize="7.5" FontWeight="Bold" Foreground="#FFFFD166"/>
-                                                    </Border>
-                                                    <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5"
-                                                               Foreground="{StaticResource IslandSubtext}" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                                                    <Border x:Name="CcMixerProBadge" Visibility="Collapsed"/>
+                                                    <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                                               Foreground="{StaticResource IslandSubtext}" VerticalAlignment="Center" Margin="4,0,0,0"/>
                                                 </StackPanel>
                                             </Grid>
                                         </Button>
 
                                         <!-- Right: Audio Studio Bento Card -->
-                                        <Button x:Name="CcBtnAudioStudioRow" Style="{StaticResource ProPillToggleButton}" Height="36"
-                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,0" Margin="4,0,0,0"
+                                        <Button x:Name="CcBtnAudioStudioRow" Style="{StaticResource ProPillToggleButton}" Height="40"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="11,0" Margin="5,0,0,0"
                                                 Click="OnCcAudioStudioRowClicked">
                                             <Grid HorizontalAlignment="Stretch">
                                                 <Grid.ColumnDefinitions>
@@ -1235,57 +1304,26 @@
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <ui:SymbolIcon Symbol="SoundWaveCircle24" FontSize="14" Foreground="{StaticResource IslandText}"
-                                                                   VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                                    <TextBlock Text="Audio Studio" FontSize="11" FontWeight="SemiBold"
+                                                    <ui:SymbolIcon Symbol="SoundWaveCircle24" FontSize="15" Foreground="{StaticResource IslandText}"
+                                                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                    <TextBlock Text="{loc:Tr Island_AudioStudio}" FontSize="11.5" FontWeight="SemiBold"
                                                                Foreground="{StaticResource IslandText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
                                                     <Border x:Name="CcAudioStudioActiveBadge" CornerRadius="6" Background="#246CCB5F"
                                                             BorderBrush="#666CCB5F" BorderThickness="1" Padding="5,1" Visibility="Collapsed">
-                                                        <TextBlock x:Name="CcAudioStudioActiveText" Text="1 active" FontSize="8" FontWeight="SemiBold" Foreground="#FF9FF095"/>
+                                                        <TextBlock x:Name="CcAudioStudioActiveText" Text="1 active" FontSize="10" FontWeight="SemiBold" Foreground="#FF9FF095"/>
                                                     </Border>
-                                                    <Border x:Name="CcAudioStudioProBadge" CornerRadius="5" Background="#33FFD166" BorderBrush="#88FFD166" BorderThickness="1"
-                                                            Padding="4,1" Margin="4,0,0,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="PRO" FontSize="7.5" FontWeight="Bold" Foreground="#FFFFD166"/>
-                                                    </Border>
-                                                    <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5"
-                                                               Foreground="{StaticResource IslandSubtext}" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                                                    <Border x:Name="CcAudioStudioProBadge" Visibility="Collapsed"/>
+                                                    <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                                               Foreground="{StaticResource IslandSubtext}" VerticalAlignment="Center" Margin="4,0,0,0"/>
                                                 </StackPanel>
                                             </Grid>
                                         </Button>
                                     </UniformGrid>
 
-                                    <!-- 10s Live Preview CTA for 4 Floating Pro Surfaces (visible for Free users) -->
-                                    <Button x:Name="BtnPreviewProSurfaces"
-                                            Focusable="False" Cursor="Hand" Height="26" Margin="0,7,0,0"
-                                            Click="OnPreviewProSurfacesClicked"
-                                            ToolTip="Preview Side Notch, Streamer HUD, Spectrum Dock &amp; Screen Corners for 10s">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border x:Name="Bd" CornerRadius="9" BorderBrush="#994CC2FF" BorderThickness="1" Padding="8,0">
-                                                    <Border.Background>
-                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                            <GradientStop Color="#364CC2FF" Offset="0"/>
-                                                            <GradientStop Color="#36A78BFA" Offset="0.5"/>
-                                                            <GradientStop Color="#36FFD166" Offset="1"/>
-                                                        </LinearGradientBrush>
-                                                    </Border.Background>
-                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="Bd" Property="BorderBrush" Value="#EEFFD166"/>
-                                                    </Trigger>
-                                                    <Trigger Property="IsPressed" Value="True">
-                                                        <Setter TargetName="Bd" Property="Opacity" Value="0.8"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                        <TextBlock Text="{loc:Tr Island_PreviewProSurfacesButton}"
-                                                   FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFFFF"/>
-                                    </Button>
+                                    <!-- Hidden Pro Surfaces Preview button (kept collapsed for clean Controls tab) -->
+                                    <Button x:Name="BtnPreviewProSurfaces" Visibility="Collapsed" Click="OnPreviewProSurfacesClicked"/>
                                 </StackPanel>
                             </StackPanel>
 
@@ -1301,7 +1339,7 @@
                                             Click="OnSubPanelBackClicked">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{StaticResource IslandText}" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                            <TextBlock Text="Back" FontSize="11.5" Foreground="{StaticResource IslandText}"/>
+                                            <TextBlock Text="{loc:Tr Island_Back}" FontSize="11.5" Foreground="{StaticResource IslandText}"/>
                                         </StackPanel>
                                     </Button>
                                     <TextBlock Text="{loc:Tr Island_WifiTitle}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"
@@ -1354,7 +1392,7 @@
                                             Click="OnSubPanelBackClicked">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{StaticResource IslandText}" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                            <TextBlock Text="Back" FontSize="11.5" Foreground="{StaticResource IslandText}"/>
+                                            <TextBlock Text="{loc:Tr Island_Back}" FontSize="11.5" Foreground="{StaticResource IslandText}"/>
                                         </StackPanel>
                                     </Button>
                                     <TextBlock Text="{loc:Tr Island_BtTitle}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"
@@ -1406,7 +1444,7 @@
                                             Click="OnSubPanelBackClicked">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{StaticResource IslandText}" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                            <TextBlock Text="Back" FontSize="11.5" Foreground="{StaticResource IslandText}"/>
+                                            <TextBlock Text="{loc:Tr Island_Back}" FontSize="11.5" Foreground="{StaticResource IslandText}"/>
                                         </StackPanel>
                                     </Button>
                                     <TextBlock Text="{loc:Tr Island_PowerTitle}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"
@@ -1462,7 +1500,7 @@
                                                 <ui:SymbolIcon x:Name="PowerModeEcoIcon" Symbol="BatterySaver24" FontSize="13" Foreground="#CCFFFFFF"
                                                                VerticalAlignment="Center" Margin="0,0,5,0"/>
                                                 <TextBlock Text="{loc:Tr Island_PowerEco}" FontSize="10.5" FontWeight="SemiBold"
-                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
                                         <Button x:Name="PowerModeBalancedBtn" Style="{StaticResource PowerSegmentButton}" Click="OnPowerModeBalancedClicked">
@@ -1470,7 +1508,7 @@
                                                 <ui:SymbolIcon x:Name="PowerModeBalancedIcon" Symbol="Power24" FontSize="13" Foreground="#CCFFFFFF"
                                                                VerticalAlignment="Center" Margin="0,0,5,0"/>
                                                 <TextBlock Text="{loc:Tr Island_PowerBalanced}" FontSize="10.5" FontWeight="SemiBold"
-                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
                                         <Button x:Name="PowerModePerfBtn" Style="{StaticResource PowerSegmentButton}" Click="OnPowerModePerfClicked">
@@ -1478,7 +1516,7 @@
                                                 <ui:SymbolIcon x:Name="PowerModePerfIcon" Symbol="Flash24" FontSize="13" Foreground="#CCFFFFFF"
                                                                VerticalAlignment="Center" Margin="0,0,5,0"/>
                                                 <TextBlock Text="{loc:Tr Island_PowerPerformance}" FontSize="10.5" FontWeight="SemiBold"
-                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
                                     </UniformGrid>
@@ -1548,7 +1586,7 @@
                                             Click="OnSubPanelBackClicked">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{StaticResource IslandText}" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                            <TextBlock Text="Back" FontSize="11.5" Foreground="{StaticResource IslandText}"/>
+                                            <TextBlock Text="{loc:Tr Island_Back}" FontSize="11.5" Foreground="{StaticResource IslandText}"/>
                                         </StackPanel>
                                     </Button>
                                     <TextBlock Text="{loc:Tr Island_NotifTitle}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"
@@ -1584,7 +1622,7 @@
                                             Click="OnSubPanelBackClicked">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{StaticResource IslandText}" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                            <TextBlock Text="Back" FontSize="11.5" Foreground="{StaticResource IslandText}"/>
+                                            <TextBlock Text="{loc:Tr Island_Back}" FontSize="11.5" Foreground="{StaticResource IslandText}"/>
                                         </StackPanel>
                                     </Button>
 
@@ -1592,19 +1630,15 @@
                                             CornerRadius="11" Background="#18FFFFFF" BorderBrush="#2AFFFFFF" BorderThickness="1" Padding="2">
                                         <StackPanel Orientation="Horizontal">
                                             <Button x:Name="MixerSubTabAppsBtn" Style="{StaticResource NotchTabButton}"
-                                                    Content="Apps" Padding="10,3" FontSize="10.5" Margin="0"
+                                                    Content="{loc:Tr Island_Apps}" Padding="10,3" FontSize="10.5" Margin="0"
                                                     Click="OnMixerSubTabAppsClicked"/>
                                             <Button x:Name="MixerSubTabBalanceBtn" Style="{StaticResource NotchTabButton}"
-                                                    Content="Mix &amp; L/R" Padding="10,3" FontSize="10.5" Margin="2,0,0,0"
+                                                    Content="{loc:Tr Island_MixAndBalance}" Padding="10,3" FontSize="10.5" Margin="2,0,0,0"
                                                     Click="OnMixerSubTabBalanceClicked"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border x:Name="MixerProBadge" CornerRadius="6" Background="#33FFD166" BorderBrush="#88FFD166" BorderThickness="1"
-                                            Padding="5,1" HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand"
-                                            MouseLeftButtonUp="OnMixerProBadgeClicked" ToolTip="Unlock Per-App Mixer, Routing &amp; Chat-Mix">
-                                        <TextBlock Text="💎 PRO" FontSize="8.5" FontWeight="Bold" Foreground="#FFFFD166"/>
-                                    </Border>
+                                    <Border x:Name="MixerProBadge" Visibility="Collapsed"/>
                                 </Grid>
 
                                 <!-- Pane 1: Horizontal macOS App Volume & Routing Rows -->
@@ -1620,7 +1654,7 @@
                                             Padding="16,24" Visibility="Collapsed">
                                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <ui:SymbolIcon Symbol="SoundWaveCircle24" FontSize="22" Foreground="{StaticResource IslandSubtext}" HorizontalAlignment="Center" Margin="0,0,0,6"/>
-                                            <TextBlock Text="No active audio apps" FontSize="11.5" FontWeight="SemiBold"
+                                            <TextBlock Text="{loc:Tr Island_NoActiveApps}" FontSize="11.5" FontWeight="SemiBold"
                                                        Foreground="{StaticResource IslandSubtext}" HorizontalAlignment="Center"/>
                                         </StackPanel>
                                     </Border>
@@ -1637,7 +1671,7 @@
                                                 <RowDefinition Height="Auto"/>
                                             </Grid.RowDefinitions>
                                             <Grid Grid.Row="0" Margin="0,0,0,6">
-                                                <TextBlock Text="Chat-Mix" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource IslandText}" HorizontalAlignment="Left"/>
+                                                <TextBlock Text="{loc:Tr Island_ChatMix}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource IslandText}" HorizontalAlignment="Left"/>
                                                 <TextBlock x:Name="ChatMixLabel" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}" HorizontalAlignment="Right"
                                                            Text="🎮 100% · 100% 🎧"/>
                                             </Grid>
@@ -1718,22 +1752,19 @@
                                             Click="OnSubPanelBackClicked">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{StaticResource IslandText}" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                            <TextBlock Text="Back" FontSize="11.5" Foreground="{StaticResource IslandText}"/>
+                                            <TextBlock Text="{loc:Tr Island_Back}" FontSize="11.5" Foreground="{StaticResource IslandText}"/>
                                         </StackPanel>
                                     </Button>
 
-                                    <TextBlock Text="Audio Studio" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"
+                                    <TextBlock Text="{loc:Tr Island_AudioStudio}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <Border x:Name="AudioStudioSubActiveBadge" CornerRadius="7" Background="#246CCB5F"
                                                 BorderBrush="#666CCB5F" BorderThickness="1" Padding="6,1" Visibility="Collapsed">
-                                            <TextBlock x:Name="AudioStudioSubActiveText" Text="1 active" FontSize="8.5" FontWeight="SemiBold" Foreground="#FF9FF095"/>
+                                            <TextBlock x:Name="AudioStudioSubActiveText" Text="1 active" FontSize="10" FontWeight="SemiBold" Foreground="#FF9FF095"/>
                                         </Border>
-                                        <Border x:Name="AudioStudioSubProBadge" CornerRadius="6" Background="#33FFD166" BorderBrush="#88FFD166" BorderThickness="1"
-                                                Padding="5,1" Margin="4,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock Text="💎 PRO" FontSize="8.5" FontWeight="Bold" Foreground="#FFFFD166"/>
-                                        </Border>
+                                        <Border x:Name="AudioStudioSubProBadge" Visibility="Collapsed"/>
                                     </StackPanel>
                                 </Grid>
 
@@ -1752,9 +1783,9 @@
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="9,0,8,0">
-                                                <TextBlock Text="{loc:Tr Island_StudioDuckTitle}" FontSize="11" FontWeight="SemiBold"
+                                                <TextBlock Text="{loc:Tr Island_StudioDuckTitle}" FontSize="11.5" FontWeight="SemiBold"
                                                            Foreground="{StaticResource IslandText}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{loc:Tr Island_StudioDuckDesc}" FontSize="9.5"
+                                                <TextBlock Text="{loc:Tr Island_StudioDuckDesc}" FontSize="10"
                                                            Foreground="{StaticResource IslandSubtext}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                                             </StackPanel>
                                             <Border x:Name="ToggleTrackAutoDuck" Grid.Column="2" Width="34" Height="18" CornerRadius="9"
@@ -1778,9 +1809,9 @@
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="9,0,8,0">
-                                                <TextBlock Text="{loc:Tr Island_Studio3dTitle}" FontSize="11" FontWeight="SemiBold"
+                                                <TextBlock Text="{loc:Tr Island_Studio3dTitle}" FontSize="11.5" FontWeight="SemiBold"
                                                            Foreground="{StaticResource IslandText}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{loc:Tr Island_Studio3dDesc}" FontSize="9.5"
+                                                <TextBlock Text="{loc:Tr Island_Studio3dDesc}" FontSize="10"
                                                            Foreground="{StaticResource IslandSubtext}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                                             </StackPanel>
                                             <Border x:Name="ToggleTrackSpatial3d" Grid.Column="2" Width="34" Height="18" CornerRadius="9"
@@ -1804,9 +1835,9 @@
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="9,0,8,0">
-                                                <TextBlock Text="{loc:Tr Island_StudioSafeTitle}" FontSize="11" FontWeight="SemiBold"
+                                                <TextBlock Text="{loc:Tr Island_StudioSafeTitle}" FontSize="11.5" FontWeight="SemiBold"
                                                            Foreground="{StaticResource IslandText}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{loc:Tr Island_StudioSafeDesc}" FontSize="9.5"
+                                                <TextBlock Text="{loc:Tr Island_StudioSafeDesc}" FontSize="10"
                                                            Foreground="{StaticResource IslandSubtext}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                                             </StackPanel>
                                             <Border x:Name="ToggleTrackSafeVolMic" Grid.Column="2" Width="34" Height="18" CornerRadius="9"
@@ -1830,9 +1861,9 @@
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="9,0,8,0">
-                                                <TextBlock Text="{loc:Tr Island_StudioSoloTitle}" FontSize="11" FontWeight="SemiBold"
+                                                <TextBlock Text="{loc:Tr Island_StudioSoloTitle}" FontSize="11.5" FontWeight="SemiBold"
                                                            Foreground="{StaticResource IslandText}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{loc:Tr Island_StudioSoloDesc}" FontSize="9.5"
+                                                <TextBlock Text="{loc:Tr Island_StudioSoloDesc}" FontSize="10"
                                                            Foreground="{StaticResource IslandSubtext}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                                             </StackPanel>
                                             <Border x:Name="ToggleTrackSoloFocus" Grid.Column="2" Width="34" Height="18" CornerRadius="9"
@@ -1856,9 +1887,9 @@
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="9,0,8,0">
-                                                <TextBlock Text="{loc:Tr Island_StudioCallTitle}" FontSize="11" FontWeight="SemiBold"
+                                                <TextBlock Text="{loc:Tr Island_StudioCallTitle}" FontSize="11.5" FontWeight="SemiBold"
                                                            Foreground="{StaticResource IslandText}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{loc:Tr Island_StudioCallDesc}" FontSize="9.5"
+                                                <TextBlock Text="{loc:Tr Island_StudioCallDesc}" FontSize="10"
                                                            Foreground="{StaticResource IslandSubtext}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                                             </StackPanel>
                                             <Border x:Name="ToggleTrackCallAutopilot" Grid.Column="2" Width="34" Height="18" CornerRadius="9"
@@ -2077,9 +2108,9 @@
                                                     ToolTip="Mute Windows system sounds while Pomodoro is running">
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                     <ui:SymbolIcon Symbol="SpeakerMute24" FontSize="11" Margin="0,0,4,0"
-                                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
                                                     <TextBlock Text="{loc:Tr Island_TimerFocusMute}" FontSize="9.5" FontWeight="SemiBold"
-                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
                                                 </StackPanel>
                                             </Button>
                                             <Button x:Name="TimerBtnSleepFade" Style="{StaticResource ProPillToggleButton}"
@@ -2088,9 +2119,9 @@
                                                     ToolTip="Gently fade out volume and pause media at 00:00">
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                     <ui:SymbolIcon Symbol="WeatherMoon24" FontSize="11" Margin="0,0,4,0"
-                                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
                                                     <TextBlock Text="{loc:Tr Island_TimerSleepFade}" FontSize="9.5" FontWeight="SemiBold"
-                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"/>
                                                 </StackPanel>
                                             </Button>
                                         </UniformGrid>
@@ -2103,65 +2134,152 @@
                         <!-- PANEL 3: CONNECTED AUDIO DEVICES (416px) + 1-Click Profiles  -->
                         <!-- ============================================================ -->
                         <Grid x:Name="TabDevicesView" Grid.Row="2" Visibility="Collapsed">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
+                            <!-- Compact Audio View (~150px default): Master Volume + Live Meter + Quick Output Chips + Mic Toggle -->
+                            <StackPanel x:Name="AudioCompactView" Visibility="Visible">
+                                <!-- Output Volume Card (no heavy border, tonal layer) -->
+                                <Border CornerRadius="14" Background="#12FFFFFF" BorderThickness="0" Padding="10,8" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
 
-                            <!-- Pro Module 4: 1-Click Audio Profiles Bar -->
-                            <Grid x:Name="DevicesProfilesSection" Grid.Row="0" Margin="0,0,0,8">
+                                        <Grid Grid.Row="0" Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button x:Name="AudioCompactVolMuteBtn" Style="{StaticResource IslandButton}" Width="26" Height="26"
+                                                        Margin="0,0,6,0" Padding="0" Background="#1CFFFFFF"
+                                                        Click="OnPeekMuteClicked" ToolTip="{loc:Tr SideNotch_MuteTooltip}">
+                                                    <ui:SymbolIcon x:Name="AudioCompactVolMuteIcon" Symbol="Speaker224" FontSize="13.5" Foreground="{StaticResource IslandText}"/>
+                                                </Button>
+                                                <TextBlock x:Name="AudioCompactVolPercent" Text="0%" FontSize="13" FontWeight="Bold"
+                                                           Foreground="{StaticResource IslandText}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                            </StackPanel>
+
+                                            <TextBlock x:Name="AudioCompactDeviceName" Grid.Column="1" Text="Speakers" FontSize="11.5" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource IslandSubtext}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" Margin="0,0,8,0"/>
+
+                                            <Button x:Name="AudioCompactMicBtn" Grid.Column="2" Style="{StaticResource ProPillToggleButton}"
+                                                    Height="24" Padding="8,0" Margin="0"
+                                                    Click="OnAudioCompactMicMuteClicked" ToolTip="{loc:Tr SideNotch_MicMuteTooltip}">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <ui:SymbolIcon x:Name="AudioCompactMicIcon" Symbol="Mic24" FontSize="11.5" Margin="0,0,4,0" Foreground="{StaticResource IslandText}"/>
+                                                    <TextBlock x:Name="AudioCompactMicText" Text="Mic" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource IslandText}"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+
+                                        <!-- Draggable Volume Track + Live Endpoint Peak Meter Background -->
+                                        <Grid x:Name="AudioCompactVolHit" Grid.Row="1" Height="18" Background="Transparent" Cursor="Hand"
+                                              MouseLeftButtonDown="OnNotchVolDown" MouseMove="OnNotchVolMove"
+                                              MouseLeftButtonUp="OnNotchVolUp" MouseWheel="OnNotchVolWheel">
+                                            <Border x:Name="AudioCompactVolTrack" Height="7" CornerRadius="3.5" Background="#24FFFFFF"
+                                                    VerticalAlignment="Center" ClipToBounds="True" IsHitTestVisible="False">
+                                                <Grid>
+                                                    <Border x:Name="AudioCompactMeterFill" HorizontalAlignment="Left" Width="0" CornerRadius="3.5"
+                                                            Background="#454CC2FF" IsHitTestVisible="False"/>
+                                                    <Border x:Name="AudioCompactVolFill" HorizontalAlignment="Left" Width="0" CornerRadius="3.5"
+                                                            Background="#FF4CC2FF" IsHitTestVisible="False"/>
+                                                </Grid>
+                                            </Border>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Quick 1-Tap Output Device Chips + Overflow Menu -->
+                                <Grid Margin="0,0,0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ScrollViewer x:Name="AudioCompactChipsScroll" Grid.Column="0" HorizontalScrollBarVisibility="Auto"
+                                                  VerticalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,6,0">
+                                        <StackPanel x:Name="AudioCompactChipsPanel" Orientation="Horizontal"/>
+                                    </ScrollViewer>
+                                    <Button x:Name="BtnAudioCompactMore" Grid.Column="1" Style="{StaticResource ProPillToggleButton}"
+                                            Width="28" Height="26" Padding="0" Margin="0"
+                                            Click="OnAudioOverflowMenuClicked" ToolTip="{loc:Tr Island_AudioMoreMenu}">
+                                        <ui:SymbolIcon Symbol="MoreHorizontal24" FontSize="13.5" Foreground="{StaticResource IslandSubtext}"/>
+                                    </Button>
+                                </Grid>
+
+                                <!-- One-time subtle discovery hint -->
+                                <Border x:Name="AudioCompactHintBorder" Visibility="Collapsed" Margin="0,6,0,0"
+                                        CornerRadius="9" Background="#10FFFFFF" Padding="8,4" Cursor="Hand"
+                                        MouseLeftButtonUp="OnAudioHintClicked">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <ui:SymbolIcon Symbol="Info24" FontSize="11" Foreground="#CCFFFFFF" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{loc:Tr Island_AudioCompactHint}" FontSize="10.5" Foreground="#D9FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Detailed Audio View: Profiles + Borderless Per-Device Rows with Peak Meters + Overflow Footer -->
+                            <Grid x:Name="AudioDetailView" Visibility="Collapsed">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
-                                <Grid Grid.Row="0" Margin="2,0,2,4">
-                                    <TextBlock Text="1-CLICK PROFILES" FontSize="9.5" FontWeight="SemiBold"
-                                               Foreground="{StaticResource IslandSubtext}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                        <Border x:Name="DevicesProfilesProBadge" CornerRadius="5" Background="#33FFD166" BorderBrush="#88FFD166" BorderThickness="1"
-                                                Padding="5,1" Margin="0,0,4,0" VerticalAlignment="Center">
-                                            <TextBlock Text="💎 PRO" FontSize="8" FontWeight="Bold" Foreground="#FFFFD166"/>
-                                        </Border>
-                                        <Button x:Name="BtnAddProfile" Style="{StaticResource IslandButton}" Width="20" Height="20" Margin="0"
-                                                Background="#1CFFFFFF" Click="OnPanelSettingsClicked" ToolTip="Manage Audio Profiles">
-                                            <ui:SymbolIcon Symbol="Add24" FontSize="11" Foreground="{StaticResource IslandSubtext}"/>
-                                        </Button>
-                                    </StackPanel>
+
+                                <!-- Pro Module 4: 1-Click Audio Profiles Bar -->
+                                <Grid x:Name="DevicesProfilesSection" Grid.Row="0" Margin="0,0,0,8">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid Grid.Row="0" Margin="2,0,2,4">
+                                        <TextBlock Text="{loc:Tr Island_OneClickProfiles}" FontSize="10" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource IslandSubtext}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <Border x:Name="DevicesProfilesProBadge" Visibility="Collapsed"/>
+                                            <Button x:Name="BtnAddProfile" Style="{StaticResource IslandButton}" Width="20" Height="20" Margin="0"
+                                                    Background="#1CFFFFFF" Click="OnPanelSettingsClicked" ToolTip="{loc:Tr Island_OneClickProfiles}">
+                                                <ui:SymbolIcon Symbol="Add24" FontSize="11" Foreground="{StaticResource IslandSubtext}"/>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                    <ScrollViewer x:Name="ProfilesBar" Grid.Row="1"
+                                                  HorizontalScrollBarVisibility="Auto"
+                                                  VerticalScrollBarVisibility="Disabled"
+                                                  Focusable="False">
+                                        <StackPanel x:Name="ProfilesChipsPanel" Orientation="Horizontal"/>
+                                    </ScrollViewer>
                                 </Grid>
-                                <ScrollViewer x:Name="ProfilesBar" Grid.Row="1"
-                                              HorizontalScrollBarVisibility="Auto"
-                                              VerticalScrollBarVisibility="Disabled"
-                                              Focusable="False">
-                                    <StackPanel x:Name="ProfilesChipsPanel" Orientation="Horizontal"/>
+
+                                <ScrollViewer x:Name="PanelScroll" Grid.Row="1" MaxHeight="260" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <StackPanel x:Name="PanelList"/>
                                 </ScrollViewer>
+
+                                <!-- Minimalist Footer: Collapse back to Compact + "⋯" Overflow Menu -->
+                                <Grid Grid.Row="2" Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="BtnAudioCollapse" Grid.Column="0" Style="{StaticResource ProPillToggleButton}" Height="26" Padding="9,0"
+                                            Click="OnAudioCollapseClicked" ToolTip="{loc:Tr Island_AudioHideDetails}">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="⌃" FontSize="11" FontWeight="SemiBold" Margin="0,1,4,0" Foreground="{StaticResource IslandSubtext}"/>
+                                            <TextBlock Text="{loc:Tr Island_AudioHideDetails}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="BtnAudioDetailMore" Grid.Column="2" Style="{StaticResource ProPillToggleButton}" Height="26" Padding="9,0"
+                                            Click="OnAudioOverflowMenuClicked" ToolTip="{loc:Tr Island_AudioMoreMenu}">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ui:SymbolIcon Symbol="MoreHorizontal24" FontSize="13" Margin="0,0,4,0" Foreground="{StaticResource IslandSubtext}"/>
+                                            <TextBlock x:Name="TxtPanelAll" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
                             </Grid>
-
-                            <ScrollViewer x:Name="PanelScroll" Grid.Row="1" MaxHeight="260" VerticalScrollBarVisibility="Auto" Focusable="False">
-                                <StackPanel x:Name="PanelList"/>
-                            </ScrollViewer>
-
-                            <!-- Compact 3-Pill Liquid Glass Footer Bar -->
-                            <UniformGrid Grid.Row="2" Rows="1" Columns="3" Margin="0,8,0,0">
-                                <Button x:Name="BtnPanelAll" Style="{StaticResource ProPillToggleButton}" Height="26" Padding="6,0" Margin="0,0,3,0" Click="OnPanelAllClicked">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <ui:SymbolIcon Symbol="Eye24" FontSize="11.5" Margin="0,0,4,0" Foreground="{StaticResource IslandSubtext}"/>
-                                        <TextBlock x:Name="TxtPanelAll" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}" TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="BtnPanelSettings" Style="{StaticResource ProPillToggleButton}" Height="26" Padding="6,0" Margin="2,0,2,0" Click="OnPanelSettingsClicked">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <ui:SymbolIcon Symbol="Settings24" FontSize="11.5" Margin="0,0,4,0" Foreground="{StaticResource IslandSubtext}"/>
-                                        <TextBlock Text="{loc:Tr Island_OpenSettings}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}" TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="BtnPanelSound" Style="{StaticResource ProPillToggleButton}" Height="26" Padding="6,0" Margin="3,0,0,0" Click="OnPanelSoundClicked">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <ui:SymbolIcon Symbol="Speaker224" FontSize="11.5" Margin="0,0,4,0" Foreground="{StaticResource IslandSubtext}"/>
-                                        <TextBlock Text="{loc:Tr Island_WindowsSound}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}" TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
-                                </Button>
-                            </UniformGrid>
                         </Grid>
 
                         <!-- ============================================================ -->
@@ -2174,9 +2292,9 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <!-- EMPTY STATE: Modern Frosted Card + 3 Quick-Launch Pills -->
+                            <!-- EMPTY STATE: Clean Frosted Card + 3 Quick-Launch Pills (shown ONLY when no session) -->
                             <Border x:Name="NotchMediaEmptyCard" Grid.Row="0" CornerRadius="14"
-                                    Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1"
+                                    Background="#12FFFFFF" BorderThickness="0"
                                     Padding="14,12" Visibility="Visible">
                                 <StackPanel>
                                     <Grid>
@@ -2228,14 +2346,22 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
-                                <!-- Hero Header: 68x68 Squircle Art + Source Switcher Pill + Fade Marquee + Visualizer -->
-                                <Grid Grid.Row="0">
+                                <!-- Multi-Session Source Chips (visible when 2+ media sources are active) -->
+                                <ScrollViewer x:Name="NotchMediaChipsScroll" Grid.Row="0" Visibility="Collapsed"
+                                              HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                              Margin="0,0,0,8" Focusable="False">
+                                    <StackPanel x:Name="NotchMediaSessionChips" Orientation="Horizontal"/>
+                                </ScrollViewer>
+
+                                <!-- Hero Header: Adaptive Art (Square or 16:9) + Source Badge + Hover Marquee -->
+                                <Grid Grid.Row="1">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <!-- Clicking Album Art toggles Classic <-> Compact layout -->
                                     <Grid x:Name="NotchMediaArtHost" Width="68" Height="68" VerticalAlignment="Center">
@@ -2250,26 +2376,38 @@
                                                 Click="OnNotchMediaArtClicked"
                                                 ToolTip="{loc:Tr Island_MusicToggleLayout}">
                                             <Border x:Name="NotchMediaArtBorder" Width="68" Height="68" CornerRadius="15"
-                                                    Background="#26FFFFFF" BorderBrush="#40FFFFFF" BorderThickness="1" ClipToBounds="True">
+                                                    Background="#20FFFFFF" BorderThickness="0" ClipToBounds="True">
                                                 <Grid>
                                                     <ui:SymbolIcon Symbol="MusicNote224" FontSize="26" Foreground="#99FFFFFF"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     <Image x:Name="NotchMediaArt" Stretch="UniformToFill"/>
+                                                    <!-- Source app corner badge -->
+                                                    <Border x:Name="NotchMediaArtSourceBadge" Width="18" Height="18" CornerRadius="6"
+                                                            Background="#CC10131A" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                            Margin="0,0,4,4" Visibility="Collapsed">
+                                                        <Grid>
+                                                            <Image x:Name="NotchMediaArtSourceImg" Width="12" Height="12" Stretch="Uniform" Visibility="Collapsed"/>
+                                                            <ui:SymbolIcon x:Name="NotchMediaArtSourceIcon" Symbol="Play24" FontSize="10"
+                                                                           Foreground="#FFFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Grid>
+                                                    </Border>
                                                 </Grid>
                                             </Border>
                                         </Button>
                                     </Grid>
 
-                                    <StackPanel Grid.Column="1" Margin="13,0,8,0" VerticalAlignment="Center">
-                                        <!-- Source App Badge / Multi-Source Switcher Pill -->
+                                    <StackPanel Grid.Column="1" Margin="13,0,2,0" VerticalAlignment="Center">
+                                        <!-- Source App Badge with real app icon (no green dot) -->
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                             <Button x:Name="NotchMediaSourceBtn" Style="{StaticResource ProPillToggleButton}"
-                                                    Height="20" Padding="7,0" Margin="0" HorizontalAlignment="Left"
+                                                    Height="21" Padding="7,0" Margin="0" HorizontalAlignment="Left"
                                                     Click="OnNotchMediaSourceClicked" ToolTip="{loc:Tr Island_MusicSwitchSource}">
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Ellipse x:Name="NotchMediaStatusDot" Width="5.5" Height="5.5" Fill="#FF30D158" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                                    <TextBlock x:Name="NotchMediaSourceText" FontSize="10" FontWeight="SemiBold"
-                                                               Foreground="{StaticResource IslandText}" MaxWidth="110" TextTrimming="CharacterEllipsis" Text="Media"/>
+                                                    <Image x:Name="NotchMediaSourceIconImg" Width="13" Height="13" Stretch="Uniform" Margin="0,0,5,0" Visibility="Collapsed"/>
+                                                    <ui:SymbolIcon x:Name="NotchMediaSourceFallbackIcon" Symbol="MusicNote224" FontSize="11"
+                                                                   Foreground="{StaticResource IslandSubtext}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                    <TextBlock x:Name="NotchMediaSourceText" FontSize="10.5" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource IslandText}" MaxWidth="150" TextTrimming="CharacterEllipsis" Text="Media"/>
                                                     <StackPanel x:Name="NotchMediaMultiBadge" Orientation="Horizontal" Visibility="Collapsed" Margin="5,0,0,0" VerticalAlignment="Center">
                                                         <ui:SymbolIcon Symbol="ArrowSwap24" FontSize="10" Foreground="{StaticResource IslandSubtext}" Margin="0,0,2,0"/>
                                                         <TextBlock x:Name="NotchMediaMultiCount" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"/>
@@ -2278,8 +2416,9 @@
                                             </Button>
                                         </StackPanel>
 
-                                        <!-- Fade-Masked Title Marquee -->
-                                        <Canvas x:Name="TitleMarqueeHost" Height="21" ClipToBounds="True">
+                                        <!-- Hover-Triggered Fade-Masked Title Marquee (fades both edges) -->
+                                        <Canvas x:Name="TitleMarqueeHost" Height="21" ClipToBounds="True" Background="Transparent"
+                                                MouseEnter="OnTitleMarqueeEnter" MouseLeave="OnTitleMarqueeLeave">
                                             <TextBlock x:Name="NotchMediaTitle" FontSize="14.5" FontWeight="SemiBold"
                                                        Foreground="{StaticResource IslandText}" Text="{loc:Tr Island_MusicNothingPlaying}">
                                                 <TextBlock.RenderTransform>
@@ -2292,22 +2431,32 @@
                                         <TextBlock x:Name="NotchMediaArtist" FontSize="11.5" Foreground="{StaticResource IslandSubtext}"
                                                    TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                     </StackPanel>
-
-                                    <!-- Live Visualizer Pill -->
-                                    <Border Grid.Column="2" CornerRadius="11" Background="#1CFFFFFF" BorderBrush="#34FFFFFF" BorderThickness="1"
-                                            Padding="6,4" VerticalAlignment="Top" Height="24" Margin="0,2,0,0">
-                                        <StackPanel x:Name="NotchMediaVisualizer" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Border x:Name="NotchViz0" Style="{StaticResource VizBar}"/>
-                                            <Border x:Name="NotchViz1" Style="{StaticResource VizBar}"/>
-                                            <Border x:Name="NotchViz2" Style="{StaticResource VizBar}"/>
-                                            <Border x:Name="NotchViz3" Style="{StaticResource VizBar}"/>
-                                            <Border x:Name="NotchViz4" Style="{StaticResource VizBar}"/>
-                                        </StackPanel>
-                                    </Border>
                                 </Grid>
 
+                                <!-- Soft Fluid Silk Bezier Waveform (WASAPI Loopback FFT, runs ONLY when Music tab visible & Playing) -->
+                                <Border x:Name="NotchSpectrumHost" Grid.Row="2" Height="40" Margin="0,10,0,0"
+                                        CornerRadius="12" Background="#0AFFFFFF" Padding="8,2" IsHitTestVisible="False" ClipToBounds="True">
+                                    <Grid x:Name="NotchSpectrumPanel" Height="36" VerticalAlignment="Center">
+                                        <!-- Subtle center hairline -->
+                                        <Border Height="1" Background="#14FFFFFF" VerticalAlignment="Center"/>
+                                        <!-- Soft blurred ambient ribbon glow -->
+                                        <Path x:Name="WaveGlowPath" Opacity="0.45" IsHitTestVisible="False">
+                                            <Path.Effect>
+                                                <BlurEffect Radius="9"/>
+                                            </Path.Effect>
+                                        </Path>
+                                        <!-- Symmetrical silk gradient fill -->
+                                        <Path x:Name="WaveFillPath" Opacity="0.65" IsHitTestVisible="False"/>
+                                        <!-- Secondary subtle inner harmonic wave -->
+                                        <Path x:Name="WaveSecondaryPath" StrokeThickness="1.1" Opacity="0.48" IsHitTestVisible="False"/>
+                                        <!-- Primary crisp top & bottom silk strokes -->
+                                        <Path x:Name="WaveUpperStrokePath" StrokeThickness="1.7" IsHitTestVisible="False"/>
+                                        <Path x:Name="WaveLowerStrokePath" StrokeThickness="1.4" Opacity="0.72" IsHitTestVisible="False"/>
+                                    </Grid>
+                                </Border>
+
                                 <!-- Sleek Capsule Seek Bar with Glowing Thumb & Padded Timestamps -->
-                                <Grid x:Name="NotchTimelineRow" Grid.Row="1" Margin="0,12,0,0">
+                                <Grid x:Name="NotchTimelineRow" Grid.Row="3" Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
@@ -2316,8 +2465,9 @@
                                     <TextBlock x:Name="NotchElapsedText" MinWidth="34" Margin="0,0,8,0" FontSize="10"
                                                Foreground="{StaticResource IslandSubtext}" VerticalAlignment="Center" Text="0:00"/>
                                     <Grid x:Name="NotchSeekHit" Grid.Column="1" Height="18" Background="Transparent" Cursor="Hand"
+                                          MouseEnter="OnNotchSeekHoverEnter" MouseLeave="OnNotchSeekHoverLeave"
                                           MouseLeftButtonDown="OnNotchSeekDown" MouseMove="OnNotchSeekMove" MouseLeftButtonUp="OnNotchSeekUp">
-                                        <Border Height="5" CornerRadius="2.5" Background="#28FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="0.7" VerticalAlignment="Center"/>
+                                        <Border x:Name="NotchSeekTrackBg" Height="5" CornerRadius="2.5" Background="#28FFFFFF" VerticalAlignment="Center"/>
                                         <Border x:Name="NotchSeekFill" Height="5" CornerRadius="2.5" Background="#FFFFFFFF"
                                                 HorizontalAlignment="Left" VerticalAlignment="Center" Width="0"/>
                                         <Border x:Name="NotchSeekThumb" Width="10" Height="10" CornerRadius="5"
@@ -2329,14 +2479,15 @@
                                         </Border>
                                     </Grid>
                                     <TextBlock x:Name="NotchRemainingText" Grid.Column="2" MinWidth="38" Margin="8,0,0,0" FontSize="10"
-                                               Foreground="{StaticResource IslandSubtext}" TextAlignment="Right" VerticalAlignment="Center" Text="-0:00"/>
+                                               Foreground="{StaticResource IslandSubtext}" TextAlignment="Right" VerticalAlignment="Center"
+                                               Cursor="Hand" MouseLeftButtonUp="OnNotchRemainingClicked" ToolTip="Click to toggle remaining / total" Text="-0:00"/>
                                 </Grid>
 
-                                <!-- 5-Button Transport Bar (-10s | Prev | Liquid Glass Play/Pause | Next | +10s) -->
-                                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,2">
-                                    <Button x:Name="NotchBtnRewind10" Style="{StaticResource IslandButton}" Width="34" Height="34"
-                                            Click="OnRewind10Clicked" ToolTip="{loc:Tr Island_MusicRewind10}">
-                                        <TextBlock Text="-10s" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"/>
+                                <!-- 5-Button Transport Bar (Shuffle | Prev | Play/Pause | Next | Repeat) -->
+                                <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,2">
+                                    <Button x:Name="NotchBtnShuffle" Style="{StaticResource IslandButton}" Width="34" Height="34"
+                                            Click="OnShuffleClicked" ToolTip="Shuffle">
+                                        <ui:SymbolIcon x:Name="NotchShuffleIcon" Symbol="ArrowShuffle24" FontSize="15" Foreground="{StaticResource IslandSubtext}"/>
                                     </Button>
                                     <Button x:Name="NotchBtnPrevious" Style="{StaticResource IslandButton}" Width="38" Height="38" Margin="2,0"
                                             Click="OnPreviousClicked" AutomationProperties.Name="{loc:Tr Island_Previous}">
@@ -2350,47 +2501,73 @@
                                             Click="OnNextClicked" AutomationProperties.Name="{loc:Tr Island_Next}">
                                         <ui:SymbolIcon Symbol="Next24" FontSize="18" Foreground="{StaticResource IslandText}"/>
                                     </Button>
-                                    <Button x:Name="NotchBtnForward10" Style="{StaticResource IslandButton}" Width="34" Height="34"
-                                            Click="OnForward10Clicked" ToolTip="{loc:Tr Island_MusicForward10}">
-                                        <TextBlock Text="+10s" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"/>
+                                    <Button x:Name="NotchBtnRepeat" Style="{StaticResource IslandButton}" Width="34" Height="34"
+                                            Click="OnRepeatClicked" ToolTip="Repeat">
+                                        <ui:SymbolIcon x:Name="NotchRepeatIcon" Symbol="ArrowRepeatAll24" FontSize="15" Foreground="{StaticResource IslandSubtext}"/>
                                     </Button>
                                 </StackPanel>
                             </Grid>
 
-                            <!-- BOTTOM UTILITY DOCK: Silky 120fps Frosted Volume Capsule + Clickable Output Device Pill -->
-                            <Grid x:Name="NotchMediaVolRow" Grid.Row="2" Margin="0,10,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Height="28" CornerRadius="14" Background="#18FFFFFF" BorderBrush="#2CFFFFFF" BorderThickness="1"
-                                        ClipToBounds="True" PreviewMouseWheel="OnNotchVolWheel">
+                            <!-- BOTTOM UTILITY DOCK: System Volume (% next to icon, warning >80%) + Output Selector + Optional Playing App Volume -->
+                            <StackPanel x:Name="NotchMediaVolRow" Grid.Row="2" Margin="0,10,0,0">
+                                <!-- Playing App Volume Row (shown when active audio session matches current media source) -->
+                                <Border x:Name="NotchMediaAppVolRow" Height="24" CornerRadius="12" Background="#12FFFFFF"
+                                        Margin="0,0,0,6" ClipToBounds="True" Visibility="Collapsed">
                                     <Grid>
-                                        <Border x:Name="NotchMediaVolTrack" CornerRadius="13" ClipToBounds="True" IsHitTestVisible="False">
-                                            <Border x:Name="NotchMediaVolFill" HorizontalAlignment="Left" Width="0" CornerRadius="13" Background="#FF4CC2FF" Opacity="0.88"/>
+                                        <Border x:Name="NotchMediaAppVolTrack" CornerRadius="12" ClipToBounds="True" IsHitTestVisible="False">
+                                            <Border x:Name="NotchMediaAppVolFill" HorizontalAlignment="Left" Width="0" CornerRadius="12" Background="#FF4CC2FF" Opacity="0.55"/>
                                         </Border>
-                                        <Grid x:Name="NotchMediaVolTrackHit" Background="Transparent" Cursor="Hand"
-                                              MouseLeftButtonDown="OnNotchVolDown" MouseMove="OnNotchVolMove" MouseLeftButtonUp="OnNotchVolUp"/>
-                                        <Button Style="{StaticResource IslandButton}" Width="28" Height="28" Padding="0" Margin="2,0,0,0"
-                                                HorizontalAlignment="Left" VerticalAlignment="Center"
-                                                Click="OnPeekMuteClicked" ToolTip="Mute / Unmute">
-                                            <ui:SymbolIcon x:Name="NotchMediaVolMuteIcon" Symbol="Speaker224" FontSize="13" Foreground="#FFFFFFFF"/>
-                                        </Button>
-                                        <TextBlock x:Name="NotchMediaVolPercent" FontSize="10.5" FontWeight="SemiBold" Foreground="#EEFFFFFF"
-                                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
-                                                   IsHitTestVisible="False" Text="0%"/>
+                                        <Grid x:Name="NotchMediaAppVolHit" Background="Transparent" Cursor="Hand"
+                                              MouseLeftButtonDown="OnNotchAppVolDown" MouseMove="OnNotchAppVolMove" MouseLeftButtonUp="OnNotchAppVolUp"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="9,0,0,0" IsHitTestVisible="False">
+                                            <TextBlock x:Name="NotchMediaAppVolName" FontSize="9.5" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource IslandSubtext}" VerticalAlignment="Center" Text="App"/>
+                                            <TextBlock x:Name="NotchMediaAppVolPercent" FontSize="9.5" FontWeight="Bold"
+                                                       Foreground="{StaticResource IslandText}" Margin="6,0,0,0" VerticalAlignment="Center" Text="100%"/>
+                                        </StackPanel>
                                     </Grid>
                                 </Border>
-                                <Button x:Name="NotchMediaOutputBtn" Grid.Column="1" Style="{StaticResource ProPillToggleButton}"
-                                        Height="28" Padding="9,0" Margin="8,0,0,0" MaxWidth="136"
-                                        Click="OnTabDevicesClicked" ToolTip="{loc:Tr Island_MusicSwitchOutput}">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <ui:SymbolIcon Symbol="Headphones24" FontSize="13" Margin="0,0,5,0" Foreground="{StaticResource IslandText}"/>
-                                        <TextBlock x:Name="NotchMediaOutputText" FontSize="10.5" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource IslandText}" TextTrimming="CharacterEllipsis" MaxWidth="98" Text="Output"/>
-                                    </StackPanel>
-                                </Button>
-                            </Grid>
+
+                                <!-- System Volume Capsule (% right next to speaker icon) + Output Device Pill with Chevron -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Height="28" CornerRadius="14" Background="#16FFFFFF" BorderThickness="0"
+                                            ClipToBounds="True" PreviewMouseWheel="OnNotchVolWheel">
+                                        <Grid>
+                                            <Border x:Name="NotchMediaVolTrack" CornerRadius="14" ClipToBounds="True" IsHitTestVisible="False">
+                                                <Border x:Name="NotchMediaVolFill" HorizontalAlignment="Left" Width="0" CornerRadius="14" Background="#FF4CC2FF" Opacity="0.88"/>
+                                            </Border>
+                                            <Grid x:Name="NotchMediaVolTrackHit" Background="Transparent" Cursor="Hand"
+                                                  MouseLeftButtonDown="OnNotchVolDown" MouseMove="OnNotchVolMove" MouseLeftButtonUp="OnNotchVolUp"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0">
+                                                <Button Style="{StaticResource IslandButton}" Width="26" Height="26" Padding="0" Margin="0"
+                                                        VerticalAlignment="Center" Click="OnPeekMuteClicked" ToolTip="Mute / Unmute">
+                                                    <ui:SymbolIcon x:Name="NotchMediaVolMuteIcon" Symbol="Speaker224" FontSize="13" Foreground="#FFFFFFFF"/>
+                                                </Button>
+                                                <TextBlock x:Name="NotchMediaVolPercent" FontSize="10.5" FontWeight="Bold" Foreground="#FFFFFFFF"
+                                                           VerticalAlignment="Center" Margin="1,0,0,0"
+                                                           IsHitTestVisible="False" Text="0%"/>
+                                                <TextBlock x:Name="NotchMediaVolSysLabel" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource IslandSubtext}"
+                                                           VerticalAlignment="Center" Margin="6,0,0,0"
+                                                           IsHitTestVisible="False" Text="{loc:Tr Island_SystemVolumeLabel}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <Button x:Name="NotchMediaOutputBtn" Grid.Column="1" Style="{StaticResource ProPillToggleButton}"
+                                            Height="28" Padding="9,0" Margin="8,0,0,0" MaxWidth="154"
+                                            Click="OnTabDevicesClicked" ToolTip="{loc:Tr Island_MusicSwitchOutput}">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ui:SymbolIcon Symbol="Headphones24" FontSize="13" Margin="0,0,5,0" Foreground="{StaticResource IslandText}"/>
+                                            <TextBlock x:Name="NotchMediaOutputText" FontSize="10.5" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource IslandText}" TextTrimming="CharacterEllipsis" MaxWidth="102" Text="Output"/>
+                                            <ui:SymbolIcon Symbol="ChevronDown24" FontSize="11" Margin="4,0,0,0" Foreground="{StaticResource IslandSubtext}"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
                         </Grid>
                     </Grid>
 
@@ -2458,20 +2635,36 @@
                                 <TextBlock x:Name="EventBatteryText" FontSize="12" FontWeight="SemiBold" Foreground="#FF6CCB5F"/>
                             </StackPanel>
                         </Border>
-                        <Button x:Name="EventAction" Grid.Row="0" Grid.Column="2" Visibility="Collapsed" Margin="12,0,0,0" VerticalAlignment="Center"
-                                Background="#FF4CC2FF" Foreground="#FF000000"
-                                Focusable="False" Cursor="Hand" Click="OnEventActionClicked">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border x:Name="Bd" CornerRadius="14" Background="{TemplateBinding Background}" Padding="14,6">
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.FontSize="12" TextElement.FontWeight="SemiBold" TextElement.Foreground="{TemplateBinding Foreground}"/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.85"/></Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
-                        </Button>
+                        <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                            <Button x:Name="EventDismiss" Visibility="Collapsed" Margin="0,0,6,0" VerticalAlignment="Center"
+                                    Background="#24FFFFFF" Foreground="#D8FFFFFF"
+                                    Focusable="False" Cursor="Hand" Click="OnEventDismissClicked">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd" CornerRadius="13" Background="{TemplateBinding Background}" BorderBrush="#38FFFFFF" BorderThickness="1" Padding="11,5.5">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.FontSize="11.5" TextElement.FontWeight="SemiBold" TextElement.Foreground="{TemplateBinding Foreground}"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#36FFFFFF"/></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                            <Button x:Name="EventAction" Visibility="Collapsed" VerticalAlignment="Center"
+                                    Background="#FF4CC2FF" Foreground="#FF000000"
+                                    Focusable="False" Cursor="Hand" Click="OnEventActionClicked">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd" CornerRadius="13" Background="{TemplateBinding Background}" Padding="13,5.5">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.FontSize="11.5" TextElement.FontWeight="SemiBold" TextElement.Foreground="{TemplateBinding Foreground}"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.85"/></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </StackPanel>
                         <Border x:Name="EventTrack" Grid.Row="1" Grid.ColumnSpan="3" Height="4" CornerRadius="2"
                                 Background="#33FFFFFF" Margin="0,9,0,0" ClipToBounds="True">
                             <Border x:Name="EventFill" HorizontalAlignment="Left" Width="0" CornerRadius="2" Background="#FF4CC2FF"/>

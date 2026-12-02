@@ -1,13 +1,45 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace QuickAudioSwitcher.Core.Models
 {
+    /// <summary>
+    /// Accepts both integer schema versions (v4+) and legacy string versions ("1.0.0", "2.1.0", "3.4.3").
+    /// </summary>
+    public sealed class FlexibleSchemaVersionConverter : JsonConverter<int>
+    {
+        public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out int num))
+                return num;
+
+            if (reader.TokenType == JsonTokenType.String)
+            {
+                string? s = reader.GetString();
+                if (int.TryParse(s, out int parsedInt)) return parsedInt;
+                if (Version.TryParse(s, out var v))
+                {
+                    if (v.Major <= 1) return 1;
+                    if (v.Major == 2) return 2;
+                    return 3;
+                }
+            }
+            return 0;
+        }
+
+        public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options)
+        {
+            writer.WriteNumberValue(value);
+        }
+    }
+
     public class AppSettings
     {
-        public string SchemaVersion { get; set; } = QuickAudioSwitcher.Core.Services.SettingsMigrator.CurrentSchemaVersion;
+        [JsonConverter(typeof(FlexibleSchemaVersionConverter))]
+        public int SchemaVersion { get; set; } = QuickAudioSwitcher.Core.Services.SettingsMigrator.CurrentSchema;
         public GeneralSettings General { get; set; } = new();
         public OsdSettings Osd { get; set; } = new();
         public DynamicIslandSettings DynamicIsland { get; set; } = new();
@@ -17,6 +49,7 @@ namespace QuickAudioSwitcher.Core.Models
         public List<AutoSwitchRule> AutoSwitchRules { get; set; } = [];
         public Dictionary<string, AppMemoryEntry> PerAppMemory { get; set; } = [];
         public SmartDuckingSettings SmartDucking { get; set; } = new();
+        public SafeVolumeSettings SafeVolume { get; set; } = new();
         public LicenseSettings License { get; set; } = new();
         public bool IsLocalApiEnabled { get; set; } = false;
         public int LocalApiPort { get; set; } = 49152;
@@ -37,28 +70,33 @@ namespace QuickAudioSwitcher.Core.Models
 
         public static string GenerateApiToken()
         {
-            byte[] bytes = new byte[16];
+            byte[] bytes = new byte[32];
             System.Security.Cryptography.RandomNumberGenerator.Fill(bytes);
             return Convert.ToHexString(bytes).ToLowerInvariant();
         }
 
-        private AutomationSettings _automation = new();
-        [JsonIgnore]
-        public AutomationSettings Automation
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? LegacyExtensionData { get; set; }
+    }
+
+    public class SafeVolumeSettings
+    {
+        private int _capPercent = 35;
+        private int _nightModeCapPercent = 25;
+
+        public bool Enabled { get; set; } = true;
+        public int CapPercent
         {
-            get
-            {
-                _automation.Rules = AutoSwitchRules;
-                return _automation;
-            }
-            set
-            {
-                _automation = value ?? new();
-                if (value?.Rules != null)
-                {
-                    AutoSwitchRules = value.Rules;
-                }
-            }
+            get => _capPercent;
+            set => _capPercent = Math.Clamp(value, 10, 80);
+        }
+        public Dictionary<string, int> PerDeviceCapPercent { get; set; } = [];
+        public List<string> ExemptDeviceIds { get; set; } = [];
+        public bool NightModeEnabled { get; set; } = false;
+        public int NightModeCapPercent
+        {
+            get => _nightModeCapPercent;
+            set => _nightModeCapPercent = Math.Clamp(value, 10, 80);
         }
     }
 
@@ -83,6 +121,8 @@ namespace QuickAudioSwitcher.Core.Models
         public bool HasPromptedStoreReview { get; set; } = false;
         /// <summary>First time this install ran; used to delay the review prompt until the user has lived with the app.</summary>
         public DateTime? FirstRunUtc { get; set; } = null;
+        /// <summary>Soft Pro paywall: tracks free trial uses consumed per ProFeature name.</summary>
+        public Dictionary<string, int> ProFeatureFreeUsesUsed { get; set; } = [];
     }
 
     public class SmartDuckingSettings
@@ -148,7 +188,7 @@ namespace QuickAudioSwitcher.Core.Models
         public bool StartMinimized { get; set; } = true;
         public bool AutoCheckUpdates { get; set; } = true;
         public bool RunElevatedCompanion { get; set; } = false;
-        public string Language { get; set; } = "System";
+        public string Language { get; set; } = "en-US";
         public string Theme { get; set; } = "System";
         /// <summary>What a double-click on the tray icon does; see <c>TrayDoubleClickAction</c>.</summary>
         public string TrayDoubleClickAction { get; set; } = "CycleOutput";
@@ -166,6 +206,19 @@ namespace QuickAudioSwitcher.Core.Models
         public bool PauseGlowOnBatterySaver { get; set; } = true;
         public bool IsFlyoutCompactMode { get; set; } = false;
         public bool EnableSpatialAudioToggle { get; set; } = true;
+        public int DeviceSwitchCount { get; set; } = 0;
+        public bool HasPromptedStartupAfterFirstSwitch { get; set; } = false;
+        public bool HasDismissedRatingPrompt { get; set; } = false;
+        /// <summary>Distinct calendar days (yyyy-MM-dd) the user has launched or used the app.</summary>
+        public List<string> DistinctUsageDays { get; set; } = [];
+        /// <summary>UTC timestamp of the last Microsoft Store rating prompt (60-day cooldown).</summary>
+        public DateTime? LastReviewPromptUtc { get; set; } = null;
+        /// <summary>True if the previous session ended unexpectedly (used to suppress Store rating prompts).</summary>
+        public bool LastSessionCrashed { get; set; } = false;
+        /// <summary>Set false on startup and true on clean exit so the next launch detects an unclean crash.</summary>
+        public bool SessionCleanExit { get; set; } = true;
+        /// <summary>Pro (F-3): always show audio format badge (e.g. 24-bit · 48 kHz · 2ch) on Flyout rows.</summary>
+        public bool AlwaysShowAudioFormat { get; set; } = false;
         public NightModeSettings NightMode { get; set; } = new();
     }
 
@@ -241,10 +294,12 @@ namespace QuickAudioSwitcher.Core.Models
         public string ScreenMode { get; set; } = "Primary";
         /// <summary>Gap between the top of the work area and the island, in DIPs.</summary>
         public double TopOffsetDip { get; set; } = 6;
-        /// <summary>Use the Bloom Edge Notch style (top-edge flared contour) instead of a floating pill.</summary>
+        /// <summary>Use the edge notch style (top-edge flared contour) instead of a floating pill.</summary>
         public bool UseEdgeNotchStyle { get; set; } = true;
-        /// <summary>Default expanded tab ("Media" or "Audio" / etc.).</summary>
-        public string DefaultExpandedTab { get; set; } = "Media";
+        /// <summary>Look of the island shell: "glass" (smoked glass with accent tint) or "minimal" (solid black, white bars, bold clock).</summary>
+        public string VisualStyle { get; set; } = "glass";
+        /// <summary>Default expanded tab ("Devices" / Audio, "Controls", "Calendar", "Media").</summary>
+        public string DefaultExpandedTab { get; set; } = "Devices";
         /// <summary>Notch behavior mode: "fixed", "smart", or "peek".</summary>
         public string NotchMode { get; set; } = "fixed";
         /// <summary>Horizontal offset in DIPs from top-center (allows sliding the Island away from browser tabs).</summary>
@@ -284,6 +339,12 @@ namespace QuickAudioSwitcher.Core.Models
         public bool OpenOnHover { get; set; } = true;
         /// <summary>Dynamic Island &amp; Pro Surfaces accent theme key ("ObsidianBlue", "AdaptiveAlbum", "CyberpunkNeon", "EmeraldMatrix", "SunsetGold").</summary>
         public string AccentTheme { get; set; } = "ObsidianBlue";
+        /// <summary>One-time hint shown on Audio tab Compact view telling the user they can click Audio again to expand.</summary>
+        public bool AudioTabDetailHintShown { get; set; } = false;
+        /// <summary>Remember whether the Audio tab was last expanded to the full device list.</summary>
+        public bool RememberAudioTabExpanded { get; set; } = false;
+        /// <summary>Last expanded state of the Audio tab when RememberAudioTabExpanded is enabled.</summary>
+        public bool LastAudioTabExpanded { get; set; } = false;
     }
 
     public record Point2D(int X, int Y);
@@ -394,26 +455,8 @@ namespace QuickAudioSwitcher.Core.Models
         public HotkeyBinding FocusedAppRouteNextDevice { get; set; } = new(["Ctrl", "Alt"], "S", true);
         public List<PinnedAppShortcut> PinnedAppShortcuts { get; set; } = [];
 
-        [JsonIgnore]
-        public HotkeyBinding CyclePlaybackDevice
-        {
-            get => CycleOutputDevices;
-            set => CycleOutputDevices = value;
-        }
-
-        [JsonIgnore]
-        public HotkeyBinding CycleCaptureDevice
-        {
-            get => CycleInputDevices;
-            set => CycleInputDevices = value;
-        }
-
-        [JsonIgnore]
-        public HotkeyBinding ToggleMicMute
-        {
-            get => ToggleGlobalMicMute;
-            set => ToggleGlobalMicMute = value;
-        }
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? LegacyExtensionData { get; set; }
     }
 
     public record HotkeyBinding(List<string> Modifiers, string Key, bool Enabled)
@@ -467,65 +510,11 @@ namespace QuickAudioSwitcher.Core.Models
         public HotkeyBinding? Hotkey { get; set; }
         public bool IsDefault { get; set; } = false;
 
-        // Semantic aliases for Phase 2 API consistency
-        [JsonIgnore]
-        public string PlaybackDeviceId
-        {
-            get => RenderDeviceId;
-            set => RenderDeviceId = value;
-        }
-
-        [JsonIgnore]
-        public int PlaybackVolume
-        {
-            get => DefaultOutputVolume;
-            set => DefaultOutputVolume = value;
-        }
-
-        [JsonIgnore]
-        public int CaptureVolume
-        {
-            get => DefaultMicVolume;
-            set => DefaultMicVolume = value;
-        }
-
-        [JsonIgnore]
-        public bool IsCaptureMuted
-        {
-            get => !ForceMicUnmute;
-            set => ForceMicUnmute = !value;
-        }
-
-        [JsonIgnore]
-        public string DefaultRenderDeviceId
-        {
-            get => RenderDeviceId;
-            set => RenderDeviceId = value;
-        }
-
-        [JsonIgnore]
-        public string DefaultCaptureDeviceId
-        {
-            get => CaptureDeviceId;
-            set => CaptureDeviceId = value;
-        }
-
         [JsonIgnore]
         public string Description { get; set; } = "";
 
-        [JsonIgnore]
-        public int MasterRenderVolume
-        {
-            get => DefaultOutputVolume;
-            set => DefaultOutputVolume = value;
-        }
-
-        [JsonIgnore]
-        public int MasterCaptureVolume
-        {
-            get => DefaultMicVolume;
-            set => DefaultMicVolume = value;
-        }
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? LegacyExtensionData { get; set; }
     }
 
     public enum AutoSwitchTriggerType

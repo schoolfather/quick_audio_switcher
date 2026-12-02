@@ -16,12 +16,12 @@
         <Style x:Key="BenefitTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimary}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style x:Key="BenefitDesc" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="#94A3B8"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSecondary}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Margin" Value="0,1,0,0"/>
         </Style>
@@ -37,21 +37,9 @@
         </Style>
     </Window.Resources>
 
-    <Border Margin="16" CornerRadius="22" BorderThickness="1">
-        <Border.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#F6161B26" Offset="0"/>
-                <GradientStop Color="#FA0C0F17" Offset="0.55"/>
-                <GradientStop Color="#FC080A10" Offset="1"/>
-            </LinearGradientBrush>
-        </Border.Background>
-        <Border.BorderBrush>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#38FFFFFF" Offset="0"/>
-                <GradientStop Color="#1AFFFFFF" Offset="0.4"/>
-                <GradientStop Color="#14FFFFFF" Offset="1"/>
-            </LinearGradientBrush>
-        </Border.BorderBrush>
+    <Border Margin="16" CornerRadius="22" BorderThickness="1"
+            Background="{DynamicResource ThemeWindowBackground}"
+            BorderBrush="{DynamicResource ThemeCardBorder}">
         <Border.Effect>
             <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Color="#000000" Opacity="0.55"/>
         </Border.Effect>
@@ -95,65 +83,58 @@
                 <TextBlock Text="{loc:Tr Paywall_003}" FontSize="12.5" TextAlignment="Center"
                            TextWrapping="Wrap" Foreground="#94A3B8"/>
 
-                <!-- Benefits (5 v3.4 Pro pillars) -->
+                <!-- Scannable Free vs Pro Comparison -->
                 <Border CornerRadius="16" Padding="14,12" Margin="0,16,0,0"
                         Background="#0BFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
-                    <StackPanel>
-                        <Grid Margin="0,2,0,8">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource BenefitIconBadge}">
-                                <ui:SymbolIcon Symbol="ArrowSplit24" FontSize="16" Foreground="#38BDF8"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{loc:Tr Paywall_B1Title}" Style="{StaticResource BenefitTitle}"/>
-                                <TextBlock Text="{loc:Tr Paywall_B1Text}" Style="{StaticResource BenefitDesc}"/>
-                            </StackPanel>
-                        </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
 
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource BenefitIconBadge}">
-                                <ui:SymbolIcon Symbol="Flash24" FontSize="16" Foreground="#38BDF8"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{loc:Tr Paywall_B2Title}" Style="{StaticResource BenefitTitle}"/>
-                                <TextBlock Text="{loc:Tr Paywall_B2Text}" Style="{StaticResource BenefitDesc}"/>
+                        <!-- Free Column -->
+                        <Border Grid.Column="0" CornerRadius="12" Padding="12,10"
+                                Background="#08FFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="{loc:Tr Pro_ComparisonFreeHeader}" FontSize="12.5" FontWeight="Bold"
+                                           Foreground="#CBD5E1" Margin="0,0,0,8"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <ui:SymbolIcon Symbol="Checkmark16" FontSize="12" Foreground="#4ADE80" Margin="0,2,7,0" VerticalAlignment="Top"/>
+                                    <TextBlock Text="{loc:Tr Pro_FreeItem1}" FontSize="11.5" Foreground="#CBD5E1" TextWrapping="Wrap" Width="155"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <ui:SymbolIcon Symbol="Checkmark16" FontSize="12" Foreground="#4ADE80" Margin="0,2,7,0" VerticalAlignment="Top"/>
+                                    <TextBlock Text="{loc:Tr Pro_FreeItem2}" FontSize="11.5" Foreground="#CBD5E1" TextWrapping="Wrap" Width="155"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="Checkmark16" FontSize="12" Foreground="#4ADE80" Margin="0,2,7,0" VerticalAlignment="Top"/>
+                                    <TextBlock Text="{loc:Tr Pro_FreeItem3}" FontSize="11.5" Foreground="#CBD5E1" TextWrapping="Wrap" Width="155"/>
+                                </StackPanel>
                             </StackPanel>
-                        </Grid>
+                        </Border>
 
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource BenefitIconBadge}">
-                                <ui:SymbolIcon Symbol="Desktop24" FontSize="16" Foreground="#38BDF8"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{loc:Tr Paywall_B3Title}" Style="{StaticResource BenefitTitle}"/>
-                                <TextBlock Text="{loc:Tr Paywall_B3Text}" Style="{StaticResource BenefitDesc}"/>
+                        <!-- Pro Column -->
+                        <Border Grid.Column="2" CornerRadius="12" Padding="12,10"
+                                Background="#1438BDF8" BorderBrush="#4438BDF8" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="{loc:Tr Pro_ComparisonProHeader}" FontSize="12.5" FontWeight="Bold"
+                                           Foreground="#38BDF8" Margin="0,0,0,8"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <ui:SymbolIcon Symbol="Sparkle16" FontSize="12" Foreground="#38BDF8" Margin="0,2,7,0" VerticalAlignment="Top"/>
+                                    <TextBlock Text="{loc:Tr Pro_ProItem1}" FontSize="11.5" Foreground="#F8FAFC" TextWrapping="Wrap" Width="155"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <ui:SymbolIcon Symbol="Sparkle16" FontSize="12" Foreground="#38BDF8" Margin="0,2,7,0" VerticalAlignment="Top"/>
+                                    <TextBlock Text="{loc:Tr Pro_ProItem2}" FontSize="11.5" Foreground="#F8FAFC" TextWrapping="Wrap" Width="155"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="Sparkle16" FontSize="12" Foreground="#38BDF8" Margin="0,2,7,0" VerticalAlignment="Top"/>
+                                    <TextBlock Text="{loc:Tr Pro_ProItem3}" FontSize="11.5" Foreground="#F8FAFC" TextWrapping="Wrap" Width="155"/>
+                                </StackPanel>
                             </StackPanel>
-                        </Grid>
-
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource BenefitIconBadge}">
-                                <ui:SymbolIcon Symbol="ShieldCheckmark24" FontSize="16" Foreground="#38BDF8"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{loc:Tr Paywall_B4Title}" Style="{StaticResource BenefitTitle}"/>
-                                <TextBlock Text="{loc:Tr Paywall_B4Text}" Style="{StaticResource BenefitDesc}"/>
-                            </StackPanel>
-                        </Grid>
-
-                        <Grid Margin="0,0,0,2">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource BenefitIconBadge}">
-                                <ui:SymbolIcon Symbol="PlugConnected24" FontSize="16" Foreground="#38BDF8"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{loc:Tr Paywall_B5Title}" Style="{StaticResource BenefitTitle}"/>
-                                <TextBlock Text="{loc:Tr Paywall_B5Text}" Style="{StaticResource BenefitDesc}"/>
-                            </StackPanel>
-                        </Grid>
-                    </StackPanel>
+                        </Border>
+                    </Grid>
                 </Border>
 
                 <TextBlock Text="{loc:Tr Paywall_FreeNote}" FontSize="11.5" Foreground="#7C8BA1"

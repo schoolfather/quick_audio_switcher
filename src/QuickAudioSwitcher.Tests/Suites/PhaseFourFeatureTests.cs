@@ -192,14 +192,26 @@ namespace QuickAudioSwitcher.Tests.Suites
 
         private static string? DefaultId(MockAudioDeviceService dev) => dev.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)?.Id;
 
+        private static void WaitForDefault(MockAudioDeviceService dev, string expectedId, int timeoutMs = 1500)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (DefaultId(dev) != expectedId && sw.ElapsedMilliseconds < timeoutMs)
+            {
+                System.Threading.Thread.Sleep(25);
+            }
+        }
+
         private static void Test_AutoConnect_SwitchAndReturn()
         {
             var (dev, _, sw, _) = CreateSwitcher();
             dev.AddDevice(Render("{tv}", "LG TV"));
+            WaitForDefault(dev, "{tv}");
             Assert.AreEqual("{tv}", DefaultId(dev), "New device becomes the default");
             dev.AddDevice(Render("{hp}", "WH-1000XM5"));
+            WaitForDefault(dev, "{hp}");
             Assert.AreEqual("{hp}", DefaultId(dev), "Headphones connected -> switch");
             dev.RemoveDevice("{hp}");
+            WaitForDefault(dev, "{tv}");
             // The mock (like Windows) falls back to the first device = speakers; we must return to the TV instead.
             Assert.AreEqual("{tv}", DefaultId(dev), "Headphones gone -> back to the TV that was in use, not Windows' pick");
             sw.Dispose();
@@ -230,11 +242,14 @@ namespace QuickAudioSwitcher.Tests.Suites
         {
             var (dev, _, sw, _) = CreateSwitcher();
             dev.AddDevice(Render("{tv}", "LG TV"));
+            WaitForDefault(dev, "{tv}");
             dev.SetDefaultDevice("{spk}", ERole.eMultimedia);
             dev.AddDevice(Render("{hp}", "Headphones"));
+            WaitForDefault(dev, "{hp}");
             Assert.AreEqual("{hp}", DefaultId(dev));
             dev.SetDefaultDevice("{tv}", ERole.eMultimedia); // user picks the TV while headphones are still connected
             dev.RemoveDevice("{hp}");
+            System.Threading.Thread.Sleep(100);
             Assert.AreEqual("{tv}", DefaultId(dev), "After a manual choice we must not revert to speakers");
             sw.Dispose();
         }

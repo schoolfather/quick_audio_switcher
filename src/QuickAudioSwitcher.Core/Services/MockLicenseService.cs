@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using QuickAudioSwitcher.Core.Models;
 
@@ -11,6 +12,7 @@ namespace QuickAudioSwitcher.Core.Services
         private bool _isTrialStarted;
         private DateTime? _trialStartDateUtc;
         private int _trialDurationDays = 7;
+        private readonly Dictionary<ProFeature, int> _freeUsesUsed = new();
 
         public event EventHandler<LicenseStatus>? LicenseChanged;
 
@@ -161,6 +163,36 @@ namespace QuickAudioSwitcher.Core.Services
         {
             SetLicenseStatus(LicenseStatus.ProLifetime);
             return Task.FromResult(true);
+        }
+
+        public int GetRemainingFreeUses(ProFeature feature)
+        {
+            lock (_lock)
+            {
+                if (IsPro) return ILicenseService.MaxFreeUsesPerFeature;
+                int used = _freeUsesUsed.TryGetValue(feature, out var count) ? count : 0;
+                return Math.Max(0, ILicenseService.MaxFreeUsesPerFeature - used);
+            }
+        }
+
+        public bool TryConsumeFreeUse(ProFeature feature)
+        {
+            lock (_lock)
+            {
+                if (IsPro) return true;
+                int used = _freeUsesUsed.TryGetValue(feature, out var count) ? count : 0;
+                if (used >= ILicenseService.MaxFreeUsesPerFeature) return false;
+                _freeUsesUsed[feature] = used + 1;
+                return true;
+            }
+        }
+
+        public bool CanUseFeature(ProFeature feature)
+        {
+            lock (_lock)
+            {
+                return IsPro || GetRemainingFreeUses(feature) > 0;
+            }
         }
     }
 }

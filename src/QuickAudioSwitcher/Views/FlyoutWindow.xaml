@@ -11,13 +11,39 @@
         Topmost="True"
         ShowInTaskbar="False"
         ShowActivated="True"
-        Deactivated="OnWindowDeactivated">
+        Deactivated="OnWindowDeactivated"
+        PreviewKeyDown="OnWindowPreviewKeyDown">
 
     <Window.Resources>
-        <!-- Smoked Liquid Glass palette matching Dynamic Island -->
-        <SolidColorBrush x:Key="GlassTextPrimary" Color="#F5FFFFFF"/>
-        <SolidColorBrush x:Key="GlassTextSecondary" Color="#A8FFFFFF"/>
+        <!-- M-4: Theme-aware surface brushes bound via ThemeManager -->
         <SolidColorBrush x:Key="GlassAccent" Color="#FF4CC2FF"/>
+
+        <Style x:Key="FlyoutDeviceListBox" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="Margin" Value="0"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <ContentPresenter/>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <Style x:Key="IconButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
             <Setter Property="Appearance" Value="Transparent"/>
@@ -199,24 +225,36 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+        <!-- Compact Audio Format Badge (F-3: full crisp for Pro, subtle blurred hint for Free) -->
+        <DataTemplate x:Key="AudioFormatChip">
+            <Border Background="#184CC2FF" BorderBrush="#404CC2FF" BorderThickness="1" CornerRadius="6" Padding="5,1" Margin="6,0,0,0"
+                    VerticalAlignment="Center"
+                    Visibility="{Binding HasAudioFormatLabel, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Text="{Binding AudioFormatLabel}" FontSize="9.5" FontWeight="SemiBold" Foreground="#FF8CE0FF">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsFormatProHint}" Value="True">
+                                    <Setter Property="Opacity" Value="0.6"/>
+                                    <Setter Property="Effect">
+                                        <Setter.Value>
+                                            <BlurEffect Radius="3.5"/>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Setter Property="ToolTip" Value="{loc:Tr FormatBadge_ProHint}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Border>
+        </DataTemplate>
     </Window.Resources>
 
-    <!-- Outer margin leaves room for the soft drop shadow (no DWM white Acrylic behind it) -->
-    <Border x:Name="Surface" Margin="12" CornerRadius="18" BorderThickness="1" ClipToBounds="False">
-        <Border.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#F2171B24" Offset="0"/>
-                <GradientStop Color="#F610131B" Offset="0.5"/>
-                <GradientStop Color="#FA0B0D13" Offset="1"/>
-            </LinearGradientBrush>
-        </Border.Background>
-        <Border.BorderBrush>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#4CFFFFFF" Offset="0"/>
-                <GradientStop Color="#20FFFFFF" Offset="0.45"/>
-                <GradientStop Color="#14FFFFFF" Offset="1"/>
-            </LinearGradientBrush>
-        </Border.BorderBrush>
+    <!-- Outer margin leaves room for the soft drop shadow (M-4: DynamicResource from ThemeManager) -->
+    <Border x:Name="Surface" Margin="12" CornerRadius="18" BorderThickness="1" ClipToBounds="False"
+            Background="{DynamicResource ThemeWindowBackground}"
+            BorderBrush="{DynamicResource ThemeCardBorder}">
         <Border.Effect>
             <DropShadowEffect BlurRadius="22" ShadowDepth="4" Direction="270" Color="#000000" Opacity="0.52"/>
         </Border.Effect>
@@ -235,7 +273,7 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="Quick Audio Switcher" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center"
-                               Foreground="{StaticResource GlassTextPrimary}"/>
+                               Foreground="{DynamicResource ThemeTextPrimary}"/>
                     <Border Background="#284CC2FF" BorderBrush="#664CC2FF" BorderThickness="1" CornerRadius="6" Padding="5,1" Margin="7,0,0,0"
                             VerticalAlignment="Center"
                             Visibility="{Binding IsPro, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -262,10 +300,20 @@
                 <StackPanel>
                     <!-- Output devices -->
                     <TextBlock Text="{loc:Tr Flyout_Output}" Style="{StaticResource GlassEyebrow}"/>
-                    <ItemsControl x:Name="OutputDevicesList" ItemsSource="{Binding OutputDevices}" Focusable="False">
-                        <ItemsControl.ItemTemplate>
+                    <TextBlock Text="{loc:Tr Flyout_LoadingDevices}" FontSize="11.5" Foreground="{DynamicResource ThemeTextSecondary}" Margin="4,0,4,8"
+                               Visibility="{Binding IsLoadingDevices, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <Border Style="{StaticResource GlassCard}" Visibility="{Binding HasNoOutputDevices, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Tr Flyout_NoOutputDevices}" FontSize="12" Foreground="{DynamicResource ThemeTextSecondary}" TextWrapping="Wrap"/>
+                            <ui:Button Content="{loc:Tr Flyout_OpenSoundSettings}" Appearance="Secondary" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="10,4" FontSize="11.5"
+                                       Click="OnOpenSoundSettingsClick" AutomationProperties.Name="{loc:Tr Flyout_OpenSoundSettings}"/>
+                        </StackPanel>
+                    </Border>
+                    <ListBox x:Name="OutputDevicesList" ItemsSource="{Binding OutputDevices}" Style="{StaticResource FlyoutDeviceListBox}"
+                             AutomationProperties.Name="{loc:Tr Flyout_Output}">
+                        <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Border Style="{StaticResource DeviceCard}" MouseLeftButtonUp="OnDeviceCardClicked"
+                                <Border Style="{StaticResource DeviceCard}" MouseLeftButtonUp="OnDeviceCardClicked" MouseEnter="OnDeviceRowMouseEnter"
                                         AllowDrop="True" DragOver="OnDeviceDragOver" DragLeave="OnDeviceDragLeave" Drop="OnDeviceDrop">
                                     <StackPanel>
                                         <Grid>
@@ -278,16 +326,29 @@
                                             </Grid.ColumnDefinitions>
                                             <Border Grid.Column="0" Style="{StaticResource ActiveDotStyle}"/>
                                             <ui:SymbolIcon Grid.Column="1" Symbol="{Binding Symbol}" Style="{StaticResource DeviceGlyph}"/>
-                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis" MaxWidth="195"
-                                                           VerticalAlignment="Center" Foreground="{StaticResource GlassTextPrimary}"
-                                                           ToolTip="{Binding DisplayName}"/>
-                                                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource BatteryChip}"/>
-                                            </StackPanel>
+                                            <!-- H-9 & F-3: 2-column Grid (* + Auto) so device suffix and Battery/Format chips never clip -->
+                                            <Grid Grid.Column="2" VerticalAlignment="Center">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextPrimary}"
+                                                               ToolTip="{Binding DisplayName}"/>
+                                                    <TextBlock Text="{Binding InterfaceName}" FontSize="10.5" Foreground="{DynamicResource ThemeTextSecondary}"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Visibility="{Binding ShowInterfaceSubLabel, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource AudioFormatChip}"/>
+                                                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource BatteryChip}"/>
+                                                </StackPanel>
+                                            </Grid>
                                             <TextBlock Grid.Column="3" Text="{Binding MasterVolumePercentText}" Style="{StaticResource LevelText}"/>
                                             <ui:Button Grid.Column="4" Style="{StaticResource IconButton}" Click="OnDeviceMuteClick" Tag="{Binding Id}"
                                                        ToolTip="{loc:Tr Flyout_ToggleMute}" AutomationProperties.Name="{loc:Tr Flyout_ToggleMute}">
-                                                <ui:Button.Icon><ui:SymbolIcon Symbol="{Binding MuteSymbol}" FontSize="15" Foreground="#CCFFFFFF"/></ui:Button.Icon>
+                                                <ui:Button.Icon><ui:SymbolIcon Symbol="{Binding MuteSymbol}" FontSize="15" Foreground="{DynamicResource ThemeTextSecondary}"/></ui:Button.Icon>
                                             </ui:Button>
                                         </Grid>
 
@@ -304,15 +365,23 @@
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
 
                     <!-- Input devices -->
                     <TextBlock Text="{loc:Tr Flyout_Input}" Style="{StaticResource GlassEyebrow}"/>
-                    <ItemsControl x:Name="InputDevicesList" ItemsSource="{Binding InputDevices}" Focusable="False">
-                        <ItemsControl.ItemTemplate>
+                    <Border Style="{StaticResource GlassCard}" Visibility="{Binding HasNoInputDevices, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Tr Flyout_NoInputDevices}" FontSize="12" Foreground="{DynamicResource ThemeTextSecondary}" TextWrapping="Wrap"/>
+                            <ui:Button Content="{loc:Tr Flyout_OpenSoundSettings}" Appearance="Secondary" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="10,4" FontSize="11.5"
+                                       Click="OnOpenSoundSettingsClick" AutomationProperties.Name="{loc:Tr Flyout_OpenSoundSettings}"/>
+                        </StackPanel>
+                    </Border>
+                    <ListBox x:Name="InputDevicesList" ItemsSource="{Binding InputDevices}" Style="{StaticResource FlyoutDeviceListBox}"
+                             AutomationProperties.Name="{loc:Tr Flyout_Input}">
+                        <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Border Style="{StaticResource DeviceCard}" MouseLeftButtonUp="OnDeviceCardClicked">
+                                <Border Style="{StaticResource DeviceCard}" MouseLeftButtonUp="OnDeviceCardClicked" MouseEnter="OnDeviceRowMouseEnter">
                                     <StackPanel>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -324,16 +393,28 @@
                                             </Grid.ColumnDefinitions>
                                             <Border Grid.Column="0" Style="{StaticResource ActiveDotStyle}"/>
                                             <ui:SymbolIcon Grid.Column="1" Symbol="{Binding Symbol}" Style="{StaticResource DeviceGlyph}"/>
-                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis" MaxWidth="195"
-                                                           VerticalAlignment="Center" Foreground="{StaticResource GlassTextPrimary}"
-                                                           ToolTip="{Binding DisplayName}"/>
-                                                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource BatteryChip}"/>
-                                            </StackPanel>
+                                            <Grid Grid.Column="2" VerticalAlignment="Center">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center" Foreground="{DynamicResource ThemeTextPrimary}"
+                                                               ToolTip="{Binding DisplayName}"/>
+                                                    <TextBlock Text="{Binding InterfaceName}" FontSize="10.5" Foreground="{DynamicResource ThemeTextSecondary}"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Visibility="{Binding ShowInterfaceSubLabel, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource AudioFormatChip}"/>
+                                                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource BatteryChip}"/>
+                                                </StackPanel>
+                                            </Grid>
                                             <TextBlock Grid.Column="3" Text="{Binding MasterVolumePercentText}" Style="{StaticResource LevelText}"/>
                                             <ui:Button Grid.Column="4" Style="{StaticResource IconButton}" Click="OnDeviceMuteClick" Tag="{Binding Id}"
                                                        ToolTip="{loc:Tr Flyout_ToggleMute}" AutomationProperties.Name="{loc:Tr Flyout_ToggleMute}">
-                                                <ui:Button.Icon><ui:SymbolIcon Symbol="{Binding MuteSymbol}" FontSize="15" Foreground="#CCFFFFFF"/></ui:Button.Icon>
+                                                <ui:Button.Icon><ui:SymbolIcon Symbol="{Binding MuteSymbol}" FontSize="15" Foreground="{DynamicResource ThemeTextSecondary}"/></ui:Button.Icon>
                                             </ui:Button>
                                         </Grid>
                                         <!-- Live mic level for the active microphone -->
@@ -342,11 +423,33 @@
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
 
                     <!-- Per-app mixer (hidden in compact mode) -->
                     <StackPanel Visibility="{Binding ShowApplicationsSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <!-- Compact inline Soft Pro trial / unlock prompt (shown only when interacting with Pro features) -->
+                        <Border x:Name="SoftUnlockBanner" CornerRadius="10" Padding="10,7" Margin="0,4,0,6"
+                                Background="#1E38BDF8" BorderBrush="#5538BDF8" BorderThickness="1"
+                                Visibility="{Binding HasSoftUnlockPrompt, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding SoftUnlockMessage}" FontSize="11.5"
+                                           Foreground="#F5FFFFFF" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ui:Button Grid.Column="1" Appearance="Primary" Padding="10,4" FontSize="11"
+                                           Content="{loc:Tr Pro_UnlockButton}" Click="OnUnlockProClick"
+                                           Visibility="{Binding ShowSoftUnlockButton, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                <ui:Button Grid.Column="2" Style="{StaticResource IconButton}" Padding="4" Margin="4,0,0,0"
+                                           Click="OnDismissSoftUnlockClick" ToolTip="{loc:Tr Paywall_001}">
+                                    <ui:Button.Icon><ui:SymbolIcon Symbol="Dismiss24" FontSize="12" Foreground="#B8FFFFFF"/></ui:Button.Icon>
+                                </ui:Button>
+                            </Grid>
+                        </Border>
+
                         <!-- Chat-Mix Card -->
                         <Border Style="{StaticResource GlassCard}"
                                 Visibility="{Binding HasChatMix, Converter={StaticResource BooleanToVisibilityConverter}}"
@@ -354,7 +457,7 @@
                             <StackPanel>
                                 <Grid Margin="0,0,0,3">
                                     <TextBlock Text="Chat-Mix" Style="{StaticResource GlassEyebrow}" Margin="0"/>
-                                    <TextBlock Text="{Binding ChatMixText}" FontSize="10.5" Foreground="{StaticResource GlassTextSecondary}"
+                                    <TextBlock Text="{Binding ChatMixText}" FontSize="10.5" Foreground="{DynamicResource ThemeTextSecondary}"
                                                HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
                                 <Grid>
@@ -367,7 +470,7 @@
 
                                     <ui:SymbolIcon Grid.Column="0" Symbol="Games24" FontSize="17"
                                                    Margin="0,0,8,0" VerticalAlignment="Center"
-                                                   Foreground="{StaticResource GlassTextSecondary}"
+                                                   Foreground="{DynamicResource ThemeTextSecondary}"
                                                    ToolTip="Game / Media" AutomationProperties.Name="Game"/>
 
                                     <Slider Grid.Column="1" Style="{StaticResource LiquidFlyoutSlider}" Margin="2,0,8,0"
@@ -381,7 +484,7 @@
 
                                     <ui:SymbolIcon Grid.Column="2" Symbol="Headset24" FontSize="17"
                                                    Margin="0,0,4,0" VerticalAlignment="Center"
-                                                   Foreground="{StaticResource GlassTextSecondary}"
+                                                   Foreground="{DynamicResource ThemeTextSecondary}"
                                                    ToolTip="Voice Chat" AutomationProperties.Name="Voice Chat"/>
 
                                     <ui:Button Grid.Column="3" Style="{StaticResource IconButton}" Click="OnResetChatMixClick"
@@ -394,11 +497,11 @@
 
                         <Grid>
                             <TextBlock Text="{loc:Tr Flyout_Apps}" Style="{StaticResource GlassEyebrow}"/>
-                            <TextBlock x:Name="ActiveAppsCountText" Text="{Binding ActiveAppsCountText}" FontSize="10.5" Foreground="{StaticResource GlassTextSecondary}"
+                            <TextBlock x:Name="ActiveAppsCountText" Text="{Binding ActiveAppsCountText}" FontSize="10.5" Foreground="{DynamicResource ThemeTextSecondary}"
                                        HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,5"/>
                         </Grid>
 
-                        <TextBlock Text="{loc:Tr Flyout_NoApps}" FontSize="11.5" Foreground="{StaticResource GlassTextSecondary}" Margin="4,0,4,8"
+                        <TextBlock Text="{loc:Tr Flyout_NoApps}" FontSize="11.5" Foreground="{DynamicResource ThemeTextSecondary}" Margin="4,0,4,8"
                                    Visibility="{Binding HasNoSessions, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
                         <ItemsControl x:Name="AudioSessionsList" ItemsSource="{Binding Sessions}" Focusable="False">
@@ -428,7 +531,7 @@
                                                        Visibility="{Binding HasIcon, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                                 <TextBlock Grid.Column="1" Text="{Binding DisplayName}"
                                                            FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                                           Foreground="{StaticResource GlassTextPrimary}" ToolTip="{Binding DisplayName}"/>
+                                                           Foreground="{DynamicResource ThemeTextPrimary}" ToolTip="{Binding DisplayName}"/>
                                             </Grid>
                                             <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding VolumePercentText}" Style="{StaticResource LevelText}"/>
 
@@ -471,19 +574,8 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- Footer: Pro upsell for free users OR subtle Pro Trial badge pill -->
+            <!-- Footer: subtle Pro Trial badge pill only when an existing timed trial is active (no permanent free upsell banner) -->
             <StackPanel Grid.Row="2">
-                <Border BorderThickness="0,1,0,0" BorderBrush="#1CFFFFFF"
-                        Padding="14,8,12,10" Visibility="{Binding ShowProUpsell, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <Grid>
-                        <TextBlock Text="{loc:Tr Flyout_ProPitch}" FontSize="11" Foreground="{StaticResource GlassTextSecondary}"
-                                   TextWrapping="Wrap" MaxWidth="220" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <ui:Button HorizontalAlignment="Right" Appearance="Primary" Padding="12,5" Click="OnUnlockProClick"
-                                   Content="{loc:Tr Flyout_UnlockPro}">
-                            <ui:Button.Icon><ui:SymbolIcon Symbol="Premium24" FontSize="14"/></ui:Button.Icon>
-                        </ui:Button>
-                    </Grid>
-                </Border>
                 <Border x:Name="TrialFooterBar" BorderThickness="0,1,0,0" BorderBrush="#1CFFFFFF"
                         Padding="14,7,14,9" Visibility="{Binding IsTrialActive, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <Grid>

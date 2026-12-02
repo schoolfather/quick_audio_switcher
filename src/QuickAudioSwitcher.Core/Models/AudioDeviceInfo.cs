@@ -17,6 +17,8 @@ namespace QuickAudioSwitcher.Core.Models
         string? CustomIcon,
         bool IsBluetooth = false,
         string? InstanceId = null,
-        int? BatteryLevelPercent = null
+        int? BatteryLevelPercent = null,
+        string? InterfaceName = null,
+        string? DeviceDescription = null
     );
 }

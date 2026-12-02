@@ -211,7 +211,9 @@ namespace QuickAudioSwitcher.Tests
                 new CrashGuardAndAntiHangTests(),
                 new ChatMixEngineTests(),
                 new LocalApiServerTests(),
-                new V34UiTests()
+                new V34UiTests(),
+                new AudioFirstGrowthTests(),
+                new V35RegressionTests()
             };
 
             var runner = new TestRunner();

@@ -40,7 +40,7 @@ namespace QuickAudioSwitcher.Views
     {
         private enum NotchTab { CommandCenter, Calendar, Devices, Media }
 
-        private static readonly NotchTab[] ToolPanels = [NotchTab.CommandCenter, NotchTab.Calendar, NotchTab.Devices, NotchTab.Media];
+        private static readonly NotchTab[] ToolPanels = [NotchTab.Devices, NotchTab.CommandCenter, NotchTab.Calendar, NotchTab.Media];
 
         private const double CommandCenterWidth = 416;
         private const double CalendarPanelWidth = 424;
@@ -59,20 +59,23 @@ namespace QuickAudioSwitcher.Views
             public required Border Fill;
             public required Border PeakBar;
             public required TextBlock PercentFlash;
-            public required DispatcherTimer FlashTimer;
             public bool IsMuted;
             public float Volume;
             public double PeakLevel;
         }
 
         private readonly List<Border> _panelRows = [];
+        private readonly AudioTabState _audioTabState = new();
+        private sealed record DetailMeterEntry(string DeviceId, Border Bar, FrameworkElement Host);
+        private readonly List<DetailMeterEntry> _detailMeterBars = [];
+        private readonly List<string> _detailMonitoredDeviceIds = [];
         private readonly Dictionary<string, MixerTileRefs> _mixerTiles = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, float> _pendingSessionVolumes = new(StringComparer.OrdinalIgnoreCase);
         private readonly DispatcherTimer _sessionWriteTimer = new() { Interval = TimeSpan.FromMilliseconds(60) };
         private readonly DispatcherTimer _clockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
         private readonly DispatcherTimer _proBannerTimer = new() { Interval = TimeSpan.FromMilliseconds(3200) };
 
-        private NotchTab _activeTab = NotchTab.CommandCenter;
+        private NotchTab _activeTab = NotchTab.Devices;
         private NotchTab? _requestedOpenTab;
         private int _panelIndex = -1;
         private bool _showAllDevices, _menuOpen;
@@ -87,7 +90,7 @@ namespace QuickAudioSwitcher.Views
         private bool _isEditingNote;
         private bool _suppressNoteChange;
         private DateTime _selectedCalendarDate = DateTime.Today;
-        private bool _draggingNotchSeek, _draggingNotchVol, _draggingChatMix, _draggingStereoBalance, _draggingBrightness;
+        private bool _draggingNotchSeek, _draggingNotchVol, _draggingRowVolume, _draggingChatMix, _draggingStereoBalance, _draggingBrightness;
         private int _previousBrightness = 80;
         private int _lastBrightnessPercent = 80;
         private string? _draggingTileKey;
@@ -119,6 +122,7 @@ namespace QuickAudioSwitcher.Views
         private float? _preDndMasterVolume;
         private string? _preDndDeviceId;
         private bool _bannerIsProPrompt;
+        private bool _proPreviewActive;
 
         /// <summary>True while the 1-click Audio Do Not Disturb (Moon) mode is active on the Dynamic Island.</summary>
         public bool IsAudioDndActive => _audioDndActive;
@@ -138,7 +142,7 @@ namespace QuickAudioSwitcher.Views
         {
             Deactivated += (_, _) =>
             {
-                if (_mode == Mode.Panel && !_menuOpen && _renameBox == null && !_isEditingTimer && !_isEditingNote) CloseDevicePanel();
+                if (_mode == Mode.Panel && !_proPreviewActive && !_menuOpen && _renameBox == null && !_isEditingTimer && !_isEditingNote) CloseDevicePanel();
             };
             PreviewKeyDown += OnPanelKeyDown;
             Pill.MouseLeftButtonUp += (_, e) =>
@@ -166,30 +170,58 @@ namespace QuickAudioSwitcher.Views
                 ProfilesBar.ScrollToHorizontalOffset(ProfilesBar.HorizontalOffset - e.Delta * 0.5);
                 e.Handled = true;
             };
+            AudioCompactChipsScroll.PreviewMouseWheel += (_, e) =>
+            {
+                if (e.Delta == 0) return;
+                AudioCompactChipsScroll.ScrollToHorizontalOffset(AudioCompactChipsScroll.HorizontalOffset - e.Delta * 0.5);
+                e.Handled = true;
+            };
+            TabBtnDevices.PreviewKeyDown += (_, e) =>
+            {
+                if (_activeTab == NotchTab.Devices && (e.Key == Key.Enter || e.Key == Key.Space))
+                {
+                    e.Handled = true;
+                    ToggleAudioTabDetail();
+                }
+            };
 
             TitleMarqueeHost.SizeChanged += (_, _) => UpdateTitleMarquee();
             TabBtnCommandCenter.MouseRightButtonUp += (_, e) => { e.Handled = true; PerformFullSync(); };
             NotchVolTrack.SizeChanged += (_, _) => UpdateNotchVolume();
             NotchMediaVolTrack.SizeChanged += (_, _) => UpdateNotchVolume();
+            AudioCompactVolTrack.SizeChanged += (_, _) => UpdateNotchVolume();
             CcBrightnessTrack.SizeChanged += (_, _) => UpdateBrightnessUi();
             ChatMixTrackHit.SizeChanged += (_, _) => UpdateChatMixUi();
             StereoBalanceTrackHit.SizeChanged += (_, _) => UpdateStereoBalanceUi();
             PowerBatteryTrack.SizeChanged += (_, _) => { if (_powerSubOpen) UpdatePowerSubPanel(); };
             PowerCpuTrack.SizeChanged += (_, _) => { if (_powerSubOpen) UpdatePowerTelemetry(); };
 
-            _sessionWriteTimer.Tick += (_, _) => FlushPendingSessionVolumes();
+            _sessionWriteTimer.Tick += (_, _) =>
+            {
+                try { FlushPendingSessionVolumes(); }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            };
 
             _proBannerTimer.Tick += (_, _) =>
             {
-                _proBannerTimer.Stop();
-                ProUpgradeBanner.Visibility = Visibility.Collapsed;
-                if (_mode == Mode.Panel)
+                try
                 {
-                    Morph(CurrentPanelWidth(), PanelPixelHeight(), PanelRadius, PanelPanel);
+                    _proBannerTimer.Stop();
+                    ProUpgradeBanner.Visibility = Visibility.Collapsed;
+                    ProUnlockActionBtn.Visibility = Visibility.Collapsed;
+                    if (_mode == Mode.Panel)
+                    {
+                        Morph(CurrentPanelWidth(), PanelPixelHeight(), PanelRadius, PanelPanel);
+                    }
                 }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
             };
 
-            _clockTimer.Tick += (_, _) => OnClockAndPomodoroTick();
+            _clockTimer.Tick += (_, _) =>
+            {
+                try { OnClockAndPomodoroTick(); }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            };
             _clockTimer.Start();
             UpdateTopClockAndTimerUi();
             BuildCalendarGrid();
@@ -210,13 +242,31 @@ namespace QuickAudioSwitcher.Views
             };
         }
 
-        // ------------------------------------------------------------------ Pro Gating & Upgrade Banner
+        // ------------------------------------------------------------------ Soft Pro Gating & Inline Unlock Prompt
 
-        private bool EnsureProFeature(string featureName)
+        private static string LocalizedFeatureName(ProFeature feature, string? customLabel)
+        {
+            if (!string.IsNullOrWhiteSpace(customLabel)) return customLabel;
+            return feature switch
+            {
+                ProFeature.PerAppMixer => Loc.Get("Pro_FeaturePerAppMixer"),
+                ProFeature.AutoSwitchProfiles => Loc.Get("Pro_FeatureAutoSwitchProfiles"),
+                ProFeature.AudioStudio => Loc.Get("Pro_FeatureAudioStudio"),
+                ProFeature.ChatMix => Loc.Get("Pro_FeatureChatMix"),
+                _ => Loc.Get("Pro_FeatureAudioStudio")
+            };
+        }
+
+        private bool EnsureProFeature(ProFeature feature, string? customLabel = null)
         {
             if (IsProUnlocked) return true;
-            ShowProUpgradeBanner(featureName);
-            OpenPaywallRequested?.Invoke();
+            if (_license != null && _license.TryConsumeFreeUse(feature))
+            {
+                int remaining = _license.GetRemainingFreeUses(feature);
+                ShowBannerFeedback(Loc.Format("Pro_FreeTriesLeftFormat", remaining), FeedbackTone.Accent);
+                return true;
+            }
+            ShowProUpgradeBanner(LocalizedFeatureName(feature, customLabel));
             return false;
         }
 
@@ -224,7 +274,16 @@ namespace QuickAudioSwitcher.Views
         {
             _bannerIsProPrompt = true;
             PlayUiCue(ToggleCueKind.Off);
-            ShowBannerFeedback(Loc.Format("Island_ProUpgradeBannerFormat", featureName), FeedbackTone.Pro);
+            ShowBannerFeedback(Loc.Format("Pro_SoftUnlockMessageFormat", featureName), FeedbackTone.Pro);
+        }
+
+        private void OnProUnlockActionClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            _proBannerTimer.Stop();
+            ProUpgradeBanner.Visibility = Visibility.Collapsed;
+            ProUnlockActionBtn.Visibility = Visibility.Collapsed;
+            OpenPaywallRequested?.Invoke();
         }
 
         private void OnProUpgradeBannerClicked(object sender, MouseButtonEventArgs e)
@@ -232,12 +291,16 @@ namespace QuickAudioSwitcher.Views
             e.Handled = true;
             if (_bannerIsProPrompt)
             {
+                _proBannerTimer.Stop();
+                ProUpgradeBanner.Visibility = Visibility.Collapsed;
+                ProUnlockActionBtn.Visibility = Visibility.Collapsed;
                 OpenPaywallRequested?.Invoke();
             }
             else
             {
                 _proBannerTimer.Stop();
                 ProUpgradeBanner.Visibility = Visibility.Collapsed;
+                ProUnlockActionBtn.Visibility = Visibility.Collapsed;
                 if (_mode == Mode.Panel)
                 {
                     Morph(CurrentPanelWidth(), PanelPixelHeight(), PanelRadius, PanelPanel);
@@ -307,19 +370,20 @@ namespace QuickAudioSwitcher.Views
 
         private void RefreshProBadgesUi()
         {
-            Visibility proBadgeVis = IsProUnlocked ? Visibility.Collapsed : Visibility.Visible;
-            CcMixerProBadge.Visibility = proBadgeVis;
-            MixerProBadge.Visibility = proBadgeVis;
-            CcAudioStudioProBadge.Visibility = proBadgeVis;
-            AudioStudioSubProBadge.Visibility = proBadgeVis;
-            BtnPreviewProSurfaces.Visibility = proBadgeVis;
-            TimerProBadge.Visibility = proBadgeVis;
-            DevicesProfilesProBadge.Visibility = proBadgeVis;
+            // Soft Pro Paywall: never show permanent amber "PRO" lock badges on cards.
+            CcMixerProBadge.Visibility = Visibility.Collapsed;
+            MixerProBadge.Visibility = Visibility.Collapsed;
+            CcAudioStudioProBadge.Visibility = Visibility.Collapsed;
+            AudioStudioSubProBadge.Visibility = Visibility.Collapsed;
+            BtnPreviewProSurfaces.Visibility = Visibility.Collapsed;
+            TimerProBadge.Visibility = Visibility.Collapsed;
+            DevicesProfilesProBadge.Visibility = Visibility.Collapsed;
 
             if (IsProUnlocked && _bannerIsProPrompt && ProUpgradeBanner.Visibility == Visibility.Visible)
             {
                 _proBannerTimer.Stop();
                 ProUpgradeBanner.Visibility = Visibility.Collapsed;
+                ProUnlockActionBtn.Visibility = Visibility.Collapsed;
             }
 
             if (_mode == Mode.Panel)
@@ -352,8 +416,67 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
+        /// <summary>Opens the expanded notch on the Controls tab with an unobtrusive countdown chip for the 10s Pro preview.</summary>
+        public void StartProPreview(int secondsRemaining)
+        {
+            if (_isClosed) return;
+            try
+            {
+                _proPreviewActive = true;
+                ProPreviewChipText.Text = Loc.Format("Island_ProPreviewChipFormat", Math.Max(1, secondsRemaining));
+                ProPreviewChip.Visibility = Visibility.Visible;
+                OpenNotchView(NotchTab.CommandCenter);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
+        }
+
+        /// <summary>Updates the unobtrusive Pro preview countdown chip inside the expanded notch.</summary>
+        public void UpdateProPreviewCountdown(int secondsRemaining)
+        {
+            if (_isClosed || !_proPreviewActive) return;
+            try
+            {
+                ProPreviewChipText.Text = Loc.Format("Island_ProPreviewChipFormat", Math.Max(1, secondsRemaining));
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
+        }
+
+        /// <summary>Ends the 10s Pro preview, smoothly collapses the notch, and optionally shows an inline dismissible Unlock Pro prompt.</summary>
+        public void EndProPreview(bool showUnlockPrompt)
+        {
+            if (_isClosed) return;
+            try
+            {
+                bool wasActive = _proPreviewActive;
+                _proPreviewActive = false;
+                ProPreviewChip.Visibility = Visibility.Collapsed;
+
+                if (_mode == Mode.Panel)
+                {
+                    CloseDevicePanel();
+                }
+
+                if (wasActive && showUnlockPrompt && !IsProUnlocked)
+                {
+                    ShowProPreviewUnlockPrompt();
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
+        }
+
         private void CloseDevicePanel()
         {
+            _proPreviewActive = false;
+            ProPreviewChip.Visibility = Visibility.Collapsed;
             _wifiSubOpen = false;
             _btSubOpen = false;
             _powerSubOpen = false;
@@ -372,17 +495,25 @@ namespace QuickAudioSwitcher.Views
                 return req;
             }
 
-            string raw = _settings.DynamicIsland.DefaultExpandedTab ?? "Media";
-            if (string.Equals(raw, "Calendar", StringComparison.OrdinalIgnoreCase)) return NotchTab.Calendar;
-            if (string.Equals(raw, "Devices", StringComparison.OrdinalIgnoreCase)) return NotchTab.Devices;
-            if (string.Equals(raw, "Mixer", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(raw, "Audio", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(raw, "CommandCenter", StringComparison.OrdinalIgnoreCase))
+            string raw = _settings.DynamicIsland.DefaultExpandedTab ?? "Devices";
+            if (string.Equals(raw, "Devices", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(raw, "Audio", StringComparison.OrdinalIgnoreCase))
+            {
+                return NotchTab.Devices;
+            }
+            if (string.Equals(raw, "Controls", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(raw, "CommandCenter", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(raw, "Mixer", StringComparison.OrdinalIgnoreCase))
             {
                 return NotchTab.CommandCenter;
             }
-            if (HasActiveMedia) return NotchTab.Media;
-            return NotchTab.CommandCenter;
+            if (string.Equals(raw, "Calendar", StringComparison.OrdinalIgnoreCase)) return NotchTab.Calendar;
+            if (string.Equals(raw, "Media", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(raw, "Music", StringComparison.OrdinalIgnoreCase))
+            {
+                return NotchTab.Media;
+            }
+            return NotchTab.Devices;
         }
 
         private double CurrentPanelWidth() => _activeTab switch
@@ -423,26 +554,31 @@ namespace QuickAudioSwitcher.Views
             activeEl.Measure(new Size(availW, double.PositiveInfinity));
             double contentH = activeEl.DesiredSize.Height;
 
-            double previewExtra = IsProUnlocked ? 0 : 34;
             double fallbackH = _activeTab switch
             {
                 NotchTab.CommandCenter => _appMixerOpen
                     ? (_mixerBalanceTabOpen ? 196 : Math.Clamp(98 + Math.Max(1, _mixerTiles.Count) * 62, 182, 304))
                     : _audioStudioSubOpen
-                        ? 296
+                        ? 304
                         : _notifSubOpen
                             ? 248
                             : _powerSubOpen
                                 ? 210
                                 : (_wifiSubOpen || _btSubOpen)
                                     ? 234
-                                    : 242 + previewExtra,
+                                    : 266,
                 NotchTab.Calendar => 274,
                 NotchTab.Media => IsCompactMediaLayout ? 174 : 214,
-                _ => Math.Clamp(44 + (DevicesProfilesSection.Visibility == Visibility.Visible ? 52 : 0) + 2 * 26 + _panelRows.Count * 46 + 44, 178, PanelMaxHeight)
+                _ => _audioTabState.IsExpanded
+                    ? Math.Clamp(44 + (DevicesProfilesSection.Visibility == Visibility.Visible ? 52 : 0) + 2 * 26 + _panelRows.Count * 54 + 44, 188, PanelMaxHeight)
+                    : 152
             };
 
             double measured = contentH > 10 ? (headerH + bannerH + contentH + 20) : (fallbackH + bannerH);
+            if (_activeTab == NotchTab.Devices && !_audioTabState.IsExpanded && contentH > 10)
+            {
+                return Math.Clamp(measured, 146, PanelMaxHeight);
+            }
             if ((_activeTab == NotchTab.Devices || _activeTab == NotchTab.Media) && contentH > 10)
             {
                 return Math.Clamp(measured, 155, PanelMaxHeight);
@@ -493,6 +629,7 @@ namespace QuickAudioSwitcher.Views
             _notifSubOpen = false;
             _sessionWriteTimer.Stop();
             FlushPendingSessionVolumes();
+            StopDetailRowPeakMonitoring();
             nint hwnd = new WindowInteropHelper(this).EnsureHandle();
             int ex = Win32Native.GetWindowLong(hwnd, Win32Native.GWL_EXSTYLE);
             Win32Native.SetWindowLong(hwnd, Win32Native.GWL_EXSTYLE, ex | Win32Native.WS_EX_NOACTIVATE);
@@ -502,6 +639,10 @@ namespace QuickAudioSwitcher.Views
 
         private void SwitchNotchTab(NotchTab tab, bool morph = true)
         {
+            // Direction of travel, so the new tab glides in from the side it sits on (like a macOS segmented control).
+            int fromIdx = Array.IndexOf(ToolPanels, _activeTab);
+            int toIdx = Array.IndexOf(ToolPanels, tab);
+            double enterFromX = fromIdx < 0 || toIdx < 0 || fromIdx == toIdx ? 10 : (toIdx > fromIdx ? 16 : -16);
             _activeTab = tab;
             if (tab != NotchTab.CommandCenter)
             {
@@ -518,14 +659,15 @@ namespace QuickAudioSwitcher.Views
             TabDevicesView.Visibility = tab == NotchTab.Devices ? Visibility.Visible : Visibility.Collapsed;
             TabMediaView.Visibility = tab == NotchTab.Media ? Visibility.Visible : Visibility.Collapsed;
 
-            StyleTabButton(TabBtnCommandCenter, tab == NotchTab.CommandCenter);
-            StyleTabButton(TabBtnCalendar, tab == NotchTab.Calendar);
-            StyleTabButton(TabBtnDevices, tab == NotchTab.Devices);
-            StyleTabButton(TabBtnMedia, tab == NotchTab.Media);
-
-            bool isToolPanel = Array.IndexOf(ToolPanels, tab) >= 0;
-            BtnPrevPanel.Visibility = isToolPanel ? Visibility.Visible : Visibility.Collapsed;
-            BtnNextPanel.Visibility = isToolPanel ? Visibility.Visible : Visibility.Collapsed;
+            StyleMainTabButton(TabBtnCommandCenter, tab == NotchTab.CommandCenter);
+            StyleMainTabButton(TabBtnCalendar, tab == NotchTab.Calendar);
+            StyleMainTabButton(TabBtnDevices, tab == NotchTab.Devices);
+            StyleMainTabButton(TabBtnMedia, tab == NotchTab.Media);
+            TabAudioChevron.Visibility = tab == NotchTab.Devices ? Visibility.Visible : Visibility.Collapsed;
+            if (tab != NotchTab.Devices)
+            {
+                StopDetailRowPeakMonitoring();
+            }
 
             RefreshProBadgesUi();
 
@@ -539,9 +681,13 @@ namespace QuickAudioSwitcher.Views
                     UpdatePomodoroUi();
                     break;
                 case NotchTab.Devices:
-                    BuildPanel();
+                    _audioTabState.EnterFromOtherTab(
+                        _settings.DynamicIsland.RememberAudioTabExpanded,
+                        _settings.DynamicIsland.LastAudioTabExpanded);
+                    ApplyAudioTabMode(animate: false);
                     break;
                 case NotchTab.Media:
+                    _ = _nowPlaying?.RefreshNowAsync();
                     ApplyMediaLayout();
                     UpdateTimeline();
                     UpdateNotchVolume();
@@ -553,59 +699,258 @@ namespace QuickAudioSwitcher.Views
             UpdateMeterTimer();
             UpdateAmbientGlow();
             UpdateActivityBubbles();
+            UpdateTabChevrons();
+            MoveTabLens(animate: morph && _mode == Mode.Panel);
 
             if (morph && _mode == Mode.Panel)
             {
-                AnimateContentEnter(ActiveTabElement(), fromX: 10);
+                AnimateContentEnter(ActiveTabElement(), fromX: enterFromX);
                 Morph(CurrentPanelWidth(), PanelPixelHeight(), PanelRadius, PanelPanel);
             }
         }
 
-        private static void AnimateContentEnter(UIElement element, double fromX = 12)
+        /// <summary>
+        /// Glass-style enter: the content slides in a few pixels, scales up from 96.5 % and comes into focus
+        /// from a light blur, the way macOS panels settle. The blur is removed when it finishes so it costs nothing at rest.
+        /// </summary>
+        private static void AnimateContentEnter(UIElement element, double fromX = 12, double fromY = 0)
         {
             if (!SystemParameters.ClientAreaAnimation) return;
-            var translate = new TranslateTransform(fromX, 0);
-            element.RenderTransform = translate;
-            element.Opacity = 0;
+            var scale = new ScaleTransform(0.965, 0.965);
+            var translate = new TranslateTransform(fromX, fromY);
+            var group = new TransformGroup();
+            group.Children.Add(scale);
+            group.Children.Add(translate);
+            element.RenderTransformOrigin = new Point(0.5, 0.0);
+            element.RenderTransform = group;
 
-            var dur = TimeSpan.FromMilliseconds(160);
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            translate.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(fromX, 0, dur) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-            element.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+            var move = TimeSpan.FromMilliseconds(300);
+            var fade = TimeSpan.FromMilliseconds(190);
+            var settle = new ExponentialEase { Exponent = 5, EasingMode = EasingMode.EaseOut };
+            var soft = new CubicEase { EasingMode = EasingMode.EaseOut };
+            translate.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(fromX, 0, move) { EasingFunction = settle, FillBehavior = FillBehavior.Stop });
+            translate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(fromY, 0, move) { EasingFunction = settle, FillBehavior = FillBehavior.Stop });
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.965, 1, move) { EasingFunction = settle, FillBehavior = FillBehavior.Stop });
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.965, 1, move) { EasingFunction = settle, FillBehavior = FillBehavior.Stop });
+            element.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, fade) { EasingFunction = soft, FillBehavior = FillBehavior.Stop });
             translate.X = 0;
+            translate.Y = 0;
+            scale.ScaleX = 1;
+            scale.ScaleY = 1;
             element.Opacity = 1;
+
+            var blur = new System.Windows.Media.Effects.BlurEffect
+            {
+                Radius = 0,
+                KernelType = System.Windows.Media.Effects.KernelType.Gaussian,
+                RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance
+            };
+            element.Effect = blur;
+            var unblur = new DoubleAnimation(9, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = soft, FillBehavior = FillBehavior.Stop };
+            unblur.Completed += (_, _) =>
+            {
+                if (ReferenceEquals(element.Effect, blur)) element.Effect = null;
+            };
+            blur.BeginAnimation(System.Windows.Media.Effects.BlurEffect.RadiusProperty, unblur);
+        }
+
+        // ------------------------------------------------------------------ tab strip: sliding glass lens + "tap again for details"
+
+        private bool _tabLensHooked;
+        private bool _tabLensPlaced;
+
+        private Button TabButtonFor(NotchTab tab) => tab switch
+        {
+            NotchTab.CommandCenter => TabBtnCommandCenter,
+            NotchTab.Calendar => TabBtnCalendar,
+            NotchTab.Media => TabBtnMedia,
+            _ => TabBtnDevices
+        };
+
+        /// <summary>Glides the glass lens to the active tab. Re-targets smoothly if called again mid-flight.</summary>
+        private void MoveTabLens(bool animate)
+        {
+            try
+            {
+                if (!_tabLensHooked)
+                {
+                    _tabLensHooked = true;
+                    // Tab widths change when a chevron appears or the language changes: follow them.
+                    TabStrip.SizeChanged += (_, _) => MoveTabLens(animate: _mode == Mode.Panel);
+                }
+
+                var btn = TabButtonFor(_activeTab);
+                if (btn.ActualWidth <= 0 || !btn.IsVisible)
+                {
+                    // Not laid out yet (first open): place it once layout has run.
+                    Dispatcher.BeginInvoke(() => { if (btn.ActualWidth > 0) MoveTabLens(animate: false); }, DispatcherPriority.Loaded);
+                    return;
+                }
+
+                double x = btn.TranslatePoint(new Point(0, 0), TabStrip).X - btn.Margin.Left;
+                double w = btn.ActualWidth;
+                TabLens.Margin = btn.Margin;
+                TabLens.Background = IslandEdgeContour.CreateLiquidLensBrush(_accentColor);
+                TabLens.BorderBrush = IslandEdgeContour.CreateLiquidLensBorderBrush(_accentColor);
+
+                if (!animate || !_tabLensPlaced || !SystemParameters.ClientAreaAnimation)
+                {
+                    TabLensShift.BeginAnimation(TranslateTransform.XProperty, null);
+                    TabLens.BeginAnimation(WidthProperty, null);
+                    TabLensShift.X = x;
+                    TabLens.Width = w;
+                    if (!_tabLensPlaced)
+                    {
+                        _tabLensPlaced = true;
+                        TabLens.BeginAnimation(OpacityProperty, SystemParameters.ClientAreaAnimation
+                            ? new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140))
+                            : null);
+                    }
+                    TabLens.Opacity = 1;
+                    return;
+                }
+
+                // A touch of overshoot reads as a spring, like the macOS segmented control.
+                var dur = TimeSpan.FromMilliseconds(340);
+                var spring = new BackEase { Amplitude = 0.22, EasingMode = EasingMode.EaseOut };
+                TabLensShift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(x, dur) { EasingFunction = spring });
+                TabLens.BeginAnimation(WidthProperty, new DoubleAnimation(w, dur) { EasingFunction = spring });
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
+        }
+
+        private bool IsCommandCenterDetailOpen =>
+            _wifiSubOpen || _btSubOpen || _powerSubOpen || _appMixerOpen || _audioStudioSubOpen || _notifSubOpen;
+
+        /// <summary>⌄ on the active tab = "tap again for details"; ⌃ = details are showing, tap again to go back.</summary>
+        private void UpdateTabChevrons()
+        {
+            TabAudioChevron.Visibility = _activeTab == NotchTab.Devices ? Visibility.Visible : Visibility.Collapsed;
+
+            TabControlsChevron.Visibility = _activeTab == NotchTab.CommandCenter ? Visibility.Visible : Visibility.Collapsed;
+            TabControlsChevron.Text = IsCommandCenterDetailOpen ? "⌃" : "⌄";
+            TabBtnCommandCenter.ToolTip = Loc.Get(IsCommandCenterDetailOpen ? "Island_TabHideDetails" : "Island_TabShowDetails");
+
+            bool mediaDetail = !IsCompactMediaLayout;
+            TabMediaChevron.Visibility = _activeTab == NotchTab.Media ? Visibility.Visible : Visibility.Collapsed;
+            TabMediaChevron.Text = mediaDetail ? "⌃" : "⌄";
+            TabBtnMedia.ToolTip = Loc.Get(mediaDetail ? "Island_TabHideDetails" : "Island_TabShowDetails");
+        }
+
+        /// <summary>Small press "squish" on a tab so every tap gets tactile feedback.</summary>
+        private static void PulseTabButton(Button btn)
+        {
+            if (!SystemParameters.ClientAreaAnimation) return;
+            if (btn.RenderTransform is not ScaleTransform st || st.IsFrozen)
+            {
+                st = new ScaleTransform(1, 1);
+                btn.RenderTransformOrigin = new Point(0.5, 0.5);
+                btn.RenderTransform = st;
+            }
+            var dur = TimeSpan.FromMilliseconds(260);
+            var ease = new BackEase { Amplitude = 0.45, EasingMode = EasingMode.EaseOut };
+            st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.9, 1.0, dur) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+            st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.9, 1.0, dur) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        }
+
+        /// <summary>Controls tab tapped again: open the per-app mixer (the detailed view), or go back to the main grid.</summary>
+        private void ToggleCommandCenterDetail()
+        {
+            if (IsCommandCenterDetailOpen)
+            {
+                CloseCommandCenterSubPanels();
+            }
+            else
+            {
+                OpenMixerSubPanel();
+            }
+            UpdateTabChevrons();
+        }
+
+        /// <summary>Music tab tapped again: switch between the compact card and the full card (big artwork + volume).</summary>
+        private void ToggleMediaDetail()
+        {
+            _settings.DynamicIsland.MediaLayout = IsCompactMediaLayout ? "classic" : "compact";
+            SettingsEdited?.Invoke();
+            ApplyMediaLayout();
+            UpdateTabChevrons();
+            AnimateContentEnter(TabMediaView, fromX: 0, fromY: IsCompactMediaLayout ? -8 : 8);
+            if (_mode == Mode.Panel) Morph(CurrentPanelWidth(), PanelPixelHeight(), PanelRadius, PanelPanel);
         }
 
         private void CycleToolPanel(int direction)
         {
             int idx = Array.IndexOf(ToolPanels, _activeTab);
-            if (idx < 0) idx = 1; // default to CommandCenter
+            if (idx < 0) idx = 0; // default to Audio
             int nextIdx = (idx + direction + ToolPanels.Length) % ToolPanels.Length;
             SwitchNotchTab(ToolPanels[nextIdx]);
         }
 
         private void StyleTabButton(Button btn, bool active)
         {
-            btn.Background = active ? BloomEdgeContour.CreateLiquidLensBrush(_accentColor) : Brushes.Transparent;
-            btn.BorderBrush = active ? BloomEdgeContour.CreateLiquidLensBorderBrush(_accentColor) : Brushes.Transparent;
+            btn.Background = active ? IslandEdgeContour.CreateLiquidLensBrush(_accentColor) : Brushes.Transparent;
+            btn.BorderBrush = active ? IslandEdgeContour.CreateLiquidLensBorderBrush(_accentColor) : Brushes.Transparent;
             btn.Foreground = active ? Frozen("#FFFFFFFF") : Frozen("#A6FFFFFF");
         }
 
-        private void OnTabCommandCenterClicked(object sender, RoutedEventArgs e) => SwitchNotchTab(NotchTab.CommandCenter);
-        private void OnTabCalendarClicked(object sender, RoutedEventArgs e) => SwitchNotchTab(NotchTab.Calendar);
-        private void OnTabDevicesClicked(object sender, RoutedEventArgs e) => SwitchNotchTab(NotchTab.Devices);
-        private void OnTabMediaClicked(object sender, RoutedEventArgs e) => SwitchNotchTab(NotchTab.Media);
-
-        private void OnPrevPanelClicked(object sender, RoutedEventArgs e)
+        /// <summary>The four main tabs: the active highlight is the sliding TabLens behind the strip, so the buttons stay clear.</summary>
+        private void StyleMainTabButton(Button btn, bool active)
         {
-            CycleToolPanel(-1);
-            e.Handled = true;
+            btn.Background = Brushes.Transparent;
+            btn.BorderBrush = Brushes.Transparent;
+            btn.Foreground = active ? Frozen("#FFFFFFFF") : Frozen("#A6FFFFFF");
+            if (active && _tabLensPlaced)
+            {
+                TabLens.Background = IslandEdgeContour.CreateLiquidLensBrush(_accentColor);
+                TabLens.BorderBrush = IslandEdgeContour.CreateLiquidLensBorderBrush(_accentColor);
+            }
         }
 
-        private void OnNextPanelClicked(object sender, RoutedEventArgs e)
+        // First tap on a tab switches to it; tapping the tab that is already open toggles its detailed view.
+        private void OnTabCommandCenterClicked(object sender, RoutedEventArgs e)
         {
-            CycleToolPanel(1);
             e.Handled = true;
+            PulseTabButton(TabBtnCommandCenter);
+            if (_activeTab != NotchTab.CommandCenter)
+            {
+                SwitchNotchTab(NotchTab.CommandCenter);
+                return;
+            }
+            ToggleCommandCenterDetail();
+        }
+
+        private void OnTabCalendarClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            PulseTabButton(TabBtnCalendar);
+            if (_activeTab != NotchTab.Calendar) SwitchNotchTab(NotchTab.Calendar);
+        }
+
+        private void OnTabDevicesClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (_activeTab != NotchTab.Devices)
+            {
+                PulseTabButton(TabBtnDevices);
+                SwitchNotchTab(NotchTab.Devices);
+                return;
+            }
+            ToggleAudioTabDetail();
+        }
+
+        private void OnTabMediaClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            PulseTabButton(TabBtnMedia);
+            if (_activeTab != NotchTab.Media)
+            {
+                SwitchNotchTab(NotchTab.Media);
+                return;
+            }
+            ToggleMediaDetail();
         }
 
         private void OnTopTimeCenterClicked(object sender, RoutedEventArgs e)
@@ -618,7 +963,7 @@ namespace QuickAudioSwitcher.Views
             }
             if (_mode == Mode.Panel)
             {
-                SwitchNotchTab(_activeTab == NotchTab.Calendar ? NotchTab.CommandCenter : NotchTab.Calendar);
+                SwitchNotchTab(_activeTab == NotchTab.Calendar ? NotchTab.Devices : NotchTab.Calendar);
             }
             else
             {
@@ -642,7 +987,7 @@ namespace QuickAudioSwitcher.Views
 
         private void UpdateActivityBubbles()
         {
-            bool pillShown = IsActive && BaseAllowed && IsVisible && Visibility == Visibility.Visible &&
+            bool pillShown = IsIslandEnabled && BaseAllowed && IsVisible && Visibility == Visibility.Visible &&
                              _mode != Mode.Hidden && Pill.Opacity > 0.05;
 
             bool timerHoldsTop = _timerRemainingSeconds > 0 || _timerFinished;
@@ -683,6 +1028,7 @@ namespace QuickAudioSwitcher.Views
             TabMixerView.Visibility = _appMixerOpen ? Visibility.Visible : Visibility.Collapsed;
             AudioStudioSubPanel.Visibility = _audioStudioSubOpen ? Visibility.Visible : Visibility.Collapsed;
             NotifSubPanel.Visibility = _notifSubOpen ? Visibility.Visible : Visibility.Collapsed;
+            UpdateTabChevrons();
             CcNotifUnreadDot.Visibility = _unreadActivityCount > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             var snap = BloomSystemService.GetTelemetrySnapshot();
@@ -899,8 +1245,8 @@ namespace QuickAudioSwitcher.Views
             Border border = new Border
             {
                 CornerRadius = new CornerRadius(10.0),
-                Background = item.IsConnected ? BloomEdgeContour.CreateLiquidLensBrush(_accentColor) : Frozen("#14FFFFFF"),
-                BorderBrush = item.IsConnected ? BloomEdgeContour.CreateLiquidLensBorderBrush(_accentColor) : Frozen("#1EFFFFFF"),
+                Background = item.IsConnected ? IslandEdgeContour.CreateLiquidLensBrush(_accentColor) : Frozen("#14FFFFFF"),
+                BorderBrush = item.IsConnected ? IslandEdgeContour.CreateLiquidLensBorderBrush(_accentColor) : Frozen("#1EFFFFFF"),
                 BorderThickness = new Thickness(1.0),
                 Padding = new Thickness(10.0, 6.5, 10.0, 6.5),
                 Margin = new Thickness(0.0, 2.0, 0.0, 2.0),
@@ -1018,8 +1364,8 @@ namespace QuickAudioSwitcher.Views
             Border border = new Border
             {
                 CornerRadius = new CornerRadius(10.0),
-                Background = isActive ? BloomEdgeContour.CreateLiquidLensBrush(_accentColor) : Frozen("#14FFFFFF"),
-                BorderBrush = isActive ? BloomEdgeContour.CreateLiquidLensBorderBrush(_accentColor) : Frozen("#1EFFFFFF"),
+                Background = isActive ? IslandEdgeContour.CreateLiquidLensBrush(_accentColor) : Frozen("#14FFFFFF"),
+                BorderBrush = isActive ? IslandEdgeContour.CreateLiquidLensBorderBrush(_accentColor) : Frozen("#1EFFFFFF"),
                 BorderThickness = new Thickness(1.0),
                 Padding = new Thickness(10.0, 6.5, 10.0, 6.5),
                 Margin = new Thickness(0.0, 2.0, 0.0, 2.0),
@@ -1217,6 +1563,12 @@ namespace QuickAudioSwitcher.Views
     private void OnSubPanelBackClicked(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
+        CloseCommandCenterSubPanels();
+    }
+
+    /// <summary>Back from any Controls sub-panel (Wi-Fi, Bluetooth, mixer, …) to the main grid.</summary>
+    private void CloseCommandCenterSubPanels()
+    {
         _wifiSubOpen = false;
         _btSubOpen = false;
         _powerSubOpen = false;
@@ -1347,6 +1699,8 @@ namespace QuickAudioSwitcher.Views
     {
         _bannerIsProPrompt = tone == FeedbackTone.Pro;
         ProUpgradeBannerText.Text = message;
+        ProUpgradeBannerText.HorizontalAlignment = _bannerIsProPrompt ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        ProUnlockActionBtn.Visibility = _bannerIsProPrompt ? Visibility.Visible : Visibility.Collapsed;
         switch (tone)
         {
         case FeedbackTone.On:
@@ -1362,7 +1716,7 @@ namespace QuickAudioSwitcher.Views
         case FeedbackTone.Pro:
             ProUpgradeBanner.Background = Frozen("#28FFD166");
             ProUpgradeBanner.BorderBrush = Frozen("#88FFD166");
-            ProUpgradeBannerText.Foreground = Frozen("#FFFFD166");
+            ProUpgradeBannerText.Foreground = Frozen("#FFFFE8A3");
             break;
         default:
             ProUpgradeBanner.Background = _accentBgSoft;
@@ -1394,6 +1748,7 @@ namespace QuickAudioSwitcher.Views
             ProUpgradeBanner.Opacity = 1.0;
         }
         _proBannerTimer.Stop();
+        _proBannerTimer.Interval = _bannerIsProPrompt ? TimeSpan.FromSeconds(6.0) : TimeSpan.FromMilliseconds(3200);
         _proBannerTimer.Start();
         if (_mode == Mode.Panel)
         {
@@ -2019,7 +2374,7 @@ namespace QuickAudioSwitcher.Views
     private void OnMixerProBadgeClicked(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        EnsureProFeature("Per-App Mixer, Routing & Chat-Mix");
+        EnsureProFeature(ProFeature.PerAppMixer);
     }
 
     private static void StyleProToggleButton(Button btn, bool active, Brush accentFg, string activeBgHex, string activeBorderHex)
@@ -2144,7 +2499,7 @@ namespace QuickAudioSwitcher.Views
             bool spatial = _spatial?.IsSpatialAudioEnabled == true;
             bool safeVolMic = _settings.Devices.RememberVolumeOnReconnect && _settings.Devices.MicLockEnabled;
             bool soloActive = _soloFocus?.IsSoloActive == true;
-            bool callAutopilot = _settings.Devices.AutoPauseMusicOnCall && IsProUnlocked;
+            bool callAutopilot = _settings.Devices.AutoPauseMusicOnCall;
 
             StyleStudioRow(CcBtnAutoDuck, ChipAutoDuck, IconAutoDuck, ToggleTrackAutoDuck, ToggleThumbAutoDuck, autoDuck, _accentBrush);
             StyleStudioRow(CcBtnSpatial3d, ChipSpatial3d, IconSpatial3d, ToggleTrackSpatial3d, ToggleThumbSpatial3d, spatial, Purple);
@@ -2170,16 +2525,15 @@ namespace QuickAudioSwitcher.Views
                 AudioStudioSubActiveText.Text = activeLabel;
             }
 
-            Visibility proVis = IsProUnlocked ? Visibility.Collapsed : Visibility.Visible;
-            BtnPreviewProSurfaces.Visibility = proVis;
-            CcAudioStudioProBadge.Visibility = proVis;
-            AudioStudioSubProBadge.Visibility = proVis;
+            BtnPreviewProSurfaces.Visibility = Visibility.Collapsed;
+            CcAudioStudioProBadge.Visibility = Visibility.Collapsed;
+            AudioStudioSubProBadge.Visibility = Visibility.Collapsed;
         }
 
         private void OnCcSoloFocusClicked(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            if (!EnsureProFeature(Loc.Get("Island_SoloFocus"))) return;
+            if (!EnsureProFeature(ProFeature.AudioStudio, Loc.Get("Island_SoloFocus"))) return;
             if (_soloFocus == null) return;
 
             if (_soloFocus.IsSoloActive)
@@ -2203,7 +2557,7 @@ namespace QuickAudioSwitcher.Views
         private void OnCcCallAutopilotClicked(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            if (!EnsureProFeature(Loc.Get("Island_CallAutopilot"))) return;
+            if (!EnsureProFeature(ProFeature.AudioStudio, Loc.Get("Island_CallAutopilot"))) return;
             _settings.Devices.AutoPauseMusicOnCall = !_settings.Devices.AutoPauseMusicOnCall;
             SettingsEdited?.Invoke();
             UpdateAudioStudioUi();
@@ -2213,32 +2567,32 @@ namespace QuickAudioSwitcher.Views
         private void OnCcAutoDuckClicked(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            if (!EnsureProFeature("Smart Auto-Ducking")) return;
+            if (!EnsureProFeature(ProFeature.AudioStudio, Loc.Get("Island_StudioDuckTitle"))) return;
             _settings.SmartDucking.Enabled = !_settings.SmartDucking.Enabled;
             SettingsEdited?.Invoke();
             UpdateAudioStudioUi();
-            NotifyToggleFeedback(CcBtnAutoDuck, "Auto-Duck", _settings.SmartDucking.Enabled);
+            NotifyToggleFeedback(CcBtnAutoDuck, Loc.Get("Island_StudioDuckTitle"), _settings.SmartDucking.Enabled);
         }
 
         private void OnCcSpatial3dClicked(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            if (!EnsureProFeature("Spatial 3D Audio")) return;
+            if (!EnsureProFeature(ProFeature.AudioStudio, Loc.Get("Island_Studio3dTitle"))) return;
             _spatial?.ToggleSpatialAudio(PeekOutput?.Id);
             UpdateAudioStudioUi();
-            NotifyToggleFeedback(CcBtnSpatial3d, "Spatial 3D", _spatial?.IsSpatialAudioEnabled == true);
+            NotifyToggleFeedback(CcBtnSpatial3d, Loc.Get("Island_Studio3dTitle"), _spatial?.IsSpatialAudioEnabled == true);
         }
 
         private void OnCcSafeVolMicClicked(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            if (!EnsureProFeature("Safe Volume & Mic Lock")) return;
+            if (!EnsureProFeature(ProFeature.AudioStudio, Loc.Get("Island_StudioSafeTitle"))) return;
             bool next = !(_settings.Devices.RememberVolumeOnReconnect && _settings.Devices.MicLockEnabled);
             _settings.Devices.RememberVolumeOnReconnect = next;
             _settings.Devices.MicLockEnabled = next;
             SettingsEdited?.Invoke();
             UpdateAudioStudioUi();
-            NotifyToggleFeedback(CcBtnSafeVolMic, "Safe Vol & Mic", next);
+            NotifyToggleFeedback(CcBtnSafeVolMic, Loc.Get("Island_StudioSafeTitle"), next);
         }
 
         private void OnPreviewProSurfacesClicked(object sender, RoutedEventArgs e)
@@ -2330,7 +2684,6 @@ namespace QuickAudioSwitcher.Views
 
         private void ApplyFocusMute(bool mute)
         {
-            if (mute && !IsProUnlocked) return;
             _focusMutedApplied = mute;
             _ = Task.Run(() =>
             {
@@ -2407,7 +2760,7 @@ namespace QuickAudioSwitcher.Views
                     _timerRunning = false;
                     _timerFinished = true;
                     if (_focusMutedApplied) ApplyFocusMute(false);
-                    if (_pomodoroSleepFade && IsProUnlocked)
+                    if (_pomodoroSleepFade)
                     {
                         RunPomodoroSleepFadeAsync();
                     }
@@ -2797,9 +3150,9 @@ namespace QuickAudioSwitcher.Views
             StyleTabButton(TimerPreset25Btn, _timerDurationSeconds == 25 * 60 && !_timerFinished);
             StyleTabButton(TimerPreset50Btn, _timerDurationSeconds == 50 * 60 && !_timerFinished);
 
-            StyleProToggleButton(TimerBtnFocusMute, _focusMuteSystemSounds && IsProUnlocked, _accentBrush, _accentBgMedium, _accentBorder);
-            StyleProToggleButton(TimerBtnSleepFade, _pomodoroSleepFade && IsProUnlocked, Purple, "#33A78BFA", "#88A78BFA");
-            TimerProBadge.Visibility = IsProUnlocked ? Visibility.Collapsed : Visibility.Visible;
+            StyleProToggleButton(TimerBtnFocusMute, _focusMuteSystemSounds, _accentBrush, _accentBgMedium, _accentBorder);
+            StyleProToggleButton(TimerBtnSleepFade, _pomodoroSleepFade, Purple, "#33A78BFA", "#88A78BFA");
+            TimerProBadge.Visibility = Visibility.Collapsed;
         }
 
         private void AnimateOdometerClock()
@@ -2932,7 +3285,7 @@ namespace QuickAudioSwitcher.Views
                 _timerRunning = true;
             }
 
-            if (_timerRunning && _focusMuteSystemSounds && IsProUnlocked) ApplyFocusMute(true);
+            if (_timerRunning && _focusMuteSystemSounds) ApplyFocusMute(true);
             else if (!_timerRunning && _focusMutedApplied) ApplyFocusMute(false);
 
             UpdatePomodoroUi();
@@ -2968,7 +3321,7 @@ namespace QuickAudioSwitcher.Views
             _timerRemainingSeconds = minutes * 60;
             _timerFinished = false;
             _timerRunning = true;
-            if (_focusMuteSystemSounds && IsProUnlocked) ApplyFocusMute(true);
+            if (_focusMuteSystemSounds) ApplyFocusMute(true);
             AnimateOdometerClock();
             UpdatePomodoroUi();
             UpdateTopClockAndTimerUi();
@@ -2984,7 +3337,7 @@ namespace QuickAudioSwitcher.Views
         private void OnTimerFocusMuteClicked(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            if (!EnsureProFeature("Pomodoro Focus Mute & Sleep Fade")) return;
+            if (!EnsureProFeature(ProFeature.AudioStudio, Loc.Get("Island_TimerFocusMute"))) return;
             _focusMuteSystemSounds = !_focusMuteSystemSounds;
             if (_timerRunning)
             {
@@ -2995,16 +3348,16 @@ namespace QuickAudioSwitcher.Views
                 ApplyFocusMute(false);
             }
             UpdatePomodoroUi();
-            NotifyToggleFeedback(TimerBtnFocusMute, "Focus Mute", _focusMuteSystemSounds);
+            NotifyToggleFeedback(TimerBtnFocusMute, Loc.Get("Island_TimerFocusMute"), _focusMuteSystemSounds);
         }
 
         private void OnTimerSleepFadeClicked(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            if (!EnsureProFeature("Pomodoro Focus Mute & Sleep Fade")) return;
+            if (!EnsureProFeature(ProFeature.AudioStudio, Loc.Get("Island_TimerSleepFade"))) return;
             _pomodoroSleepFade = !_pomodoroSleepFade;
             UpdatePomodoroUi();
-            NotifyToggleFeedback(TimerBtnSleepFade, "Sleep Fade", _pomodoroSleepFade);
+            NotifyToggleFeedback(TimerBtnSleepFade, Loc.Get("Island_TimerSleepFade"), _pomodoroSleepFade);
         }
 
         // ------------------------------------------------------------------ View 4: Music Player (Apple Music / Alcove Liquid Glass)
@@ -3032,17 +3385,22 @@ namespace QuickAudioSwitcher.Views
         private void ApplyMediaLayout()
         {
             bool compact = IsCompactMediaLayout;
-            double artSize = compact ? 50 : 68;
-            NotchMediaArtHost.Width = artSize;
-            NotchMediaArtHost.Height = artSize;
-            NotchMediaArtBtn.Width = artSize;
-            NotchMediaArtBtn.Height = artSize;
-            NotchMediaArtBorder.Width = artSize;
-            NotchMediaArtBorder.Height = artSize;
-            NotchMediaArtBorder.CornerRadius = new CornerRadius(compact ? 12 : 15);
-            NotchMediaArtGlow.Width = artSize;
-            NotchMediaArtGlow.Height = artSize;
+            bool isWidescreen = !compact && _artImage != null && _artImage.PixelWidth > _artImage.PixelHeight * 1.35;
+            double artH = compact ? 50 : (isWidescreen ? 61 : 68);
+            double artW = compact ? 50 : (isWidescreen ? 108 : 68);
+            double rad = compact ? 12 : (isWidescreen ? 10 : 15);
+
+            NotchMediaArtHost.Width = artW;
+            NotchMediaArtHost.Height = artH;
+            NotchMediaArtBtn.Width = artW;
+            NotchMediaArtBtn.Height = artH;
+            NotchMediaArtBorder.Width = artW;
+            NotchMediaArtBorder.Height = artH;
+            NotchMediaArtBorder.CornerRadius = new CornerRadius(rad);
+            NotchMediaArtGlow.Width = artW;
+            NotchMediaArtGlow.Height = artH;
             NotchMediaVolRow.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            UpdateTabChevrons();
         }
 
         private void OnMediaCardArtClicked(object sender, MouseButtonEventArgs e) => OnNotchMediaArtClicked(sender, e);
@@ -3101,38 +3459,23 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
-        private async void OnRewind10Clicked(object sender, RoutedEventArgs e)
+        private async void OnShuffleClicked(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            await SeekByOffsetAsync(TimeSpan.FromSeconds(-10));
+            if (_nowPlaying != null) await _nowPlaying.ToggleShuffleAsync();
         }
 
-        private async void OnForward10Clicked(object sender, RoutedEventArgs e)
+        private async void OnRepeatClicked(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            await SeekByOffsetAsync(TimeSpan.FromSeconds(10));
+            if (_nowPlaying != null) await _nowPlaying.CycleRepeatAsync();
         }
 
-        private async Task SeekByOffsetAsync(TimeSpan delta)
-        {
-            var np = _nowPlaying?.Current;
-            if (_nowPlaying == null || np is not { CanSeek: true } || np.Duration <= TimeSpan.Zero) return;
-            var nowPos = np.PositionNow(DateTime.UtcNow);
-            var target = nowPos + delta;
-            if (target < TimeSpan.Zero) target = TimeSpan.Zero;
-            if (target > np.Duration) target = np.Duration;
+        private void OnTitleMarqueeEnter(object sender, MouseEventArgs e) => StartTitleMarquee();
 
-            double ratio = Math.Clamp(target.TotalSeconds / np.Duration.TotalSeconds, 0, 1);
-            double fillW = NotchSeekHit.ActualWidth * ratio;
-            NotchSeekFill.Width = fillW;
-            NotchSeekThumbX.X = Math.Clamp(fillW - 5, 0, Math.Max(0, NotchSeekHit.ActualWidth - 10));
-            NotchElapsedText.Text = FormatTime(target);
-            var rem = np.Duration > target ? np.Duration - target : TimeSpan.Zero;
-            NotchRemainingText.Text = $"-{FormatTime(rem)}";
-            await _nowPlaying.SeekAsync(target);
-        }
+        private void OnTitleMarqueeLeave(object sender, MouseEventArgs e) => StopTitleMarquee();
 
-        private void UpdateTitleMarquee()
+        private void StartTitleMarquee()
         {
             TitleMarqueeTransform.BeginAnimation(TranslateTransform.XProperty, null);
             TitleMarqueeTransform.X = 0;
@@ -3156,13 +3499,31 @@ namespace QuickAudioSwitcher.Views
             TitleMarqueeHost.OpacityMask = TitleMarqueeFadeMask;
             var anim = new DoubleAnimation(0, -(overflow + 10), TimeSpan.FromSeconds(Math.Max(2.6, (overflow + 10) / 24.0)))
             {
-                BeginTime = TimeSpan.FromSeconds(1.2),
+                BeginTime = TimeSpan.FromMilliseconds(220),
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
             };
             TitleMarqueeTransform.BeginAnimation(TranslateTransform.XProperty, anim);
         }
+
+        private void StopTitleMarquee()
+        {
+            TitleMarqueeTransform.BeginAnimation(TranslateTransform.XProperty, null);
+            TitleMarqueeTransform.X = 0;
+            double hostW = TitleMarqueeHost.ActualWidth;
+            if (hostW > 0)
+            {
+                NotchMediaTitle.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                TitleMarqueeHost.OpacityMask = NotchMediaTitle.DesiredSize.Width - hostW > 4 ? TitleMarqueeFadeMask : null;
+            }
+            else
+            {
+                TitleMarqueeHost.OpacityMask = null;
+            }
+        }
+
+        private void UpdateTitleMarquee() => StopTitleMarquee();
 
         private async void ApplyNotchSeek(MouseEventArgs e, bool commit)
         {
@@ -3240,8 +3601,16 @@ namespace QuickAudioSwitcher.Views
         private void ApplyNotchVolumeVisual(double ratio, bool muted, int animateMs)
         {
             double clamped = Math.Clamp(ratio, 0.0, 1.0);
-            string pctStr = muted ? "0%" : $"{(int)Math.Round(clamped * 100)}%";
-            Brush fillBrush = muted ? Frozen("#FF8A8A8A") : _accentBrush;
+            int pctInt = muted ? 0 : (int)Math.Round(clamped * 100);
+            string pctStr = $"{pctInt}%";
+            // Use app accent color for normal levels; shift to warning amber/red only above 80%
+            Brush fillBrush = muted
+                ? Frozen("#FF8A8A8A")
+                : pctInt > 90
+                    ? Red
+                    : pctInt > 80
+                        ? Orange
+                        : _accentBrush;
             var volSym = muted || clamped <= 0.001 ? SymbolRegular.SpeakerMute24 : SymbolRegular.Speaker224;
             var volFg = muted ? Red : (Brush)FindResource("IslandText");
 
@@ -3262,20 +3631,114 @@ namespace QuickAudioSwitcher.Views
                 SetBarWidthSmooth(NotchMediaVolFill, clamped * NotchMediaVolTrack.ActualWidth, animateMs);
             }
             NotchMediaVolPercent.Text = pctStr;
+
+            AudioCompactVolMuteIcon.Symbol = volSym;
+            AudioCompactVolMuteIcon.Foreground = volFg;
+            AudioCompactVolFill.Background = fillBrush;
+            if (AudioCompactVolTrack.ActualWidth > 0)
+            {
+                SetBarWidthSmooth(AudioCompactVolFill, clamped * AudioCompactVolTrack.ActualWidth, animateMs);
+            }
+            AudioCompactVolPercent.Text = pctStr;
+        }
+
+        private string? _mediaAppSessionKey;
+        private bool _draggingNotchAppVol;
+
+        private void UpdateMediaAppVolumeRow()
+        {
+            var np = _nowPlaying?.Current;
+            if (np == null || _sessions == null)
+            {
+                _mediaAppSessionKey = null;
+                NotchMediaAppVolRow.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var activeSessions = _sessions.GetActiveSessions();
+            AudioSessionGroupInfo? match = null;
+            string srcLower = (np.SourceApp ?? "").ToLowerInvariant();
+            string idLower = (np.SourceAppId ?? "").ToLowerInvariant();
+            foreach (var s in activeSessions)
+            {
+                string pLower = (s.ProcessName ?? "").ToLowerInvariant();
+                string dLower = (s.DisplayName ?? "").ToLowerInvariant();
+                if ((!string.IsNullOrEmpty(srcLower) && (pLower.Contains(srcLower) || dLower.Contains(srcLower))) ||
+                    (!string.IsNullOrEmpty(idLower) && idLower.Contains(pLower)))
+                {
+                    match = s;
+                    break;
+                }
+            }
+
+            if (match == null)
+            {
+                _mediaAppSessionKey = null;
+                NotchMediaAppVolRow.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            _mediaAppSessionKey = match.GroupKey;
+            NotchMediaAppVolRow.Visibility = Visibility.Visible;
+            NotchMediaAppVolName.Text = string.IsNullOrWhiteSpace(np.SourceApp) ? match.DisplayName : np.SourceApp;
+            if (_draggingNotchAppVol) return;
+
+            double ratio = match.IsMuted ? 0 : Math.Clamp(match.Volume, 0f, 1f);
+            NotchMediaAppVolPercent.Text = match.IsMuted ? "0%" : $"{(int)Math.Round(ratio * 100)}%";
+            NotchMediaAppVolFill.Background = match.IsMuted ? Frozen("#FF8A8A8A") : _accentBrush;
+            if (NotchMediaAppVolTrack.ActualWidth > 0)
+            {
+                NotchMediaAppVolFill.Width = ratio * NotchMediaAppVolTrack.ActualWidth;
+            }
+        }
+
+        private void ApplyNotchAppVolPointer(MouseEventArgs e)
+        {
+            if (_sessions == null || string.IsNullOrEmpty(_mediaAppSessionKey) || NotchMediaAppVolHit.ActualWidth <= 0) return;
+            double ratio = Math.Clamp(e.GetPosition(NotchMediaAppVolHit).X / NotchMediaAppVolHit.ActualWidth, 0, 1);
+            NotchMediaAppVolPercent.Text = $"{(int)Math.Round(ratio * 100)}%";
+            NotchMediaAppVolFill.Background = _accentBrush;
+            NotchMediaAppVolFill.Width = ratio * NotchMediaAppVolHit.ActualWidth;
+            _sessions.SetSessionVolume(_mediaAppSessionKey, (float)ratio);
+        }
+
+        private void OnNotchAppVolDown(object sender, MouseButtonEventArgs e)
+        {
+            if (string.IsNullOrEmpty(_mediaAppSessionKey)) return;
+            _draggingNotchAppVol = true;
+            NotchMediaAppVolHit.CaptureMouse();
+            ApplyNotchAppVolPointer(e);
+            e.Handled = true;
+        }
+
+        private void OnNotchAppVolMove(object sender, MouseEventArgs e)
+        {
+            if (_draggingNotchAppVol && e.LeftButton == MouseButtonState.Pressed) ApplyNotchAppVolPointer(e);
+        }
+
+        private void OnNotchAppVolUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!_draggingNotchAppVol) return;
+            _draggingNotchAppVol = false;
+            NotchMediaAppVolHit.ReleaseMouseCapture();
+            ApplyNotchAppVolPointer(e);
+            e.Handled = true;
         }
 
         private void UpdateNotchVolume()
         {
             var output = PeekOutput;
-            NotchMediaOutputText.Text = ShortOutputName(output?.Name);
+            string devName = ShortOutputName(output?.Name);
+            NotchMediaOutputText.Text = devName;
+            NotchMediaOutputBtn.ToolTip = output?.DisplayName ?? output?.Name ?? devName;
             if (_draggingNotchVol) return;
-            if ((DateTime.UtcNow - _lastVolEditUtc).TotalMilliseconds < 250.0) return;
 
             bool muted = output?.IsMuted == true;
             float vol = muted ? 0f : (output?.MasterVolume ?? 0f);
             double clamped = Math.Clamp(vol, 0f, 1f);
             _targetVolRatio = clamped;
-            ApplyNotchVolumeVisual(clamped, muted, animateMs: 90);
+            ApplyNotchVolumeVisual(clamped, muted, animateMs: 60);
+            UpdateMediaAppVolumeRow();
         }
 
         private void ApplyNotchVolumePointer(object sender, MouseEventArgs e)
@@ -3464,7 +3927,7 @@ namespace QuickAudioSwitcher.Views
             routePill.Click += (_, e) =>
             {
                 e.Handled = true;
-                if (!EnsureProFeature("Per-App Mixer, Routing & Chat-Mix")) return;
+                if (!EnsureProFeature(ProFeature.PerAppMixer)) return;
                 CycleAppRoute(routeKey, session.GroupKey);
             };
             Grid.SetColumn(routePill, 2);
@@ -3535,8 +3998,6 @@ namespace QuickAudioSwitcher.Views
 
             card.Child = stack;
 
-            var flashTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
-
             var refs = new MixerTileRefs
             {
                 GroupKey = session.GroupKey,
@@ -3544,7 +4005,6 @@ namespace QuickAudioSwitcher.Views
                 Fill = fill,
                 PeakBar = peakBar,
                 PercentFlash = pctText,
-                FlashTimer = flashTimer,
                 IsMuted = session.IsMuted,
                 Volume = session.Volume,
                 PeakLevel = 0
@@ -3561,7 +4021,7 @@ namespace QuickAudioSwitcher.Views
 
             void ToggleAppMute()
             {
-                if (!EnsureProFeature("Per-App Mixer, Routing & Chat-Mix")) return;
+                if (!EnsureProFeature(ProFeature.PerAppMixer)) return;
                 bool nextMute = !refs.IsMuted;
                 refs.IsMuted = nextMute;
                 fill.BeginAnimation(WidthProperty, null);
@@ -3598,7 +4058,7 @@ namespace QuickAudioSwitcher.Views
 
             trackGrid.MouseLeftButtonDown += (_, e) =>
             {
-                if (!EnsureProFeature("Per-App Mixer, Routing & Chat-Mix"))
+                if (!EnsureProFeature(ProFeature.PerAppMixer))
                 {
                     e.Handled = true;
                     return;
@@ -3770,7 +4230,7 @@ namespace QuickAudioSwitcher.Views
 
         private void OnChatMixDown(object sender, MouseButtonEventArgs e)
         {
-            if (!EnsureProFeature("Per-App Mixer, Routing & Chat-Mix"))
+            if (!EnsureProFeature(ProFeature.ChatMix, Loc.Get("Pro_FeatureChatMix")))
             {
                 e.Handled = true;
                 return;
@@ -3896,7 +4356,7 @@ namespace QuickAudioSwitcher.Views
 
         private void OnStereoBalanceDown(object sender, MouseButtonEventArgs e)
         {
-            if (!EnsureProFeature(Loc.Get("Island_StereoBalance")))
+            if (!EnsureProFeature(ProFeature.PerAppMixer, Loc.Get("Island_StereoBalance")))
             {
                 e.Handled = true;
                 return;
@@ -3933,7 +4393,7 @@ namespace QuickAudioSwitcher.Views
         private void BuildProfilesBar()
         {
             ProfilesChipsPanel.Children.Clear();
-            DevicesProfilesProBadge.Visibility = IsProUnlocked ? Visibility.Collapsed : Visibility.Visible;
+            DevicesProfilesProBadge.Visibility = Visibility.Collapsed;
 
             IReadOnlyList<AudioProfile> profiles = (_profiles?.Profiles is { Count: > 0 } managed)
                 ? managed
@@ -3997,8 +4457,8 @@ namespace QuickAudioSwitcher.Views
                     Content = chipContent,
                     Padding = new Thickness(9, 4, 9, 4),
                     Margin = new Thickness(0, 0, 5, 0),
-                    Background = active ? BloomEdgeContour.CreateLiquidLensBrush(_accentColor) : Frozen("#1EFFFFFF"),
-                    BorderBrush = active ? BloomEdgeContour.CreateLiquidLensBorderBrush(_accentColor) : Frozen("#34FFFFFF"),
+                    Background = active ? IslandEdgeContour.CreateLiquidLensBrush(_accentColor) : Frozen("#1EFFFFFF"),
+                    BorderBrush = active ? IslandEdgeContour.CreateLiquidLensBorderBrush(_accentColor) : Frozen("#34FFFFFF"),
                     ToolTip = $"Apply Audio Profile: {profile.Name}"
                 };
 
@@ -4006,7 +4466,7 @@ namespace QuickAudioSwitcher.Views
                 chipBtn.Click += (_, e) =>
                 {
                     e.Handled = true;
-                    if (!EnsureProFeature("1-Click Audio Profiles")) return;
+                    if (!EnsureProFeature(ProFeature.AutoSwitchProfiles)) return;
                     _ = ActivateProfileFromIslandAsync(capturedProfile);
                 };
 
@@ -4032,6 +4492,293 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
+        private void PersistAudioTabExpandedIfRemembered()
+        {
+            if (!_settings.DynamicIsland.RememberAudioTabExpanded) return;
+            _settings.DynamicIsland.LastAudioTabExpanded = _audioTabState.IsExpanded;
+            SettingsEdited?.Invoke();
+        }
+
+        private void ToggleAudioTabDetail()
+        {
+            if (!_audioTabState.TryToggle(DateTime.UtcNow)) return;
+            if (!_settings.DynamicIsland.AudioTabDetailHintShown)
+            {
+                _settings.DynamicIsland.AudioTabDetailHintShown = true;
+                SettingsEdited?.Invoke();
+            }
+            PersistAudioTabExpandedIfRemembered();
+
+            if (SystemParameters.ClientAreaAnimation)
+            {
+                var dur = TimeSpan.FromMilliseconds(130);
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                TabBtnDevicesScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.92, 1.0, dur) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+                TabBtnDevicesScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.92, 1.0, dur) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+                TabBtnDevicesScale.ScaleX = 1.0;
+                TabBtnDevicesScale.ScaleY = 1.0;
+            }
+
+            ApplyAudioTabMode(animate: true);
+            if (_mode == Mode.Panel)
+            {
+                Morph(CurrentPanelWidth(), PanelPixelHeight(), PanelRadius, PanelPanel);
+            }
+        }
+
+        private void ApplyAudioTabMode(bool animate)
+        {
+            bool expanded = _audioTabState.IsExpanded;
+            AudioCompactView.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+            AudioDetailView.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+
+            TabAudioChevron.Text = expanded ? "⌃" : "⌄";
+            TabAudioChevron.Visibility = _activeTab == NotchTab.Devices ? Visibility.Visible : Visibility.Collapsed;
+            string detailLabel = Loc.Get(expanded ? "Island_AudioHideDetails" : "Island_AudioShowDetails");
+            TabBtnDevices.ToolTip = detailLabel;
+            System.Windows.Automation.AutomationProperties.SetName(TabBtnDevices, $"{Loc.Get("Island_TabAudio")} ({detailLabel})");
+
+            if (!expanded)
+            {
+                StopDetailRowPeakMonitoring();
+                BuildAudioCompactUi();
+                if (animate)
+                {
+                    AnimateContentEnter(AudioCompactView, fromX: -6);
+                }
+            }
+            else
+            {
+                BuildPanel();
+                StartDetailRowPeakMonitoring();
+                if (animate && SystemParameters.ClientAreaAnimation)
+                {
+                    int limit = Math.Min(8, _panelRows.Count);
+                    var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                    for (int i = 0; i < limit; i++)
+                    {
+                        var row = _panelRows[i];
+                        var tr = new TranslateTransform(0, 8);
+                        row.RenderTransform = tr;
+                        row.Opacity = 0;
+                        var delay = TimeSpan.FromMilliseconds(i * 35);
+                        var dur = TimeSpan.FromMilliseconds(160);
+                        tr.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, dur) { BeginTime = delay, EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+                        row.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur) { BeginTime = delay, EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+                        tr.Y = 0;
+                        row.Opacity = 1;
+                    }
+                }
+            }
+
+            UpdateMeterTimer();
+        }
+
+        private void StartDetailRowPeakMonitoring()
+        {
+            StopDetailRowPeakMonitoring();
+            if (_devices == null || _isClosed || _displayPaused) return;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in _detailMeterBars)
+            {
+                if (!seen.Add(entry.DeviceId)) continue;
+                try
+                {
+                    _devices.StartEndpointPeakMonitoring(entry.DeviceId);
+                    _detailMonitoredDeviceIds.Add(entry.DeviceId);
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogSwallowed(ex);
+                }
+            }
+        }
+
+        private void StopDetailRowPeakMonitoring()
+        {
+            if (_detailMonitoredDeviceIds.Count == 0) return;
+            foreach (var id in _detailMonitoredDeviceIds)
+            {
+                try { _devices?.StopEndpointPeakMonitoring(id); }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            }
+            _detailMonitoredDeviceIds.Clear();
+            ResetDetailMeterBars();
+        }
+
+        private void BuildAudioCompactUi()
+        {
+            var output = PeekOutput;
+            AudioCompactDeviceName.Text = ShortOutputName(output?.Name);
+            AudioCompactDeviceName.ToolTip = output?.DisplayName ?? output?.Name ?? AudioCompactDeviceName.Text;
+            AudioCompactMeterFill.Background = _accentBgSoft;
+            UpdateNotchVolume();
+
+            var mic = PeekInput;
+            bool micMuted = mic?.IsMuted == true;
+            AudioCompactMicIcon.Symbol = micMuted ? SymbolRegular.MicOff24 : SymbolRegular.Mic24;
+            AudioCompactMicIcon.Foreground = micMuted ? Red : (Brush)FindResource("IslandText");
+            AudioCompactMicText.Text = micMuted ? Loc.Get("Island_Muted") : (mic != null ? ShortOutputName(mic.Name) : "Mic");
+            AudioCompactMicText.Foreground = micMuted ? Red : (Brush)FindResource("IslandText");
+            AudioCompactMicBtn.Background = micMuted ? Frozen("#36FF453A") : Frozen("#1AFFFFFF");
+            AudioCompactMicBtn.IsEnabled = mic != null;
+
+            AudioCompactHintBorder.Visibility = !_settings.DynamicIsland.AudioTabDetailHintShown
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            AudioCompactChipsPanel.Children.Clear();
+            if (_devices == null) return;
+
+            var d = _settings.Devices;
+            string? inUseId = DefaultIdFor(EDataFlow.eRender);
+            var outputs = _devices.GetActiveDevices(EDataFlow.eRender)
+                .Where(x => !(x.IsHidden || d.HiddenDeviceIds.Contains(x.Id)))
+                .OrderByDescending(x => string.Equals(x.Id, inUseId, StringComparison.OrdinalIgnoreCase))
+                .ThenByDescending(x => d.FavoriteRenderDeviceIds.Contains(x.Id))
+                .ThenBy(x => DeviceChangeDetector.NameOf(x), StringComparer.CurrentCultureIgnoreCase)
+                .Take(4)
+                .ToList();
+
+            var disambig = DeviceNames.Disambiguate(outputs);
+            var textBrush = (Brush)FindResource("IslandText");
+
+            foreach (var dev in outputs)
+            {
+                bool active = string.Equals(dev.Id, inUseId, StringComparison.OrdinalIgnoreCase);
+                SymbolRegular iconSym = DeviceKinds.IsPersonalAudio(dev) ? SymbolRegular.Headphones24 : SymbolRegular.Speaker224;
+                string shortName = ShortOutputName(disambig.TryGetValue(dev.Id, out var dn) ? dn : DeviceChangeDetector.NameOf(dev));
+
+                var chipStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                chipStack.Children.Add(new SymbolIcon
+                {
+                    Symbol = iconSym,
+                    FontSize = 11.5,
+                    Foreground = active ? Frozen("#FFFFFFFF") : textBrush,
+                    Margin = new Thickness(0, 0, 5, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+                chipStack.Children.Add(new TextBlock
+                {
+                    Text = shortName,
+                    FontSize = 10.5,
+                    FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal,
+                    Foreground = active ? Frozen("#FFFFFFFF") : textBrush,
+                    MaxWidth = 108,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+
+                var chipBtn = new Button
+                {
+                    Style = (Style)FindResource("ProPillToggleButton"),
+                    Height = 26,
+                    Padding = new Thickness(9, 0, 9, 0),
+                    Margin = new Thickness(0, 0, 5, 0),
+                    Background = active ? IslandEdgeContour.CreateLiquidLensBrush(_accentColor) : Frozen("#14FFFFFF"),
+                    BorderBrush = active ? IslandEdgeContour.CreateLiquidLensBorderBrush(_accentColor) : Brushes.Transparent,
+                    BorderThickness = new Thickness(0),
+                    Content = chipStack,
+                    ToolTip = dev.DisplayName ?? shortName
+                };
+                string targetId = dev.Id;
+                chipBtn.Click += (_, ev) =>
+                {
+                    ev.Handled = true;
+                    if (!string.Equals(targetId, DefaultIdFor(EDataFlow.eRender), StringComparison.OrdinalIgnoreCase))
+                    {
+                        UseDeviceRequested?.Invoke(targetId, EDataFlow.eRender);
+                    }
+                };
+                AudioCompactChipsPanel.Children.Add(chipBtn);
+            }
+        }
+
+        private void OnAudioCompactMicMuteClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            var mic = PeekInput;
+            if (_devices == null || mic == null) return;
+            bool nextMuted = !mic.IsMuted;
+            string targetId = mic.Id;
+            PulseControl(AudioCompactMicBtn);
+            PlayUiCue(nextMuted ? ToggleCueKind.Off : ToggleCueKind.On);
+            _ = Task.Run(() =>
+            {
+                try { _devices.SetMasterMute(targetId, nextMuted); }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            });
+            BuildAudioCompactUi();
+        }
+
+        private void OnAudioCollapseClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (_audioTabState.Collapse())
+            {
+                PersistAudioTabExpandedIfRemembered();
+                ApplyAudioTabMode(animate: true);
+                if (_mode == Mode.Panel) Morph(CurrentPanelWidth(), PanelPixelHeight(), PanelRadius, PanelPanel);
+            }
+        }
+
+        private void OnAudioHintClicked(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if (!_settings.DynamicIsland.AudioTabDetailHintShown)
+            {
+                _settings.DynamicIsland.AudioTabDetailHintShown = true;
+                SettingsEdited?.Invoke();
+            }
+            AudioCompactHintBorder.Visibility = Visibility.Collapsed;
+            if (_mode == Mode.Panel) Morph(CurrentPanelWidth(), PanelPixelHeight(), PanelRadius, PanelPanel);
+        }
+
+        private void OnAudioOverflowMenuClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            var menu = new ContextMenu { PlacementTarget = sender as UIElement, Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
+
+            var toggleExpandItem = new MenuItem
+            {
+                Header = Loc.Get(_audioTabState.IsExpanded ? "Island_AudioHideDetails" : "Island_AudioShowDetails")
+            };
+            toggleExpandItem.Click += (_, _) => ToggleAudioTabDetail();
+            menu.Items.Add(toggleExpandItem);
+
+            var showHiddenItem = new MenuItem
+            {
+                Header = Loc.Get(_showAllDevices ? "Island_HideHidden" : "Island_ShowAll"),
+                IsCheckable = true,
+                IsChecked = _showAllDevices
+            };
+            showHiddenItem.Click += (_, _) =>
+            {
+                _showAllDevices = !_showAllDevices;
+                BuildPanel();
+                if (!_audioTabState.IsExpanded && _audioTabState.TryToggle(DateTime.UtcNow))
+                {
+                    ApplyAudioTabMode(animate: true);
+                }
+                if (_mode == Mode.Panel) Morph(CurrentPanelWidth(), PanelPixelHeight(), PanelRadius, PanelPanel);
+            };
+            menu.Items.Add(showHiddenItem);
+
+            menu.Items.Add(new Separator());
+
+            var settingsItem = new MenuItem { Header = Loc.Get("Island_OpenSettings") };
+            settingsItem.Click += (_, ev) => OnPanelSettingsClicked(sender, ev);
+            menu.Items.Add(settingsItem);
+
+            var winSoundItem = new MenuItem { Header = Loc.Get("Island_WindowsSound") };
+            winSoundItem.Click += (_, ev) => OnPanelSoundClicked(sender, ev);
+            menu.Items.Add(winSoundItem);
+
+            menu.Closed += (_, _) => _menuOpen = false;
+            _menuOpen = true;
+            menu.IsOpen = true;
+        }
+
         private void BuildPanel()
         {
             BuildProfilesBar();
@@ -4040,8 +4787,9 @@ namespace QuickAudioSwitcher.Views
 
             PanelList.Children.Clear();
             _panelRows.Clear();
-            AddGroup(Loc.Get("Island_PanelPlayback"), EDataFlow.eRender);
-            AddGroup(Loc.Get("Island_PanelRecording"), EDataFlow.eCapture);
+            _detailMeterBars.Clear();
+            AddGroup(Loc.Get("Island_Output"), EDataFlow.eRender);
+            AddGroup(Loc.Get("Island_Input"), EDataFlow.eCapture);
 
             if (_panelRows.Count == 0)
                 PanelList.Children.Add(new TextBlock { Text = Loc.Get("Island_NoDevice"), Foreground = (Brush)FindResource("IslandSubtext"), Margin = new Thickness(10, 12, 10, 12) });
@@ -4050,6 +4798,8 @@ namespace QuickAudioSwitcher.Views
             _panelIndex = keepId == null ? -1 : _panelRows.FindIndex(r => (r.Tag as PanelRow)?.Id == keepId);
             if (_panelIndex < 0) _panelIndex = Math.Max(0, _panelRows.FindIndex(r => r.Tag is PanelRow { Flow: EDataFlow.eRender } && IsInUse((PanelRow)r.Tag)));
             Highlight();
+            BuildAudioCompactUi();
+            if (IsAudioDetailVisible) StartDetailRowPeakMonitoring();
         }
 
         private bool IsInUse(PanelRow row) => row.Id == DefaultIdFor(row.Flow);
@@ -4114,16 +4864,33 @@ namespace QuickAudioSwitcher.Views
                 Style = (Style)FindResource("IslandButton"),
                 Width = 28,
                 Height = 28,
-                Margin = new Thickness(0, 0, 9, 0),
+                Margin = new Thickness(0),
                 Padding = new Thickness(0),
                 Background = isMuted ? Frozen("#36FF453A") : (inUse ? _accentBgSoft : Frozen("#1CFFFFFF")),
                 ToolTip = "Click to Mute / Unmute",
                 Content = icon
             };
-            grid.Children.Add(muteBtn);
+            var leadStack = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            leadStack.Children.Add(new Border
+            {
+                Width = 3,
+                Height = 22,
+                CornerRadius = new CornerRadius(1.5),
+                Background = _accentBrush,
+                Margin = new Thickness(0, 0, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = inUse ? Visibility.Visible : Visibility.Collapsed
+            });
+            leadStack.Children.Add(muteBtn);
+            grid.Children.Add(leadStack);
 
-            // Col 1: Device Name + Thin Mini Volume Level Bar
-            var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+            // Col 1: Device Name + Interactive Clickable/Draggable Per-Device Volume Slider
+            var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             names.Children.Add(new TextBlock
             {
                 Text = name,
@@ -4134,27 +4901,75 @@ namespace QuickAudioSwitcher.Views
                 Opacity = hidden ? 0.55 : 1.0
             });
 
+            var miniSliderHit = new Grid
+            {
+                Height = 16,
+                Margin = new Thickness(0, 2, 0, 0),
+                Background = Brushes.Transparent,
+                Cursor = Cursors.Hand,
+                ToolTip = "Drag or scroll to adjust volume"
+            };
             var miniTrack = new Border
             {
-                Height = 3,
-                CornerRadius = new CornerRadius(1.5),
-                Background = Frozen("#22FFFFFF"),
-                Margin = new Thickness(0, 4, 0, 0),
-                ClipToBounds = true
+                Height = 5,
+                CornerRadius = new CornerRadius(2.5),
+                Background = Frozen("#26FFFFFF"),
+                VerticalAlignment = VerticalAlignment.Center,
+                ClipToBounds = true,
+                IsHitTestVisible = false
+            };
+            var rowMeterFill = new Border
+            {
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Width = 0,
+                CornerRadius = new CornerRadius(2.5),
+                Background = _accentBgSoft,
+                IsHitTestVisible = false
             };
             var miniFill = new Border
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Width = 0,
-                CornerRadius = new CornerRadius(1.5),
-                Background = isMuted ? Frozen("#FF8A8A8A") : (inUse ? _accentBrush : Frozen("#77FFFFFF"))
+                CornerRadius = new CornerRadius(2.5),
+                Background = isMuted ? Frozen("#FF8A8A8A") : (inUse ? _accentBrush : Frozen("#99FFFFFF"))
             };
-            miniTrack.Child = miniFill;
-            miniTrack.SizeChanged += (_, _) =>
+            var miniTrackLayers = new Grid();
+            miniTrackLayers.Children.Add(rowMeterFill);
+            miniTrackLayers.Children.Add(miniFill);
+            miniTrack.Child = miniTrackLayers;
+            _detailMeterBars.Add(new DetailMeterEntry(dev.Id, rowMeterFill, miniSliderHit));
+
+            var miniThumb = new Border
             {
-                miniFill.Width = (isMuted ? 0f : currentVol) * miniTrack.ActualWidth;
+                Width = 10,
+                Height = 10,
+                CornerRadius = new CornerRadius(5),
+                Background = Frozen("#FFFFFFFF"),
+                BorderBrush = Frozen("#55000000"),
+                BorderThickness = new Thickness(0.6),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false,
+                Opacity = inUse ? 0.95 : 0.72
             };
-            names.Children.Add(miniTrack);
+            var miniThumbX = new TranslateTransform(0, 0);
+            miniThumb.RenderTransform = miniThumbX;
+
+            miniSliderHit.Children.Add(miniTrack);
+            miniSliderHit.Children.Add(miniThumb);
+
+            void UpdateMiniSliderGeometry()
+            {
+                double trackW = miniSliderHit.ActualWidth;
+                if (trackW <= 0) return;
+                double ratio = isMuted ? 0.0 : Math.Clamp(currentVol, 0f, 1f);
+                double fillW = ratio * trackW;
+                miniFill.Width = fillW;
+                miniThumbX.X = Math.Clamp(fillW - 5.0, 0.0, Math.Max(0.0, trackW - 10.0));
+            }
+            miniSliderHit.SizeChanged += (_, _) => UpdateMiniSliderGeometry();
+
+            names.Children.Add(miniSliderHit);
             Grid.SetColumn(names, 1);
             grid.Children.Add(names);
 
@@ -4216,12 +5031,51 @@ namespace QuickAudioSwitcher.Views
                 icon.Symbol = ResolveIcon(isMuted);
                 icon.Foreground = isMuted ? Red : (inUse ? _accentBrush : text);
                 muteBtn.Background = isMuted ? Frozen("#36FF453A") : (inUse ? _accentBgSoft : Frozen("#1CFFFFFF"));
-                miniFill.Background = isMuted ? Frozen("#FF8A8A8A") : (inUse ? _accentBrush : Frozen("#77FFFFFF"));
-                miniFill.Width = (isMuted ? 0f : currentVol) * miniTrack.ActualWidth;
+                miniFill.Background = isMuted ? Frozen("#FF8A8A8A") : (inUse ? _accentBrush : Frozen("#99FFFFFF"));
+                UpdateMiniSliderGeometry();
                 volText.Text = isMuted ? "MUTE" : $"{(int)Math.Round(currentVol * 100f)}%";
                 volText.Foreground = isMuted ? Red : (inUse ? text : sub);
                 volBadge.Background = isMuted ? Frozen("#28FF453A") : Frozen("#1AFFFFFF");
             }
+
+            bool draggingThisRow = false;
+            void ApplyRowSliderPointer(MouseEventArgs e)
+            {
+                if (_devices == null || miniSliderHit.ActualWidth <= 0) return;
+                double ratio = Math.Clamp(e.GetPosition(miniSliderHit).X / miniSliderHit.ActualWidth, 0.0, 1.0);
+                currentVol = (float)ratio;
+                bool unmute = isMuted && currentVol > 0.001f;
+                if (unmute) isMuted = false;
+                RefreshRowVolVisuals();
+                QueueIslandMasterVolume(dev.Id, currentVol, unmute);
+            }
+
+            miniSliderHit.MouseLeftButtonDown += (_, e) =>
+            {
+                draggingThisRow = true;
+                _draggingRowVolume = true;
+                miniThumb.Opacity = 1.0;
+                miniSliderHit.CaptureMouse();
+                ApplyRowSliderPointer(e);
+                e.Handled = true;
+            };
+            miniSliderHit.MouseMove += (_, e) =>
+            {
+                if (draggingThisRow && e.LeftButton == MouseButtonState.Pressed)
+                {
+                    ApplyRowSliderPointer(e);
+                    e.Handled = true;
+                }
+            };
+            miniSliderHit.MouseLeftButtonUp += (_, e) =>
+            {
+                if (!draggingThisRow) return;
+                draggingThisRow = false;
+                _draggingRowVolume = false;
+                miniThumb.Opacity = inUse ? 0.95 : 0.72;
+                miniSliderHit.ReleaseMouseCapture();
+                e.Handled = true;
+            };
 
             muteBtn.Click += (_, e) =>
             {
@@ -4242,7 +5096,7 @@ namespace QuickAudioSwitcher.Views
 
             var star = new Button
             {
-                Style = (Style)FindResource("IslandButton"), Width = 26, Height = 26, Margin = new Thickness(2, 0, 1, 0), ToolTip = Loc.Get("Island_Favorite"),
+                Style = (Style)FindResource("IslandButton"), Width = 26, Height = 26, Margin = new Thickness(2, 0, 1, 0), ToolTip = Loc.Get("Island_FavoriteTooltip"),
                 Content = new TextBlock { Text = favourite ? "" : "", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13.5,
                     Foreground = favourite ? Orange : text, Opacity = favourite ? 1 : 0.55 }
             };
@@ -4258,13 +5112,46 @@ namespace QuickAudioSwitcher.Views
             Grid.SetColumn(tick, 4);
             grid.Children.Add(tick);
 
+            string baseTooltip = string.IsNullOrWhiteSpace(dev.InterfaceName)
+                ? name
+                : $"{name}\n{dev.InterfaceName}";
+
             var row = new Border
             {
-                Child = grid, Tag = info, CornerRadius = new CornerRadius(12), Padding = new Thickness(9, 6, 6, 6), Margin = new Thickness(0, 2, 0, 2),
-                Background = inUse ? BloomEdgeContour.CreateLiquidLensBrush(_accentColor) : Frozen("#0EFFFFFF"),
-                BorderBrush = inUse ? BloomEdgeContour.CreateLiquidLensBorderBrush(_accentColor) : Frozen("#1CFFFFFF"),
-                BorderThickness = new Thickness(1),
-                Cursor = Cursors.Hand
+                Child = grid, Tag = info, CornerRadius = new CornerRadius(11), Padding = new Thickness(6, 5, 6, 5), Margin = new Thickness(0, 1.5, 0, 1.5),
+                Background = inUse ? IslandEdgeContour.CreateLiquidLensBrush(_accentColor) : Frozen("#09FFFFFF"),
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand,
+                ToolTip = baseTooltip
+            };
+            bool formatFetched = false;
+            row.MouseEnter += (_, _) =>
+            {
+                _panelIndex = _panelRows.IndexOf(row);
+                Highlight();
+                if (!formatFetched && _devices != null)
+                {
+                    formatFetched = true;
+                    string devId = dev.Id;
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            var fmt = await _devices.GetDeviceFormatAsync(devId).ConfigureAwait(false);
+                            if (fmt != null && !_isClosed)
+                            {
+                                Dispatcher.BeginInvoke(() =>
+                                {
+                                    if (!_isClosed)
+                                    {
+                                        row.ToolTip = $"{baseTooltip}\n{fmt.DisplayLabel}";
+                                    }
+                                });
+                            }
+                        }
+                        catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                    });
+                }
             };
             row.PreviewMouseWheel += (_, e) =>
             {
@@ -4287,7 +5174,6 @@ namespace QuickAudioSwitcher.Views
                 });
                 e.Handled = true;
             };
-            row.MouseEnter += (_, _) => { _panelIndex = _panelRows.IndexOf(row); Highlight(); };
             row.MouseLeftButtonUp += (_, e) => { if (!e.Handled && _renameBox == null) ChooseRow(info); };
             row.ContextMenu = MakeMenu(info);
             _panelRows.Add(row);
@@ -4303,18 +5189,15 @@ namespace QuickAudioSwitcher.Views
                 bool inUse = IsInUse(info);
                 if (inUse)
                 {
-                    _panelRows[i].Background = BloomEdgeContour.CreateLiquidLensBrush(_accentColor);
-                    _panelRows[i].BorderBrush = BloomEdgeContour.CreateLiquidLensBorderBrush(_accentColor);
+                    _panelRows[i].Background = IslandEdgeContour.CreateLiquidLensBrush(_accentColor);
                 }
                 else if (selected)
                 {
-                    _panelRows[i].Background = Frozen("#24FFFFFF");
-                    _panelRows[i].BorderBrush = Frozen("#42FFFFFF");
+                    _panelRows[i].Background = Frozen("#1EFFFFFF");
                 }
                 else
                 {
-                    _panelRows[i].Background = Frozen("#0EFFFFFF");
-                    _panelRows[i].BorderBrush = Frozen("#1CFFFFFF");
+                    _panelRows[i].Background = Frozen("#09FFFFFF");
                 }
                 if (selected) _panelRows[i].BringIntoView();
             }
@@ -4342,7 +5225,21 @@ namespace QuickAudioSwitcher.Views
             menu.Closed += (_, _) => { _menuOpen = false; };
 
             var comms = new MenuItem { Header = Loc.Get("Island_MenuComms") };
-            comms.Click += (_, _) => { try { _devices?.SetDefaultDevice(row.Id, ERole.eCommunications); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); } };
+            comms.Click += (_, _) =>
+            {
+                if (_devices == null) return;
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        if (row.Flow == EDataFlow.eRender)
+                            await DeviceSwitch.SetOutputAsync(_devices, row.Id, linkCommunications: true).ConfigureAwait(false);
+                        else
+                            await DeviceSwitch.SetInputAsync(_devices, row.Id).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                });
+            };
             menu.Items.Add(comms);
 
             var rename = new MenuItem { Header = Loc.Get("Island_MenuRename") };
@@ -4390,7 +5287,18 @@ namespace QuickAudioSwitcher.Views
             if (_mode != Mode.Panel || _renameBox != null || _isEditingTimer) return;
             switch (e.Key)
             {
-                case Key.Escape: CloseDevicePanel(); e.Handled = true; break;
+                case Key.Escape:
+                    if (_activeTab == NotchTab.Devices && _audioTabState.Collapse())
+                    {
+                        PersistAudioTabExpandedIfRemembered();
+                        ApplyAudioTabMode(animate: true);
+                        Morph(CurrentPanelWidth(), PanelPixelHeight(), PanelRadius, PanelPanel);
+                        e.Handled = true;
+                        break;
+                    }
+                    CloseDevicePanel();
+                    e.Handled = true;
+                    break;
                 case Key.Left: CycleToolPanel(-1); e.Handled = true; break;
                 case Key.Right: CycleToolPanel(1); e.Handled = true; break;
                 case Key.Down when _activeTab == NotchTab.Devices && _panelRows.Count > 0:

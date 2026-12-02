@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace QuickAudioSwitcher.Core.Models
 {
     public record AudioSessionGroupInfo(
@@ -8,6 +10,7 @@ namespace QuickAudioSwitcher.Core.Models
         string? IconPath,
         float Volume,
         bool IsMuted,
-        float PeakValue
+        float PeakValue,
+        IReadOnlyCollection<int>? ProcessIds = null
     );
 }

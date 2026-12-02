@@ -3,8 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:loc="clr-namespace:QuickAudioSwitcher.Localization"
+        xmlns:controls="clr-namespace:QuickAudioSwitcher.Views.Controls"
         Title="Quick Audio Switcher"
-        Width="620" SizeToContent="Height"
+        Width="560" SizeToContent="Height"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -16,7 +17,7 @@
 
     <Window.Resources>
         <Style x:Key="StepTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="FontSize" Value="21"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Foreground" Value="#F8FAFC"/>
@@ -25,23 +26,21 @@
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Foreground" Value="#94A3B8"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Margin" Value="0,6,0,16"/>
+            <Setter Property="Margin" Value="0,6,0,14"/>
+        </Style>
+        <Style x:Key="SectionEyebrow" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#94A3B8"/>
+            <Setter Property="Margin" Value="2,6,0,6"/>
         </Style>
         <Style x:Key="GlassRow" TargetType="Border">
             <Setter Property="Background" Value="#0CFFFFFF"/>
             <Setter Property="BorderBrush" Value="#1AFFFFFF"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="Padding" Value="14,9"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
-        </Style>
-        <Style x:Key="ShortcutChip" TargetType="Border">
-            <Setter Property="Background" Value="#1A38BDF8"/>
-            <Setter Property="BorderBrush" Value="#4438BDF8"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Padding" Value="10,4"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="Dot" TargetType="Ellipse">
             <Setter Property="Width" Value="8"/>
@@ -49,6 +48,32 @@
             <Setter Property="Margin" Value="3,0"/>
             <Setter Property="Fill" Value="#33FFFFFF"/>
         </Style>
+
+        <DataTemplate x:Key="OnboardingDeviceRowTemplate">
+            <Border Style="{StaticResource GlassRow}" Cursor="Hand"
+                    MouseLeftButtonUp="OnDeviceRowClicked">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Symbol="{Binding DeviceIcon}"
+                                   FontSize="18" Foreground="#38BDF8"
+                                   Margin="0,0,12,0" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{Binding DisplayName}"
+                               FontSize="13.5" Foreground="#F8FAFC"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                               Margin="0,0,10,0"/>
+                    <ui:Button Grid.Column="2" Appearance="Transparent" BorderThickness="0"
+                               Padding="6" Cursor="Hand" Tag="{Binding}"
+                               Click="OnToggleFavoriteClick">
+                        <ui:SymbolIcon Symbol="Star24" Filled="{Binding IsFavorite}"
+                                       FontSize="18" Foreground="{Binding StarBrush}"/>
+                    </ui:Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </Window.Resources>
 
     <Border x:Name="RootBorder" Margin="16" CornerRadius="22" BorderThickness="1"
@@ -90,7 +115,7 @@
                 <ui:Button.Icon><ui:SymbolIcon Symbol="Dismiss24" FontSize="15" Foreground="#CBD5E1"/></ui:Button.Icon>
             </ui:Button>
 
-            <Grid Margin="32,26,32,22">
+            <Grid Margin="30,24,30,22">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -98,7 +123,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- Brand header -->
-                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,14" VerticalAlignment="Center">
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,16" VerticalAlignment="Center">
                     <Border Width="38" Height="38" CornerRadius="11" Margin="0,0,12,0" BorderThickness="1" BorderBrush="#44FFFFFF">
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -110,7 +135,7 @@
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Quick Audio Switcher" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                        <TextBlock x:Name="TxtStepCounter" Text="Step 1 / 5" FontSize="11.5" Foreground="#64748B"/>
+                        <TextBlock x:Name="TxtStepCounter" Text="Step 1 of 3" FontSize="11.5" Foreground="#64748B"/>
                     </StackPanel>
                 </StackPanel>
 
@@ -120,80 +145,86 @@
                         <TranslateTransform x:Name="StepSlideTransform" Y="0"/>
                     </Grid.RenderTransform>
 
-                    <!-- Step 1: Welcome + 3-Day Pro Trial Gift Banner + Language + Theme -->
+                    <!-- Step 1: Choose favorite Output & Input devices -->
                     <StackPanel x:Name="Step1">
-                        <TextBlock Text="{loc:Tr Onboarding_WelcomeTitle}" Style="{StaticResource StepTitle}"/>
-                        <TextBlock Text="{loc:Tr Onboarding_WelcomeText}" Style="{StaticResource StepText}" Margin="0,6,0,14"/>
+                        <TextBlock Text="{loc:Tr Onboarding_Step1Title}" Style="{StaticResource StepTitle}"/>
+                        <TextBlock Text="{loc:Tr Onboarding_Step1Subtitle}" Style="{StaticResource StepText}"/>
 
-                        <!-- Glowing 3-Day Pro Trial Welcome Gift Banner -->
-                        <Border x:Name="TrialGiftBanner" CornerRadius="12" Padding="14,12" Margin="0,0,0,14" BorderThickness="1.2">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#2638BDF8" Offset="0"/>
-                                    <GradientStop Color="#22A855F7" Offset="0.55"/>
-                                    <GradientStop Color="#1EF59E0B" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <Border.BorderBrush>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#AA38BDF8" Offset="0"/>
-                                    <GradientStop Color="#AAA855F7" Offset="0.55"/>
-                                    <GradientStop Color="#AAF59E0B" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.BorderBrush>
+                        <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
                             <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{loc:Tr Trial_GiftBannerTitle}" FontSize="13.5" FontWeight="SemiBold"
-                                               TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#F8FAFC"/>
-                                    <Border Grid.Column="1" CornerRadius="8" Padding="8,3" Margin="8,0,0,0" VerticalAlignment="Center"
-                                            Background="#2563EB">
-                                        <TextBlock x:Name="TxtTrialDaysBadge" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                    </Border>
-                                </Grid>
-                                <TextBlock Text="{loc:Tr Trial_GiftBannerText}" FontSize="12" Foreground="#CBD5E1" Margin="0,5,0,0" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
+                                <!-- Output devices -->
+                                <TextBlock Text="{loc:Tr Onboarding_Step1OutputHeader}" Style="{StaticResource SectionEyebrow}"/>
+                                <ItemsControl x:Name="DeviceList" ItemsSource="{Binding OutputDevices}"
+                                              ItemTemplate="{StaticResource OnboardingDeviceRowTemplate}"/>
+                                <Border x:Name="EmptyDevicesBanner" Style="{StaticResource GlassRow}" Visibility="Collapsed" Padding="14,12">
+                                    <TextBlock Text="{loc:Tr Onboarding_Step1Empty}" FontSize="12" Foreground="#94A3B8"
+                                               TextWrapping="Wrap" TextAlignment="Center"/>
+                                </Border>
 
-                        <Border Style="{StaticResource GlassRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="LocalLanguage24" FontSize="18" Foreground="#38BDF8" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{loc:Tr Settings_024}" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center"/>
-                                <ComboBox Grid.Column="2" x:Name="CmbLanguage" Width="190" SelectedValuePath="Tag" SelectionChanged="OnLanguageChanged"
-                                          AutomationProperties.Name="{loc:Tr Settings_024}">
-                                    <ComboBoxItem Content="{loc:Tr Lang_System}" Tag="System"/>
-                                    <ComboBoxItem Content="English" Tag="en-US"/>
-                                    <ComboBoxItem Content="Tiếng Việt" Tag="vi-VN"/>
-                                </ComboBox>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource GlassRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="DarkTheme24" FontSize="18" Foreground="#38BDF8" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{loc:Tr Settings_019}" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center"/>
-                                <ComboBox Grid.Column="2" x:Name="CmbTheme" Width="190" SelectedValuePath="Tag" SelectionChanged="OnThemeChanged"
-                                          AutomationProperties.Name="{loc:Tr Settings_019}">
-                                    <ComboBoxItem Content="{loc:Tr Settings_021}" Tag="System"/>
-                                    <ComboBoxItem Content="{loc:Tr Settings_022}" Tag="Dark"/>
-                                    <ComboBoxItem Content="{loc:Tr Settings_023}" Tag="Light"/>
-                                </ComboBox>
-                            </Grid>
-                        </Border>
-                        <TextBlock Text="{loc:Tr Onboarding_ChangeLater}" FontSize="11.5" Foreground="#64748B" Margin="4,4,0,0"/>
+                                <!-- Input devices -->
+                                <TextBlock Text="{loc:Tr Onboarding_Step1InputHeader}" Style="{StaticResource SectionEyebrow}" Margin="2,10,0,6"/>
+                                <ItemsControl x:Name="InputDeviceList" ItemsSource="{Binding InputDevices}"
+                                              ItemTemplate="{StaticResource OnboardingDeviceRowTemplate}"/>
+                                <Border x:Name="EmptyInputDevicesBanner" Style="{StaticResource GlassRow}" Visibility="Collapsed" Padding="14,12">
+                                    <TextBlock Text="{loc:Tr Onboarding_Step1EmptyInput}" FontSize="12" Foreground="#94A3B8"
+                                               TextWrapping="Wrap" TextAlignment="Center"/>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
                     </StackPanel>
 
-                    <!-- Step 2: Dynamic Island v3.4 + 4 Tabs + Tab-Avoidance Tips -->
+                    <!-- Step 2: Confirm global favorite-cycle hotkey + inline conflict warning -->
                     <StackPanel x:Name="Step2" Visibility="Collapsed">
-                        <TextBlock Text="{loc:Tr Onboarding_IslandTitle}" Style="{StaticResource StepTitle}"/>
-                        <TextBlock Text="{loc:Tr Onboarding_IslandText}" Style="{StaticResource StepText}" Margin="0,6,0,14"/>
+                        <TextBlock Text="{loc:Tr Onboarding_Step2Title}" Style="{StaticResource StepTitle}"/>
+                        <TextBlock Text="{loc:Tr Onboarding_Step2Subtitle}" Style="{StaticResource StepText}"/>
 
-                        <!-- Visual Dynamic Island 4-Tab Preview -->
-                        <Border CornerRadius="16" Padding="18,16" Margin="0,0,0,12"
+                        <Border Style="{StaticResource GlassRow}" Padding="16,14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon Grid.Column="0" Symbol="Keyboard24" FontSize="20"
+                                               Foreground="#38BDF8" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_Step2HotkeyLabel}"
+                                           FontSize="13.5" FontWeight="SemiBold" Foreground="#F8FAFC"
+                                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <controls:HotKeyRecorderControl Grid.Column="2" x:Name="HotkeyRecorder"
+                                                                Width="200"
+                                                                Hotkey="{Binding CycleOutputHotkey, Mode=TwoWay}"
+                                                                ExistingBindings="{Binding ExistingHotkeys}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Inline hotkey conflict warning -->
+                        <Border x:Name="HotkeyConflictBanner" CornerRadius="12" Padding="12,10" Margin="0,6,0,0"
+                                Background="#26F59E0B" BorderBrush="#66F59E0B" BorderThickness="1"
+                                Visibility="{Binding HasHotkeyConflict, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon Grid.Column="0" Symbol="Warning24" FontSize="18" Foreground="#FBBF24"
+                                               Margin="0,1,10,0" VerticalAlignment="Top"/>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{loc:Tr Onboarding_Step2ConflictWarning}" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="#FEF3C7" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding HotkeyConflictDetail}" FontSize="11.5" Foreground="#FDE68A"
+                                               TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Visibility="{Binding HasHotkeyConflictDetail, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Step 3: Expand the Dynamic Island notch + Flyout tip -->
+                    <StackPanel x:Name="Step3" Visibility="Collapsed">
+                        <TextBlock Text="{loc:Tr Onboarding_Step3Title}" Style="{StaticResource StepTitle}"/>
+                        <TextBlock Text="{loc:Tr Onboarding_Step3Subtitle}" Style="{StaticResource StepText}"/>
+
+                        <Border CornerRadius="16" Padding="18,16" Margin="0,0,0,10"
                                 Background="#0BFFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1">
                             <StackPanel HorizontalAlignment="Center">
                                 <Border Width="340" Height="42" CornerRadius="21" Background="#FF090C12"
@@ -208,10 +239,14 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Border CornerRadius="8" Background="#2838BDF8" Padding="7,2" Margin="0,0,6,0">
-                                                <TextBlock Text="Controls" FontSize="10.5" FontWeight="SemiBold" Foreground="#38BDF8"/>
+                                            <Border CornerRadius="8" Background="#2838BDF8" Padding="8,2" Margin="0,0,8,0">
+                                                <TextBlock Text="{loc:Tr Island_TabAudio}" FontSize="10.5" FontWeight="SemiBold" Foreground="#38BDF8"/>
                                             </Border>
-                                            <TextBlock Text="Calendar · Devices · Music" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{loc:Tr Island_TabControls}" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                                            <TextBlock Text=" · " FontSize="10.5" Foreground="#64748B" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{loc:Tr Island_TabCalendar}" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                                            <TextBlock Text=" · " FontSize="10.5" Foreground="#64748B" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{loc:Tr Island_TabMusic}" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                             <ui:SymbolIcon Symbol="Speaker224" FontSize="13" Foreground="#38BDF8" Margin="0,0,5,0"/>
@@ -220,176 +255,25 @@
                                     </Grid>
                                 </Border>
 
-                                <ui:Button x:Name="BtnDemoDynamicIsland" Content="{loc:Tr Onboarding_IslandTestBtn}"
-                                           Appearance="Primary" HorizontalAlignment="Center" Margin="0,14,0,0" Padding="18,7"
-                                           CornerRadius="10" Click="OnDemoDynamicIslandClick"/>
+                                <ui:Button x:Name="BtnDemoDynamicIsland" Content="{loc:Tr Onboarding_Step3TryBtn}"
+                                           Appearance="Primary" HorizontalAlignment="Center" Margin="0,14,0,0"
+                                           Padding="18,8" CornerRadius="10" Click="OnDemoDynamicIslandClick"/>
                             </StackPanel>
                         </Border>
 
-                        <!-- 3 Detailed Interactive Gesture Tips -->
-                        <Border Style="{StaticResource GlassRow}">
+                        <!-- Bottom-right Flyout location tip -->
+                        <Border Style="{StaticResource GlassRow}" Padding="14,11" Margin="0">
                             <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="Keyboard24" FontSize="18" Foreground="#38BDF8" Margin="0,1,12,0" VerticalAlignment="Top"/>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon Grid.Column="0" Symbol="Window24" FontSize="18" Foreground="#38BDF8"
+                                               Margin="0,1,12,0" VerticalAlignment="Top"/>
                                 <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{loc:Tr Onboarding_IslandTipAltTitle}" FontSize="13" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                                    <TextBlock Text="{loc:Tr Onboarding_IslandTipAltDesc}" FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource GlassRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="ArrowMove24" FontSize="18" Foreground="#38BDF8" Margin="0,1,12,0" VerticalAlignment="Top"/>
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{loc:Tr Onboarding_IslandTipDragTitle}" FontSize="13" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                                    <TextBlock Text="{loc:Tr Onboarding_IslandTipDragDesc}" FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
-
-                    <!-- Step 3: Pro Desktop Surfaces (Unified 3-in-1 Dock, Side Edge Notch, Rounded Corners) -->
-                    <StackPanel x:Name="Step3" Visibility="Collapsed">
-                        <TextBlock Text="{loc:Tr Onboarding_SurfacesTitle}" Style="{StaticResource StepTitle}"/>
-                        <TextBlock Text="{loc:Tr Onboarding_SurfacesText}" Style="{StaticResource StepText}" Margin="0,6,0,12"/>
-
-                        <!-- Mini Unified 3-in-1 Dock Preview -->
-                        <Border CornerRadius="14" Padding="14,12" Margin="0,0,0,10"
-                                Background="#0BFFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1">
-                            <Border Width="310" Height="34" CornerRadius="17" Background="#FF0A0D14"
-                                    BorderBrush="#38FFFFFF" BorderThickness="1" Padding="10,0" HorizontalAlignment="Center">
-                                <Grid VerticalAlignment="Center">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Border Grid.Column="0" CornerRadius="9" Background="#2222C55E" Padding="7,2">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse Width="6" Height="6" Fill="#22C55E" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="LIVE" FontSize="10" FontWeight="Bold" Foreground="#4ADE80"/>
-                                        </StackPanel>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Border Width="3" Height="8" CornerRadius="1.5" Background="#38BDF8" Margin="2,0"/>
-                                        <Border Width="3" Height="15" CornerRadius="1.5" Background="#60A5FA" Margin="2,0"/>
-                                        <Border Width="3" Height="11" CornerRadius="1.5" Background="#A855F7" Margin="2,0"/>
-                                        <Border Width="3" Height="17" CornerRadius="1.5" Background="#38BDF8" Margin="2,0"/>
-                                        <Border Width="3" Height="10" CornerRadius="1.5" Background="#60A5FA" Margin="2,0"/>
-                                        <Border Width="3" Height="14" CornerRadius="1.5" Background="#38BDF8" Margin="2,0"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <ui:SymbolIcon Symbol="Speaker224" FontSize="13" Foreground="#38BDF8" Margin="0,0,4,0"/>
-                                        <TextBlock Text="56%" FontSize="11" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </Border>
-
-                        <Border Style="{StaticResource GlassRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="DataBarVertical24" FontSize="18" Foreground="#38BDF8" Margin="0,1,12,0" VerticalAlignment="Center"/>
-                                <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                                    <TextBlock Text="{loc:Tr Settings_TaskbarSpectrumDockTitle}" FontSize="13" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                                    <TextBlock Text="{loc:Tr Settings_TaskbarSpectrumDockText}" FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                </StackPanel>
-                                <ui:ToggleSwitch Grid.Column="2" x:Name="ChkSurfaceTaskbarSpectrum" Checked="OnProSurfaceToggled" Unchecked="OnProSurfaceToggled"
-                                                 AutomationProperties.Name="{loc:Tr Settings_TaskbarSpectrumDockTitle}"/>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource GlassRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="PanelLeft24" FontSize="18" Foreground="#38BDF8" Margin="0,1,12,0" VerticalAlignment="Center"/>
-                                <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                                    <TextBlock Text="{loc:Tr Settings_SideEdgeNotchTitle}" FontSize="13" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                                    <TextBlock Text="{loc:Tr Settings_SideEdgeNotchText}" FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                </StackPanel>
-                                <ui:ToggleSwitch Grid.Column="2" x:Name="ChkSurfaceSideEdge" Checked="OnProSurfaceToggled" Unchecked="OnProSurfaceToggled"
-                                                 AutomationProperties.Name="{loc:Tr Settings_SideEdgeNotchTitle}"/>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource GlassRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="Sparkle24" FontSize="18" Foreground="#38BDF8" Margin="0,1,12,0" VerticalAlignment="Center"/>
-                                <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                                    <TextBlock Text="{loc:Tr Settings_RoundedScreenCornersTitle}" FontSize="13" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                                    <TextBlock Text="{loc:Tr Settings_RoundedScreenCornersText}" FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                </StackPanel>
-                                <ui:ToggleSwitch Grid.Column="2" x:Name="ChkSurfaceRoundedCorners" Checked="OnProSurfaceToggled" Unchecked="OnProSurfaceToggled"
-                                                 AutomationProperties.Name="{loc:Tr Settings_RoundedScreenCornersTitle}"/>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
-
-                    <!-- Step 4: Everyday Power Shortcuts + Audio Studio Highlights -->
-                    <StackPanel x:Name="Step4" Visibility="Collapsed">
-                        <TextBlock Text="{loc:Tr Onboarding_StreamerTitle}" Style="{StaticResource StepTitle}"/>
-                        <TextBlock Text="{loc:Tr Onboarding_StreamerText}" Style="{StaticResource StepText}" Margin="0,6,0,12"/>
-
-                        <Border Style="{StaticResource GlassRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="Window24" FontSize="17" Foreground="#38BDF8" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_KeyFlyout}" FontSize="13" TextWrapping="Wrap" Foreground="#F8FAFC" VerticalAlignment="Center"/>
-                                <Border Grid.Column="2" Style="{StaticResource ShortcutChip}"><TextBlock x:Name="TxtKeyFlyout" FontSize="12" FontWeight="SemiBold" Foreground="#7DD3FC"/></Border>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource GlassRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="CursorClick24" FontSize="17" Foreground="#38BDF8" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_KeyScroll}" FontSize="13" TextWrapping="Wrap" Foreground="#F8FAFC" VerticalAlignment="Center"/>
-                                <Border Grid.Column="2" Style="{StaticResource ShortcutChip}"><TextBlock Text="{loc:Tr Settings_084}" FontSize="12" FontWeight="SemiBold" Foreground="#7DD3FC"/></Border>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource GlassRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="MicOff24" FontSize="17" Foreground="#38BDF8" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_KeyMic}" FontSize="13" TextWrapping="Wrap" Foreground="#F8FAFC" VerticalAlignment="Center"/>
-                                <Border Grid.Column="2" Style="{StaticResource ShortcutChip}"><TextBlock x:Name="TxtKeyMic" FontSize="12" FontWeight="SemiBold" Foreground="#7DD3FC"/></Border>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource GlassRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="Speaker224" FontSize="17" Foreground="#38BDF8" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_KeyCycle}" FontSize="13" TextWrapping="Wrap" Foreground="#F8FAFC" VerticalAlignment="Center"/>
-                                <Border Grid.Column="2" Style="{StaticResource ShortcutChip}"><TextBlock x:Name="TxtKeyCycle" FontSize="12" FontWeight="SemiBold" Foreground="#7DD3FC"/></Border>
-                            </Grid>
-                        </Border>
-                        <TextBlock Text="{loc:Tr Onboarding_TrayHint}" FontSize="11.5" Foreground="#64748B" Margin="4,6,0,0" TextWrapping="Wrap"/>
-                    </StackPanel>
-
-                    <!-- Step 5: Audio Studio & Autostart with Windows -->
-                    <StackPanel x:Name="Step5" Visibility="Collapsed">
-                        <TextBlock Text="{loc:Tr Onboarding_ReadyTitle}" Style="{StaticResource StepTitle}"/>
-                        <TextBlock Text="{loc:Tr Onboarding_ReadyText}" Style="{StaticResource StepText}"/>
-
-                        <Border Style="{StaticResource GlassRow}" Padding="14,12">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="Power24" FontSize="18" Foreground="#38BDF8" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                                    <TextBlock Text="{loc:Tr Settings_012}" FontSize="13.5" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                                    <TextBlock Text="{loc:Tr Settings_013}" FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                                <ui:ToggleSwitch Grid.Column="2" x:Name="ChkStartWithWindows" IsChecked="True" AutomationProperties.Name="{loc:Tr Settings_012}"/>
-                            </Grid>
-                        </Border>
-
-                        <Border Style="{StaticResource GlassRow}" Padding="14,12" Margin="0,6,0,0"
-                                Background="#1038BDF8" BorderBrush="#3338BDF8">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Symbol="SoundWaveCircle24" FontSize="20" Foreground="#38BDF8" Margin="0,1,12,0" VerticalAlignment="Top"/>
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{loc:Tr Onboarding_AudioStudioTitle}" FontSize="13" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                                    <TextBlock Text="{loc:Tr Onboarding_AudioStudioDesc}" FontSize="11.5" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    <TextBlock Text="{loc:Tr Onboarding_Step3FlyoutTitle}" FontSize="13" FontWeight="SemiBold" Foreground="#F8FAFC"/>
+                                    <TextBlock Text="{loc:Tr Onboarding_Step3FlyoutTip}" FontSize="11.5" Foreground="#94A3B8"
+                                               TextWrapping="Wrap" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -402,8 +286,6 @@
                         <Ellipse x:Name="Dot1" Style="{StaticResource Dot}"/>
                         <Ellipse x:Name="Dot2" Style="{StaticResource Dot}"/>
                         <Ellipse x:Name="Dot3" Style="{StaticResource Dot}"/>
-                        <Ellipse x:Name="Dot4" Style="{StaticResource Dot}"/>
-                        <Ellipse x:Name="Dot5" Style="{StaticResource Dot}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <ui:Button x:Name="BtnBack" Content="{loc:Tr Onboarding_Back}" Appearance="Secondary"

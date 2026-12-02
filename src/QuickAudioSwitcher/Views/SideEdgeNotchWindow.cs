@@ -13,6 +13,7 @@ using System.Windows.Threading;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Localization;
 using QuickAudioSwitcher.Services;
 using Path = System.Windows.Shapes.Path;
 using SymbolIcon = Wpf.Ui.Controls.SymbolIcon;
@@ -45,7 +46,7 @@ namespace QuickAudioSwitcher.Views
         private const double MasterTrackHeight = 108;
         private const double SessionTrackHeight = 96;
 
-        private static readonly Brush ObsidianFill = BloomEdgeContour.CreateSmokedGlassFillBrush(Color.FromRgb(0x4C, 0xC2, 0xFF));
+        private static readonly Brush ObsidianFill = IslandEdgeContour.CreateSmokedGlassFillBrush(Color.FromRgb(0x4C, 0xC2, 0xFF));
         private static readonly Brush ShadowStroke = Frozen("#35000000");
         private static readonly Brush TextBrush = Frozen("#F2FFFFFF");
         private static readonly Brush SubtextBrush = Frozen("#8CFFFFFF");
@@ -186,7 +187,7 @@ namespace QuickAudioSwitcher.Views
                 ClipToBounds = false
             };
 
-            var flareMargin = new Thickness(0, -BloomEdgeContour.FlareWidth, 0, -BloomEdgeContour.FlareWidth);
+            var flareMargin = new Thickness(0, -IslandEdgeContour.FlareWidth, 0, -IslandEdgeContour.FlareWidth);
 
             _shadowPath = new Path
             {
@@ -207,7 +208,7 @@ namespace QuickAudioSwitcher.Views
             _rimPath = new Path
             {
                 Fill = Brushes.Transparent,
-                Stroke = BloomEdgeContour.CreateHorizontalRimBrush(_isLeftEdge),
+                Stroke = IslandEdgeContour.CreateHorizontalRimBrush(_isLeftEdge),
                 StrokeThickness = 1.0,
                 Margin = flareMargin,
                 IsHitTestVisible = false
@@ -270,7 +271,7 @@ namespace QuickAudioSwitcher.Views
                 FontSize = 15,
                 Foreground = TextBrush
             };
-            _muteBtn = CreateFlatIconButton(_muteIcon, 30, 30, "Mute / Unmute");
+            _muteBtn = CreateFlatIconButton(_muteIcon, 30, 30, Loc.Get("SideNotch_MuteTooltip"));
             _muteBtn.Click += (_, e) =>
             {
                 e.Handled = true;
@@ -342,7 +343,7 @@ namespace QuickAudioSwitcher.Views
                 FontSize = 12.5,
                 Foreground = TextBrush
             };
-            var sideMicBtn = CreateFlatIconButton(_sideMicIcon, 24, 24, "Toggle Microphone Mute");
+            var sideMicBtn = CreateFlatIconButton(_sideMicIcon, 24, 24, Loc.Get("SideNotch_MicMuteTooltip"));
             sideMicBtn.Click += (_, e) =>
             {
                 e.Handled = true;
@@ -357,7 +358,7 @@ namespace QuickAudioSwitcher.Views
                 FontSize = 12.5,
                 Foreground = _accentBrush
             };
-            var sideSwapBtn = CreateFlatIconButton(_sideSwapIcon, 24, 24, "Quick Switch Output");
+            var sideSwapBtn = CreateFlatIconButton(_sideSwapIcon, 24, 24, Loc.Get("SideNotch_QuickSwapTooltip"));
             sideSwapBtn.Margin = new Thickness(2, 0, 0, 0);
             sideSwapBtn.Click += (_, e) =>
             {
@@ -376,7 +377,7 @@ namespace QuickAudioSwitcher.Views
                 FontSize = 14,
                 Foreground = TextBrush
             };
-            _mixerToggleBtn = CreateFlatIconButton(_mixerToggleIcon, 34, 26, "App Mixer & Chat-Mix");
+            _mixerToggleBtn = CreateFlatIconButton(_mixerToggleIcon, 34, 26, Loc.Get("SideNotch_MixerToggleTooltip"));
             _mixerToggleBtn.Click += (_, e) =>
             {
                 e.Handled = true;
@@ -405,7 +406,7 @@ namespace QuickAudioSwitcher.Views
 
             var drawerHeader = new TextBlock
             {
-                Text = "MIXER",
+                Text = Loc.Get("SideNotch_MixerHeader"),
                 FontSize = 9.5,
                 FontWeight = FontWeights.Bold,
                 Foreground = SubtextBrush,
@@ -434,7 +435,7 @@ namespace QuickAudioSwitcher.Views
             };
             _sessionsEmptyText = new TextBlock
             {
-                Text = "No active apps",
+                Text = Loc.Get("SideNotch_NoActiveApps"),
                 FontSize = 10.5,
                 Foreground = SubtextBrush,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -638,7 +639,7 @@ namespace QuickAudioSwitcher.Views
         {
             var brush = IslandThemeEngine.CreateFrozenBrush(accent);
             var tint = IslandThemeEngine.CreateFrozenBrush(Color.FromArgb(0x33, accent.R, accent.G, accent.B));
-            var smoked = BloomEdgeContour.CreateSmokedGlassFillBrush(accent);
+            var smoked = IslandEdgeContour.CreateSmokedGlassFillBrush(accent);
 
             void Apply()
             {
@@ -676,7 +677,7 @@ namespace QuickAudioSwitcher.Views
             _isLeftEdge = IsLeftEdgeSetting();
             _pillHost.HorizontalAlignment = _isLeftEdge ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             _shadowPath.RenderTransform = new TranslateTransform(_isLeftEdge ? 2 : -2, 2);
-            _rimPath.Stroke = BloomEdgeContour.CreateHorizontalRimBrush(_isLeftEdge);
+            _rimPath.Stroke = IslandEdgeContour.CreateHorizontalRimBrush(_isLeftEdge);
             ApplyEdgeColumns();
             UpdateContourGeometry();
             PositionOnEdge();
@@ -684,11 +685,32 @@ namespace QuickAudioSwitcher.Views
             UpdateChatMixUi();
         }
 
+        public void Reanchor() => PositionOnEdge();
+
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+        {
+            base.OnDpiChanged(oldDpi, newDpi);
+            PositionOnEdge();
+        }
+
         private void PositionOnEdge()
         {
-            var rcWork = SystemParameters.WorkArea;
-            Left = _isLeftEdge ? rcWork.Left : Math.Max(rcWork.Left, rcWork.Right - Width);
-            Top = rcWork.Top + (rcWork.Height - Height) / 2.0;
+            var mon = MonitorPlacementHelper.GetMonitorInfo(MonitorPlacementHelper.GetPrimaryMonitor());
+            int winW = Math.Max(1, (int)Math.Round(Width * mon.ScaleX));
+            int winH = Math.Max(1, (int)Math.Round(Height * mon.ScaleY));
+            int x = _isLeftEdge ? mon.WorkArea.Left : Math.Max(mon.WorkArea.Left, mon.WorkArea.Right - winW);
+            int y = mon.WorkArea.Top + (mon.WorkArea.Height - winH) / 2;
+
+            nint hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != 0)
+            {
+                MonitorPlacementHelper.PlaceWindowPhysical(hwnd, x, y, winW, winH, keepSize: true, noActivate: true);
+            }
+            else
+            {
+                Left = x / mon.ScaleX;
+                Top = y / mon.ScaleY;
+            }
         }
 
         private void ApplyEdgeColumns()
@@ -845,7 +867,7 @@ namespace QuickAudioSwitcher.Views
 
         private void UpdateContourGeometry()
         {
-            var geom = BloomEdgeContour.BuildVerticalEdgeGeometry(
+            var geom = IslandEdgeContour.BuildVerticalEdgeGeometry(
                 _springW, _springH, _springR, _isLeftEdge, flares: true);
             _shadowPath.Data = geom;
             _fillPath.Data = geom;
@@ -896,7 +918,7 @@ namespace QuickAudioSwitcher.Views
             _muteIcon.Foreground = muted ? AccentRed : TextBrush;
             _masterFill.Background = muted ? AccentMuted : _accentBrush;
             _masterFill.Height = muted ? 0 : Math.Clamp(vol, 0f, 1f) * MasterTrackHeight;
-            _masterPercentText.Text = muted ? "MUTE" : $"{(int)Math.Round(vol * 100)}%";
+            _masterPercentText.Text = muted ? Loc.Get("SideNotch_MutedShort") : $"{(int)Math.Round(vol * 100)}%";
             _masterPercentText.Foreground = muted ? AccentRed : TextBrush;
         }
 
@@ -984,7 +1006,7 @@ namespace QuickAudioSwitcher.Views
                 var current = DefaultOutput;
                 int idx = current == null ? -1 : outputs.FindIndex(d => d.Id == current.Id);
                 var next = outputs[(idx + 1) % outputs.Count];
-                _devices.SetDefaultDevice(next.Id, ERole.eMultimedia);
+                DeviceSwitch.SetOutput(_devices, next.Id, _settings.Devices.KeepCommunicationsLinked);
             }
             catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
         }
@@ -1111,7 +1133,7 @@ namespace QuickAudioSwitcher.Views
                 MaxWidth = 36
             });
 
-            var muteBtn = CreateFlatIconButton(appBtnStack, 36, 28, $"{session.DisplayName} (click to mute)");
+            var muteBtn = CreateFlatIconButton(appBtnStack, 36, 28, Loc.Format("SideNotch_AppMuteTooltipFormat", session.DisplayName));
             Grid.SetRow(muteBtn, 2);
             colGrid.Children.Add(muteBtn);
 

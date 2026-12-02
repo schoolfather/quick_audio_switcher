@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Threading;
+using Microsoft.Win32.SafeHandles;
 using QuickAudioSwitcher.Core.Models;
 
 namespace QuickAudioSwitcher.Core.Services;
@@ -37,12 +40,17 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
             RestoreAllDuckedApps();
             ActiveRule = null;
             ActiveRuleChanged?.Invoke(this, null);
+            if (IsRunning) UpdateFallbackTimerLocked();
         }
     }
 
     public void ResumeRules()
     {
-        lock (_lock) _pausedUntil = null;
+        lock (_lock)
+        {
+            _pausedUntil = null;
+            if (IsRunning) UpdateFallbackTimerLocked();
+        }
         EvaluateRules();
     }
 
@@ -89,8 +97,10 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
     private readonly HashSet<string> _runningProcesses = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, int> _appCurrentVolumes = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, int> _appBaselineVolumes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<int, TrackedProcessWait> _trackedProcesses = new();
     private readonly object _lock = new();
     private Timer? _processWatcherTimer;
+    private static readonly TimeSpan FallbackPollInterval = TimeSpan.FromSeconds(15);
     private int _lastEvaluatedMinute = -1;
     private static readonly int CurrentSessionId = GetCurrentSessionId();
 
@@ -210,6 +220,7 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         lock (_lock)
         {
             _rules.Add(rule);
+            if (IsRunning) UpdateFallbackTimerLocked();
         }
 
         if (IsRunning)
@@ -226,6 +237,7 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         {
             _lastRuns.Remove(ruleId);
             _rules.RemoveAll(r => string.Equals(r.Id, ruleId, StringComparison.OrdinalIgnoreCase));
+            if (IsRunning) UpdateFallbackTimerLocked();
         }
 
         if (IsRunning)
@@ -242,6 +254,11 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
             if (IsRunning) return;
 
             IsRunning = true;
+
+            if (_audioSessionService != null)
+            {
+                _audioSessionService.SessionsChanged += OnAudioSessionsChanged;
+            }
 
             if (_foregroundWatcher != null)
             {
@@ -260,10 +277,12 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
                 _isMicActive = _microphoneWatcher.IsMicActive;
             }
 
-            // Fix SVC-06: Background process termination watcher to prevent orphaned gaming profile locks
-            _processWatcherTimer = new Timer(PruneTerminatedProcesses, null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
+            // Event-driven first (SessionsChanged + Foreground + RegisterWaitForSingleObject on process.SafeHandle).
+            // Only arm a 15s fallback timer if a non-audio process rule or time-window rule exists.
+            UpdateFallbackTimerLocked();
         }
 
+        SyncFromAudioSessions();
         EvaluateRules();
     }
 
@@ -276,6 +295,13 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
 
             _processWatcherTimer?.Dispose();
             _processWatcherTimer = null;
+
+            ClearTrackedProcessesLocked();
+
+            if (_audioSessionService != null)
+            {
+                _audioSessionService.SessionsChanged -= OnAudioSessionsChanged;
+            }
 
             if (_foregroundWatcher != null)
             {
@@ -597,7 +623,249 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
 
     private void OnForegroundWatcherProcessChanged(object? sender, ForegroundProcessChangedEventArgs e)
     {
+        if (!string.IsNullOrWhiteSpace(e.ProcessName))
+        {
+            string procName = e.ProcessName.Trim();
+            lock (_lock)
+            {
+                foreach (var rule in _rules)
+                {
+                    if (!rule.Enabled) continue;
+                    foreach (var target in rule.Triggers.ProcessNames)
+                    {
+                        if (ProcessNamesMatch(procName, target))
+                        {
+                            if (rule.IsGameMode) _gameProcesses.Add(target);
+                            TryTrackProcessByNameLocked(target);
+                        }
+                    }
+                }
+            }
+        }
+
         SimulateWindowFocus(e.ProcessName);
+    }
+
+    private void OnAudioSessionsChanged(object? sender, EventArgs e)
+    {
+        if (!IsRunning || _disposed) return;
+        SyncFromAudioSessions();
+        EvaluateRules();
+    }
+
+    private void SyncFromAudioSessions()
+    {
+        if (_audioSessionService == null || !IsRunning || _disposed) return;
+
+        try
+        {
+            var groups = _audioSessionService.GetActiveGroups();
+            if (groups == null || groups.Count == 0) return;
+
+            lock (_lock)
+            {
+                if (!IsRunning || _disposed) return;
+                foreach (var group in groups)
+                {
+                    if (string.IsNullOrWhiteSpace(group.ProcessName)) continue;
+
+                    foreach (var rule in _rules)
+                    {
+                        if (!rule.Enabled || rule.Triggers.ProcessNames.Count == 0) continue;
+                        foreach (var target in rule.Triggers.ProcessNames)
+                        {
+                            if (!ProcessNamesMatch(group.ProcessName, target)) continue;
+
+                            _runningProcesses.Add(target);
+                            if (rule.IsGameMode) _gameProcesses.Add(target);
+                            CancelPendingCooldown(target);
+
+                            if (group.PrimaryProcessId > 0)
+                            {
+                                TryTrackProcessByIdLocked(group.PrimaryProcessId, target);
+                            }
+                            if (group.ProcessIds != null)
+                            {
+                                foreach (int pid in group.ProcessIds)
+                                {
+                                    if (pid > 0) TryTrackProcessByIdLocked(pid, target);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogger.Instance.LogSwallowed(ex);
+        }
+    }
+
+    private static bool ProcessNamesMatch(string actual, string configured)
+    {
+        if (string.IsNullOrWhiteSpace(actual) || string.IsNullOrWhiteSpace(configured)) return false;
+        string a = actual.Trim();
+        string b = configured.Trim();
+        if (a.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) a = a[..^4];
+        if (b.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) b = b[..^4];
+        return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool NeedsFallbackTimerLocked()
+    {
+        if (_pausedUntil.HasValue && _pausedUntil.Value < DateTime.MaxValue) return true;
+        return _rules.Any(r => r.Enabled && (r.Triggers.UseTimeWindow || r.Triggers.ProcessNames.Count > 0));
+    }
+
+    private void UpdateFallbackTimerLocked()
+    {
+        if (NeedsFallbackTimerLocked())
+        {
+            _processWatcherTimer ??= new Timer(PruneTerminatedProcesses, null, FallbackPollInterval, FallbackPollInterval);
+        }
+        else
+        {
+            _processWatcherTimer?.Dispose();
+            _processWatcherTimer = null;
+        }
+    }
+
+    private void TryTrackProcessByNameLocked(string ruleProcessName)
+    {
+        try
+        {
+            string executable = System.IO.Path.GetFileNameWithoutExtension(ruleProcessName);
+            if (string.IsNullOrWhiteSpace(executable)) return;
+
+            var procs = Process.GetProcessesByName(executable);
+            foreach (var proc in procs)
+            {
+                bool ownershipTransferred = false;
+                try
+                {
+                    if (proc.SessionId == CurrentSessionId && !_trackedProcesses.ContainsKey(proc.Id))
+                    {
+                        ownershipTransferred = TryRegisterProcessWaitLocked(proc, ruleProcessName);
+                    }
+                }
+                finally
+                {
+                    if (!ownershipTransferred) proc.Dispose();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogger.Instance.LogSwallowed(ex);
+        }
+    }
+
+    private void TryTrackProcessByIdLocked(int pid, string ruleProcessName)
+    {
+        if (pid <= 0 || _trackedProcesses.ContainsKey(pid)) return;
+
+        Process? proc = null;
+        bool ownershipTransferred = false;
+        try
+        {
+            proc = Process.GetProcessById(pid);
+            if (proc.SessionId == CurrentSessionId)
+            {
+                ownershipTransferred = TryRegisterProcessWaitLocked(proc, ruleProcessName);
+            }
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogger.Instance.LogSwallowed(ex);
+        }
+        finally
+        {
+            if (!ownershipTransferred) proc?.Dispose();
+        }
+    }
+
+    private bool TryRegisterProcessWaitLocked(Process proc, string ruleProcessName)
+    {
+        try
+        {
+            if (proc.HasExited) return false;
+            var safeHandle = proc.SafeHandle;
+            if (safeHandle == null || safeHandle.IsInvalid || safeHandle.IsClosed) return false;
+
+            int pid = proc.Id;
+            var waitHandle = new ProcessWaitHandle(safeHandle);
+            var tracked = new TrackedProcessWait(proc, ruleProcessName, waitHandle);
+            _trackedProcesses[pid] = tracked;
+
+            tracked.RegisteredWait = ThreadPool.RegisterWaitForSingleObject(
+                waitHandle,
+                (_, _) => OnTrackedProcessExited(pid, ruleProcessName),
+                null,
+                Timeout.Infinite,
+                executeOnlyOnce: true);
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogger.Instance.LogSwallowed(ex);
+            return false;
+        }
+    }
+
+    private void OnTrackedProcessExited(int pid, string ruleProcessName)
+    {
+        bool stillRunning = false;
+        lock (_lock)
+        {
+            if (_trackedProcesses.Remove(pid, out var tracked))
+            {
+                tracked.Dispose();
+            }
+
+            if (!IsRunning || _disposed) return;
+
+            stillRunning = _trackedProcesses.Values.Any(t => ProcessNamesMatch(t.RuleProcessName, ruleProcessName));
+        }
+
+        if (!stillRunning)
+        {
+            try
+            {
+                string executable = System.IO.Path.GetFileNameWithoutExtension(ruleProcessName);
+                if (!string.IsNullOrWhiteSpace(executable))
+                {
+                    var procs = Process.GetProcessesByName(executable);
+                    try
+                    {
+                        stillRunning = procs.Any(p => p.SessionId == CurrentSessionId);
+                    }
+                    finally
+                    {
+                        foreach (var p in procs) p.Dispose();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
+        }
+
+        if (!stillRunning)
+        {
+            SimulateProcessExit(ruleProcessName);
+        }
+    }
+
+    private void ClearTrackedProcessesLocked()
+    {
+        foreach (var tracked in _trackedProcesses.Values)
+        {
+            tracked.Dispose();
+        }
+        _trackedProcesses.Clear();
     }
 
     private void OnMicrophoneWatcherStateChanged(object? sender, bool active)
@@ -672,7 +940,11 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
                         var processes = System.Diagnostics.Process.GetProcessesByName(executable);
                         try
                         {
-                            if (processes.Any(process => process.SessionId == CurrentSessionId)) _gameProcesses.Add(name);
+                            if (processes.Any(process => process.SessionId == CurrentSessionId))
+                            {
+                                _gameProcesses.Add(name);
+                                TryTrackProcessByNameLocked(name);
+                            }
                         }
                         finally
                         {
@@ -755,6 +1027,36 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         }
 
         GC.SuppressFinalize(this);
+    }
+
+    private sealed class ProcessWaitHandle : WaitHandle
+    {
+        public ProcessWaitHandle(SafeProcessHandle processHandle)
+        {
+            SafeWaitHandle = new SafeWaitHandle(processHandle.DangerousGetHandle(), ownsHandle: false);
+        }
+    }
+
+    private sealed class TrackedProcessWait : IDisposable
+    {
+        public Process Process { get; }
+        public string RuleProcessName { get; }
+        public ProcessWaitHandle WaitHandle { get; }
+        public RegisteredWaitHandle? RegisteredWait { get; set; }
+
+        public TrackedProcessWait(Process process, string ruleProcessName, ProcessWaitHandle waitHandle)
+        {
+            Process = process;
+            RuleProcessName = ruleProcessName;
+            WaitHandle = waitHandle;
+        }
+
+        public void Dispose()
+        {
+            try { RegisteredWait?.Unregister(null); } catch { }
+            try { WaitHandle.Dispose(); } catch { }
+            try { Process.Dispose(); } catch { }
+        }
     }
 
     private sealed class NullAudioDuckingCoordinator : IAudioDuckingCoordinator

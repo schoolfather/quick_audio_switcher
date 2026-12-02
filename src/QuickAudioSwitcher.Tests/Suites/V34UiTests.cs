@@ -231,18 +231,18 @@ namespace QuickAudioSwitcher.Tests.Suites
             {
                 string initialToken = vm.LocalApiToken;
                 Assert.IsFalse(string.IsNullOrWhiteSpace(initialToken), "Initial token should be auto-initialized");
-                Assert.AreEqual(32, initialToken.Length, "Initial token must be 32 characters hex");
+                Assert.AreEqual(64, initialToken.Length, "Initial token must be 64 characters hex (32 random bytes)");
 
                 // Execute token regeneration command
                 vm.GenerateNewTokenCommand.Execute(null);
 
                 string newToken = vm.LocalApiToken;
                 Assert.IsFalse(string.IsNullOrWhiteSpace(newToken));
-                Assert.AreEqual(32, newToken.Length, "Generated token must be 32 characters long");
+                Assert.AreEqual(64, newToken.Length, "Generated token must be 64 characters long");
                 Assert.AreNotEqual(initialToken, newToken, "GenerateNewTokenCommand must generate a fresh token");
 
-                // Verify valid hex token: 32 lower-case hex digits
-                Assert.IsTrue(Regex.IsMatch(newToken, "^[0-9a-fA-F]{32}$"), "Token must contain only hex characters");
+                // Verify valid hex token: 64 hex digits
+                Assert.IsTrue(Regex.IsMatch(newToken, "^[0-9a-fA-F]{64}$"), "Token must contain only hex characters");
 
                 // Verify persistence in SettingsManager
                 var reloaded = mgr.LoadSettings();
@@ -262,12 +262,12 @@ namespace QuickAudioSwitcher.Tests.Suites
             {
                 Assert.IsFalse(vm.IsTokenRevealed, "Token should be masked by default");
                 string token = vm.LocalApiToken;
-                Assert.AreEqual(32, token.Length);
+                Assert.AreEqual(64, token.Length);
 
-                // In masked state, display text is bullets
+                // In masked state, display text is bullets (capped at 32 for UI fit)
                 string maskedText = vm.TokenDisplayText;
-                Assert.AreEqual(32, maskedText.Length, "Masked token display text length must match token length");
-                Assert.IsTrue(maskedText.All(c => c == '●'), "Masked token display text must only contain bullet characters");
+                Assert.AreEqual(32, maskedText.Length, "Masked token display text length must be capped at 32 bullets");
+                Assert.IsTrue(maskedText.All(c => c == '\u2022' || c == '\u25CF'), "Masked token display text must only contain bullet characters");
                 Assert.AreNotEqual(token, maskedText, "Masked text must not reveal raw token");
 
                 // Toggle reveal command

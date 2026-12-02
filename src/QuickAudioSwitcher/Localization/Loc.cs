@@ -83,19 +83,25 @@ namespace QuickAudioSwitcher.Localization
         public string this[string key] => Get(key);
 
         /// <summary>
-        /// Resolves a language setting ("System", "en-US", "vi-VN") to a supported culture.
-        /// "System" follows the Windows display language: Vietnamese if Windows is Vietnamese, otherwise English.
+        /// Resolves a language setting ("en-US", "vi-VN", or legacy "System") to a supported culture.
+        /// Defaults to English ("en-US") when unset or unrecognized; "System" follows Windows display language.
         /// </summary>
         public static CultureInfo Resolve(string? setting)
         {
+            if (string.IsNullOrWhiteSpace(setting))
+                return CultureInfo.GetCultureInfo(English);
             if (string.Equals(setting, Vietnamese, StringComparison.OrdinalIgnoreCase))
                 return CultureInfo.GetCultureInfo(Vietnamese);
             if (string.Equals(setting, English, StringComparison.OrdinalIgnoreCase))
                 return CultureInfo.GetCultureInfo(English);
+            if (string.Equals(setting, System, StringComparison.OrdinalIgnoreCase))
+            {
+                var ui = CultureInfo.InstalledUICulture.TwoLetterISOLanguageName == "vi" ||
+                         CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "vi";
+                return CultureInfo.GetCultureInfo(ui ? Vietnamese : English);
+            }
 
-            var ui = CultureInfo.InstalledUICulture.TwoLetterISOLanguageName == "vi" ||
-                     CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "vi";
-            return CultureInfo.GetCultureInfo(ui ? Vietnamese : English);
+            return CultureInfo.GetCultureInfo(English);
         }
 
         public void SetLanguage(string? setting)

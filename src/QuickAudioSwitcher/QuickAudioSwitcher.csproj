@@ -51,4 +51,43 @@
     <ProjectReference Include="..\QuickAudioSwitcher.Core\QuickAudioSwitcher.Core.csproj" />
   </ItemGroup>
 
+  <!-- Step C: Exclude cold/rarely-hit framework assemblies from ReadyToRun native codegen -->
+  <ItemGroup>
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
+    <PublishReadyToRunExclude Include="System.Private.Xml.dll" />
+    <PublishReadyToRunExclude Include="System.Private.Xml.Linq.dll" />
+    <PublishReadyToRunExclude Include="System.Data.Common.dll" />
+    <PublishReadyToRunExclude Include="System.Private.DataContractSerialization.dll" />
+    <PublishReadyToRunExclude Include="System.Net.Http.dll" />
+    <PublishReadyToRunExclude Include="System.Net.Quic.dll" />
+  </ItemGroup>
+
+  <!-- Step A: Strip unused WinForms/VB/diagnostic runtime files from self-contained publish.
+       KEEP Accessibility.dll (needed by WPF UIA) and System.IO.Compression* (needed by DiagnosticBundleService). -->
+  <Target Name="QasRemoveUnusedRuntimeFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <_QasUnusedRuntimeFiles Include="@(ResolvedFileToPublish)" Condition="
+        '%(Filename)' == 'System.Windows.Forms' or
+        '%(Filename)' == 'System.Windows.Forms.resources' or
+        '%(Filename)' == 'System.Windows.Forms.Design' or
+        '%(Filename)' == 'System.Windows.Forms.Design.resources' or
+        '%(Filename)' == 'System.Windows.Forms.Primitives' or
+        '%(Filename)' == 'System.Windows.Forms.Primitives.resources' or
+        '%(Filename)' == 'System.Windows.Forms.Design.Editors' or
+        '%(Filename)' == 'Microsoft.VisualBasic.Forms' or
+        '%(Filename)' == 'Microsoft.VisualBasic.Forms.resources' or
+        '%(Filename)' == 'Microsoft.VisualBasic' or
+        '%(Filename)' == 'System.Design' or
+        '%(Filename)' == 'System.Drawing.Design' or
+        '%(Filename)' == 'createdump' or
+        '%(Filename)' == 'mscordbi' or
+        '%(Filename)' == 'mscordaccore' or
+        '%(Filename)' == 'Microsoft.DiaSymReader.Native.amd64' or
+        $([System.String]::Copy('%(Filename)').ToLowerInvariant().StartsWith('mscordaccore_amd64_'))
+      " />
+      <ResolvedFileToPublish Remove="@(_QasUnusedRuntimeFiles)" />
+    </ItemGroup>
+    <Message Importance="High" Text="[QAS] Removed @(_QasUnusedRuntimeFiles->Count()) unused runtime files from publish layout." />
+  </Target>
+
 </Project>

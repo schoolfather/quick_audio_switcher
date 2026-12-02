@@ -44,16 +44,15 @@ namespace QuickAudioSwitcher.Tests.Suites
         private void Test_FourModifierChord_NormalizationAndParsing()
         {
             // 1. ExtractModifiers must output canonical order: Ctrl, Alt, Shift, Win regardless of input combination
-            var allFourModifiers = ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift | ModifierKeys.Windows;
-            var extracted = HotkeyHelper.ExtractModifiers(allFourModifiers);
+            var extracted = HotkeyHelper.ExtractModifiers(ctrl: true, alt: true, shift: true, win: true);
             Assert.AreEqual(4, extracted.Count);
             Assert.AreEqual("Ctrl", extracted[0]);
             Assert.AreEqual("Alt", extracted[1]);
             Assert.AreEqual("Shift", extracted[2]);
             Assert.AreEqual("Win", extracted[3]);
 
-            // Test with explicit LWin / RWin flags
-            var winExtracted = HotkeyHelper.ExtractModifiers(ModifierKeys.Control | ModifierKeys.Alt, isLWinDown: true);
+            // Test with explicit Win flag
+            var winExtracted = HotkeyHelper.ExtractModifiers(ctrl: true, alt: true, shift: false, win: true);
             Assert.AreEqual(3, winExtracted.Count);
             Assert.AreEqual("Ctrl", winExtracted[0]);
             Assert.AreEqual("Alt", winExtracted[1]);
@@ -94,46 +93,44 @@ namespace QuickAudioSwitcher.Tests.Suites
 
         private void Test_AltChords_KeySystemResolution()
         {
-            // In WPF, pressing Alt causes KeyEventArgs.Key to be Key.System, and the actual key is in SystemKey.
-            // 1. Letters under Alt
-            Assert.AreEqual("M", HotkeyHelper.NormalizeKey(Key.System, Key.M));
-            Assert.AreEqual("Q", HotkeyHelper.NormalizeKey(Key.System, Key.Q));
-            Assert.AreEqual("Z", HotkeyHelper.NormalizeKey(Key.System, Key.Z));
+            static string? Norm(Key k) => HotkeyHelper.NormalizeVirtualKey(KeyInterop.VirtualKeyFromKey(k));
+            static bool IsMod(Key k) => HotkeyHelper.IsModifierVirtualKey(KeyInterop.VirtualKeyFromKey(k));
 
-            // 2. Function keys under Alt
-            Assert.AreEqual("F4", HotkeyHelper.NormalizeKey(Key.System, Key.F4));
-            Assert.AreEqual("F12", HotkeyHelper.NormalizeKey(Key.System, Key.F12));
+            // 1. Letters
+            Assert.AreEqual("M", Norm(Key.M));
+            Assert.AreEqual("Q", Norm(Key.Q));
+            Assert.AreEqual("Z", Norm(Key.Z));
 
-            // 3. Navigation and Special keys under Alt
-            Assert.AreEqual("Tab", HotkeyHelper.NormalizeKey(Key.System, Key.Tab));
-            Assert.AreEqual("Enter", HotkeyHelper.NormalizeKey(Key.System, Key.Return));
-            Assert.AreEqual("Space", HotkeyHelper.NormalizeKey(Key.System, Key.Space));
-            Assert.AreEqual("Down", HotkeyHelper.NormalizeKey(Key.System, Key.Down));
-            Assert.AreEqual("Up", HotkeyHelper.NormalizeKey(Key.System, Key.Up));
+            // 2. Function keys
+            Assert.AreEqual("F4", Norm(Key.F4));
+            Assert.AreEqual("F12", Norm(Key.F12));
 
-            // 4. Digits and Numpad under Alt
-            Assert.AreEqual("1", HotkeyHelper.NormalizeKey(Key.System, Key.D1));
-            Assert.AreEqual("9", HotkeyHelper.NormalizeKey(Key.System, Key.D9));
-            Assert.AreEqual("NumPad5", HotkeyHelper.NormalizeKey(Key.System, Key.NumPad5));
+            // 3. Navigation and Special keys
+            Assert.AreEqual("Tab", Norm(Key.Tab));
+            Assert.AreEqual("Enter", Norm(Key.Return));
+            Assert.AreEqual("Space", Norm(Key.Space));
+            Assert.AreEqual("Down", Norm(Key.Down));
+            Assert.AreEqual("Up", Norm(Key.Up));
 
-            // 5. Standalone Alt key: Key.System with Key.None must resolve to null (not a main key)
-            Assert.IsNull(HotkeyHelper.NormalizeKey(Key.System, Key.None));
+            // 4. Digits and Numpad
+            Assert.AreEqual("1", Norm(Key.D1));
+            Assert.AreEqual("9", Norm(Key.D9));
+            Assert.AreEqual("NumPad5", Norm(Key.NumPad5));
 
-            // 6. IsModifierKey must return true for Key.System and all alt variants
-            Assert.IsTrue(HotkeyHelper.IsModifierKey(Key.System));
-            Assert.IsTrue(HotkeyHelper.IsModifierKey(Key.LeftAlt));
-            Assert.IsTrue(HotkeyHelper.IsModifierKey(Key.RightAlt));
-            Assert.IsTrue(HotkeyHelper.IsModifierKey(Key.LeftCtrl));
-            Assert.IsTrue(HotkeyHelper.IsModifierKey(Key.RightCtrl));
-            Assert.IsTrue(HotkeyHelper.IsModifierKey(Key.LeftShift));
-            Assert.IsTrue(HotkeyHelper.IsModifierKey(Key.RightShift));
-            Assert.IsTrue(HotkeyHelper.IsModifierKey(Key.LWin));
-            Assert.IsTrue(HotkeyHelper.IsModifierKey(Key.RWin));
-            Assert.IsFalse(HotkeyHelper.IsModifierKey(Key.A));
-            Assert.IsFalse(HotkeyHelper.IsModifierKey(Key.F4));
+            // 5. Key.None resolves to null
+            Assert.IsNull(Norm(Key.None));
 
-            // 7. IME processed key unwrapping
-            Assert.AreEqual("M", HotkeyHelper.NormalizeKey(Key.ImeProcessed, Key.M));
+            // 6. IsModifierVirtualKey must return true for all modifier keys
+            Assert.IsTrue(IsMod(Key.LeftAlt));
+            Assert.IsTrue(IsMod(Key.RightAlt));
+            Assert.IsTrue(IsMod(Key.LeftCtrl));
+            Assert.IsTrue(IsMod(Key.RightCtrl));
+            Assert.IsTrue(IsMod(Key.LeftShift));
+            Assert.IsTrue(IsMod(Key.RightShift));
+            Assert.IsTrue(IsMod(Key.LWin));
+            Assert.IsTrue(IsMod(Key.RWin));
+            Assert.IsFalse(IsMod(Key.A));
+            Assert.IsFalse(IsMod(Key.F4));
         }
 
         private void Test_DuplicateModifiers_HandlingAndNormalization()
@@ -434,8 +431,8 @@ namespace QuickAudioSwitcher.Tests.Suites
                 {
                     Id = "prof_master",
                     Name = "Master Profile",
-                    DefaultRenderDeviceId = "{r1}",
-                    DefaultCaptureDeviceId = "{c1}",
+                    RenderDeviceId = "{r1}",
+                    CaptureDeviceId = "{c1}",
                     DefaultOutputVolume = 85,
                     DefaultMicVolume = 95,
                     ForceMicUnmute = true,
@@ -666,7 +663,7 @@ namespace QuickAudioSwitcher.Tests.Suites
 
                 var savedProfile = freshSettings.Profiles.FirstOrDefault(p => p.Name == "Competitive Gaming");
                 Assert.NotNull(savedProfile);
-                Assert.AreEqual("{r_headset}", savedProfile!.DefaultRenderDeviceId);
+                Assert.AreEqual("{r_headset}", savedProfile!.RenderDeviceId);
                 Assert.AreEqual(90, savedProfile.DefaultOutputVolume);
             }
             finally

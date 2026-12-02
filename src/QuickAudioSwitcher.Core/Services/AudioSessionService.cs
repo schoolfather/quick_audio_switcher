@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
@@ -15,7 +16,9 @@ namespace QuickAudioSwitcher.Core.Services
     {
         private readonly IAudioDeviceService _deviceService;
         private readonly SettingsManager _settingsManager;
-        private readonly IMMDeviceEnumerator _deviceEnumerator;
+        private IMMDeviceEnumerator? _deviceEnumerator;
+        private readonly object _initLock = new();
+        private Task? _initTask;
         private readonly ConcurrentDictionary<string, float> _pendingVolumeMap = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, SessionGroupHolder> _activeGroups = new(StringComparer.OrdinalIgnoreCase);
         private readonly object _refreshLock = new();
@@ -29,6 +32,9 @@ namespace QuickAudioSwitcher.Core.Services
 
         private readonly ConcurrentDictionary<string, int> _dirtyAppMemory = new(StringComparer.OrdinalIgnoreCase);
         private readonly System.Threading.Timer _saveDebounceTimer;
+        private readonly Channel<Action> _writeChannel = Channel.CreateBounded<Action>(new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest });
+        private readonly CancellationTokenSource _globalCts = new();
+        private readonly Task _bgWriteTask;
         private IAudioSessionManager2? _currentSessionManager;
         private CancellationTokenSource? _peakCts;
         private bool _isMonitoringPeak;
@@ -43,16 +49,123 @@ namespace QuickAudioSwitcher.Core.Services
         {
             _deviceService = deviceService;
             _settingsManager = settingsManager ?? new SettingsManager();
-            // Create the enumerator (and therefore every session object) in the MTA: refreshes run on the thread
-            // pool and keeping every session object in one apartment avoids cross-apartment marshaling surprises.
-            _deviceEnumerator = Task.Run(() => (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject()).GetAwaiter().GetResult();
             _saveDebounceTimer = new System.Threading.Timer(_ => FlushSettings(), null, Timeout.Infinite, Timeout.Infinite);
+            _bgWriteTask = Task.Run(BackgroundWriteLoop);
 
             _deviceService.DefaultDeviceChanged += OnDefaultDeviceChanged;
             _deviceService.DevicesChanged += OnDevicesChanged;
+        }
 
-            if (NeedsMta) Task.Run(RefreshSessionManager).GetAwaiter().GetResult();
-            else RefreshSessionManager();
+        public Task InitializeAsync()
+        {
+            if (_disposed) return Task.CompletedTask;
+            lock (_initLock)
+            {
+                _initTask ??= Task.Run(() =>
+                {
+                    if (_disposed) return;
+                    // Create the enumerator (and therefore every session object) in the MTA: refreshes run on the thread
+                    // pool and keeping every session object in one apartment avoids cross-apartment marshaling surprises.
+                    EnsureDeviceEnumerator();
+                    RefreshSessionManager();
+                    RaiseSessionsChanged();
+                });
+                return _initTask;
+            }
+        }
+
+        private IMMDeviceEnumerator? EnsureDeviceEnumerator()
+        {
+            if (_disposed) return null;
+            var existing = Volatile.Read(ref _deviceEnumerator);
+            if (existing != null) return existing;
+
+            lock (_managerSwapLock)
+            {
+                if (_disposed) return null;
+                if (_deviceEnumerator == null)
+                {
+                    try
+                    {
+                        _deviceEnumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+                    }
+                    catch (Exception ex)
+                    {
+                        LogComException("Create MMDeviceEnumerator", ex);
+                    }
+                }
+                return _deviceEnumerator;
+            }
+        }
+
+        private async Task BackgroundWriteLoop()
+        {
+            var ct = _globalCts.Token;
+            try
+            {
+                while (await _writeChannel.Reader.WaitToReadAsync(ct).ConfigureAwait(false))
+                {
+                    while (_writeChannel.Reader.TryRead(out var work))
+                    {
+                        if (ct.IsCancellationRequested) return;
+                        try
+                        {
+                            work();
+                        }
+                        catch (COMException comEx)
+                        {
+                            DiagnosticLogger.Instance.LogWarning($"[AudioSessionService] Background COM write failed (hr=0x{comEx.HResult:X8}): {comEx.Message}");
+                        }
+                        catch (Exception ex)
+                        {
+                            DiagnosticLogger.Instance.LogSwallowed(ex);
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+        }
+
+        private void RaiseSessionsChanged()
+        {
+            try
+            {
+                SessionsChanged?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioSessionService] SessionsChanged subscriber error", ex);
+            }
+        }
+
+        private void RaiseSessionVolumeChanged(string groupKey, float volume, bool isMuted)
+        {
+            try
+            {
+                SessionVolumeChanged?.Invoke(this, (groupKey, volume, isMuted));
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioSessionService] SessionVolumeChanged subscriber error", ex);
+            }
+        }
+
+        private static void LogComFailure(string operation, int hr)
+        {
+            DiagnosticLogger.Instance.LogWarning($"[AudioSessionService] {operation} failed (hr=0x{hr:X8})");
+        }
+
+        private static void LogComException(string operation, Exception ex)
+        {
+            if (ex is COMException comEx)
+            {
+                DiagnosticLogger.Instance.LogError($"[AudioSessionService] {operation} COM error (hr=0x{comEx.HResult:X8})", comEx);
+            }
+            else
+            {
+                DiagnosticLogger.Instance.LogError($"[AudioSessionService] {operation} error", ex);
+            }
         }
 
         private static bool NeedsMta => Thread.CurrentThread.GetApartmentState() == ApartmentState.STA;
@@ -71,19 +184,30 @@ namespace QuickAudioSwitcher.Core.Services
 
         private void QueueManagerRefresh()
         {
+            if (_disposed) return;
             if (Interlocked.Exchange(ref _managerRefreshQueued, 1) == 1) return; // a refresh is already pending
-            Task.Run(() =>
+            Task.Run(async () =>
             {
+                try
+                {
+                    await Task.Delay(100, _globalCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    Interlocked.Exchange(ref _managerRefreshQueued, 0);
+                    return;
+                }
+
                 Interlocked.Exchange(ref _managerRefreshQueued, 0);
                 if (_disposed) return;
                 try
                 {
                     RefreshSessionManager();
-                    SessionsChanged?.Invoke(this, EventArgs.Empty);
+                    RaiseSessionsChanged();
                 }
                 catch (Exception ex)
                 {
-                    DiagnosticLogger.Instance.LogError("[AudioSessionService] Session manager refresh failed", ex);
+                    LogComException("Session manager refresh", ex);
                 }
             });
         }
@@ -91,9 +215,20 @@ namespace QuickAudioSwitcher.Core.Services
         /// <summary>Re-enumerate sessions in the background (used from COM callbacks, which must not block).</summary>
         private void QueueSessionRefresh()
         {
+            if (_disposed) return;
             if (Interlocked.Exchange(ref _sessionRefreshQueued, 1) == 1) return;
-            Task.Run(() =>
+            Task.Run(async () =>
             {
+                try
+                {
+                    await Task.Delay(100, _globalCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    Interlocked.Exchange(ref _sessionRefreshQueued, 0);
+                    return;
+                }
+
                 Interlocked.Exchange(ref _sessionRefreshQueued, 0);
                 if (_disposed) return;
                 try
@@ -102,19 +237,22 @@ namespace QuickAudioSwitcher.Core.Services
                     {
                         RefreshActiveSessionsInternal();
                     }
-                    SessionsChanged?.Invoke(this, EventArgs.Empty);
+                    RaiseSessionsChanged();
                 }
                 catch (Exception ex)
                 {
-                    DiagnosticLogger.Instance.LogError("[AudioSessionService] Session refresh failed", ex);
+                    LogComException("Session refresh", ex);
                 }
             });
         }
 
         private void RefreshSessionManager()
         {
+            if (_disposed) return;
             lock (_managerSwapLock)
             {
+                if (_disposed) return;
+
                 // 1. Detach the old manager OUTSIDE _refreshLock: UnregisterSessionNotification blocks until running
                 //    OnSessionCreated callbacks return, and those must never wait on a lock we hold (deadlock = app hang).
                 IAudioSessionManager2? old;
@@ -129,33 +267,64 @@ namespace QuickAudioSwitcher.Core.Services
                     try { Marshal.ReleaseComObject(old); } catch (System.Exception releaseEx) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(releaseEx); }
                 }
 
+                var enumerator = EnsureDeviceEnumerator();
+
                 lock (_refreshLock)
                 {
-                int hr = _deviceEnumerator.GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eMultimedia, out var device);
-                if (AudioHResults.IsSuccess(hr) && device != null)
-                {
+                    if (enumerator == null)
+                    {
+                        DisposeActiveGroups();
+                        return;
+                    }
+
                     try
                     {
-                        Guid iid = typeof(IAudioSessionManager2).GUID;
-                        hr = device.Activate(ref iid, ClsCtx.CLSCTX_ALL, IntPtr.Zero, out object sessionMgrObj);
-                        if (AudioHResults.IsSuccess(hr) && sessionMgrObj != null)
+                        int hr = enumerator.GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eMultimedia, out var device);
+                        if (!AudioHResults.IsSuccess(hr))
                         {
-                            _currentSessionManager = (IAudioSessionManager2)sessionMgrObj;
-                            _currentSessionManager.RegisterSessionNotification(this);
+                            LogComFailure("GetDefaultAudioEndpoint(eRender)", hr);
+                        }
+                        else if (device != null)
+                        {
+                            try
+                            {
+                                Guid iid = typeof(IAudioSessionManager2).GUID;
+                                hr = device.Activate(ref iid, ClsCtx.CLSCTX_ALL, IntPtr.Zero, out object sessionMgrObj);
+                                if (!AudioHResults.IsSuccess(hr) || sessionMgrObj == null)
+                                {
+                                    LogComFailure("Activate(IAudioSessionManager2)", hr);
+                                }
+                                else
+                                {
+                                    var manager = (IAudioSessionManager2)sessionMgrObj;
+                                    int regHr = manager.RegisterSessionNotification(this);
+                                    if (!AudioHResults.IsSuccess(regHr))
+                                    {
+                                        LogComFailure("RegisterSessionNotification", regHr);
+                                        try { Marshal.ReleaseComObject(manager); } catch { }
+                                    }
+                                    else
+                                    {
+                                        _currentSessionManager = manager;
+                                    }
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                LogComException("Activate/RegisterSessionNotification", ex);
+                            }
+                            finally
+                            {
+                                try { Marshal.ReleaseComObject(device); } catch { }
+                            }
                         }
                     }
-                    catch (System.Exception swallowedEx9)
+                    catch (Exception ex)
                     {
-                        QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx9);
-                        // Endpoint invalidated
+                        LogComException("GetDefaultAudioEndpoint", ex);
                     }
-                    finally
-                    {
-                        Marshal.ReleaseComObject(device);
-                    }
-                }
 
-                RefreshActiveSessionsInternal();
+                    RefreshActiveSessionsInternal();
                 }
             }
         }
@@ -168,18 +337,21 @@ namespace QuickAudioSwitcher.Core.Services
                 return;
             }
 
-            int hr = _currentSessionManager.GetSessionEnumerator(out var sessionEnum);
-            if (!AudioHResults.IsSuccess(hr) || sessionEnum == null)
-            {
-                DisposeActiveGroups();
-                return;
-            }
-
+            IAudioSessionEnumerator? sessionEnum = null;
             try
             {
+                int hr = _currentSessionManager.GetSessionEnumerator(out sessionEnum);
+                if (!AudioHResults.IsSuccess(hr) || sessionEnum == null)
+                {
+                    if (!AudioHResults.IsSuccess(hr)) LogComFailure("GetSessionEnumerator", hr);
+                    DisposeActiveGroups();
+                    return;
+                }
+
                 hr = sessionEnum.GetCount(out int count);
                 if (!AudioHResults.IsSuccess(hr))
                 {
+                    LogComFailure("SessionEnumerator.GetCount", hr);
                     DisposeActiveGroups();
                     return;
                 }
@@ -188,95 +360,123 @@ namespace QuickAudioSwitcher.Core.Services
 
                 for (int i = 0; i < count; i++)
                 {
-                    hr = sessionEnum.GetSession(i, out var sessionControl);
-                    if (!AudioHResults.IsSuccess(hr) || sessionControl == null) continue;
-
-                    sessionControl.GetState(out var state);
-                    if (state == AudioSessionState.AudioSessionStateExpired)
+                    IAudioSessionControl? sessionControl = null;
+                    bool ownershipTransferred = false;
+                    try
                     {
-                        Marshal.ReleaseComObject(sessionControl);
-                        continue;
-                    }
-
-                    int pid = 0;
-                    bool isSystemSounds = false;
-
-                    if (sessionControl is IAudioSessionControl2 control2)
-                    {
-                        control2.GetProcessId(out uint rawPid);
-                        pid = (int)rawPid;
-                        isSystemSounds = (control2.IsSystemSoundsSession() == 0);
-                    }
-
-                    string groupKey;
-                    string procName;
-                    string dispName;
-                    string? iconPath = null;
-
-                    if (isSystemSounds || pid == 0)
-                    {
-                        groupKey = "#systemsounds";
-                        procName = "System Sounds";
-                        dispName = CoreText.Get("Core_SystemSounds", "System sounds");
-                    }
-                    else
-                    {
-                        var info = ResolveProcessInfo(pid);
-                        procName = info.ProcName;
-                        groupKey = procName;
-                        dispName = info.DispName;
-                        iconPath = info.IconPath;
-                    }
-
-                    float volume = 1.0f;
-                    bool isMuted = false;
-                    ISimpleAudioVolume? simpleVol = sessionControl as ISimpleAudioVolume;
-                    if (simpleVol != null)
-                    {
-                        simpleVol.GetMasterVolume(out volume);
-                        simpleVol.GetMute(out isMuted);
-                    }
-
-                    IAudioMeterInformation? meter = sessionControl as IAudioMeterInformation;
-
-                    if (!newGroups.TryGetValue(groupKey, out var holder))
-                    {
-                        float existingPeak = 0.0f;
-                        if (_activeGroups.TryGetValue(groupKey, out var existingHolder))
+                        hr = sessionEnum.GetSession(i, out sessionControl);
+                        if (!AudioHResults.IsSuccess(hr) || sessionControl == null)
                         {
-                            existingPeak = existingHolder.SmoothedPeak;
+                            if (!AudioHResults.IsSuccess(hr)) LogComFailure($"SessionEnumerator.GetSession({i})", hr);
+                            continue;
                         }
 
-                        holder = new SessionGroupHolder
+                        hr = sessionControl.GetState(out var state);
+                        if (!AudioHResults.IsSuccess(hr) || state == AudioSessionState.AudioSessionStateExpired)
                         {
-                            GroupKey = groupKey,
-                            PrimaryProcessId = pid,
-                            ProcessName = procName,
-                            DisplayName = dispName,
-                            IconPath = iconPath,
-                            Volume = volume,
-                            IsMuted = isMuted,
-                            SmoothedPeak = existingPeak
-                        };
-                        newGroups[groupKey] = holder;
-                    }
+                            continue;
+                        }
 
-                    if (pid != 0 && !holder.ProcessIds.Contains(pid))
+                        int pid = 0;
+                        bool isSystemSounds = false;
+
+                        if (sessionControl is IAudioSessionControl2 control2)
+                        {
+                            if (control2.GetProcessId(out uint rawPid) == 0)
+                            {
+                                pid = (int)rawPid;
+                            }
+                            isSystemSounds = (control2.IsSystemSoundsSession() == 0);
+                        }
+
+                        string groupKey;
+                        string procName;
+                        string dispName;
+                        string? iconPath = null;
+
+                        if (isSystemSounds || pid == 0)
+                        {
+                            groupKey = "#systemsounds";
+                            procName = "System Sounds";
+                            dispName = CoreText.Get("Core_SystemSounds", "System sounds");
+                        }
+                        else
+                        {
+                            var info = ResolveProcessInfo(pid);
+                            procName = info.ProcName;
+                            groupKey = procName;
+                            dispName = info.DispName;
+                            iconPath = info.IconPath;
+                        }
+
+                        float volume = 1.0f;
+                        bool isMuted = false;
+                        ISimpleAudioVolume? simpleVol = sessionControl as ISimpleAudioVolume;
+                        if (simpleVol != null)
+                        {
+                            int volHr = simpleVol.GetMasterVolume(out volume);
+                            if (!AudioHResults.IsSuccess(volHr)) volume = 1.0f;
+                            int muteHr = simpleVol.GetMute(out isMuted);
+                            if (!AudioHResults.IsSuccess(muteHr)) isMuted = false;
+                        }
+
+                        IAudioMeterInformation? meter = sessionControl as IAudioMeterInformation;
+
+                        if (!newGroups.TryGetValue(groupKey, out var holder))
+                        {
+                            float existingPeak = 0.0f;
+                            if (_activeGroups.TryGetValue(groupKey, out var existingHolder))
+                            {
+                                existingPeak = existingHolder.SmoothedPeak;
+                            }
+
+                            holder = new SessionGroupHolder
+                            {
+                                GroupKey = groupKey,
+                                PrimaryProcessId = pid,
+                                ProcessName = procName,
+                                DisplayName = dispName,
+                                IconPath = iconPath,
+                                Volume = volume,
+                                IsMuted = isMuted,
+                                SmoothedPeak = existingPeak
+                            };
+                            newGroups[groupKey] = holder;
+                        }
+
+                        if (pid != 0 && !holder.ProcessIds.Contains(pid))
+                        {
+                            holder.ProcessIds.Add(pid);
+                        }
+
+                        if (simpleVol != null)
+                        {
+                            holder.Volumes.Add(simpleVol);
+                        }
+
+                        if (meter != null)
+                        {
+                            holder.AddMeter(meter);
+                        }
+
+                        holder.Controls.Add(sessionControl);
+                        ownershipTransferred = true;
+                    }
+                    catch (COMException comEx)
                     {
-                        holder.ProcessIds.Add(pid);
+                        DiagnosticLogger.Instance.LogWarning($"[AudioSessionService] Skipping session[{i}] due to COM error (hr=0x{comEx.HResult:X8}): {comEx.Message}");
                     }
-
-                    if (simpleVol != null)
+                    catch (Exception ex)
                     {
-                        holder.Volumes.Add(simpleVol);
+                        DiagnosticLogger.Instance.LogSwallowed(ex);
                     }
-
-                    if (meter != null)
+                    finally
                     {
-                        holder.AddMeter(meter);
+                        if (!ownershipTransferred && sessionControl != null)
+                        {
+                            try { Marshal.ReleaseComObject(sessionControl); } catch { }
+                        }
                     }
-
-                    holder.Controls.Add(sessionControl);
                 }
 
                 // Swap groups cleanly
@@ -286,9 +486,16 @@ namespace QuickAudioSwitcher.Core.Services
                     _activeGroups[kvp.Key] = kvp.Value;
                 }
             }
+            catch (Exception ex)
+            {
+                LogComException("RefreshActiveSessionsInternal", ex);
+            }
             finally
             {
-                Marshal.ReleaseComObject(sessionEnum);
+                if (sessionEnum != null)
+                {
+                    try { Marshal.ReleaseComObject(sessionEnum); } catch { }
+                }
             }
         }
 
@@ -311,9 +518,12 @@ namespace QuickAudioSwitcher.Core.Services
                 IconPath: g.IconPath,
                 Volume: g.Volume,
                 IsMuted: g.IsMuted,
-                PeakValue: g.SmoothedPeak
+                PeakValue: g.SmoothedPeak,
+                ProcessIds: g.ProcessIds.ToArray()
             )).ToList();
         }
+
+        public IReadOnlyList<AudioSessionGroupInfo> GetActiveGroups() => GetActiveSessions();
 
         public AudioSessionGroupInfo? GetSessionByProcessId(int processId)
         {
@@ -328,7 +538,8 @@ namespace QuickAudioSwitcher.Core.Services
                     IconPath: group.IconPath,
                     Volume: group.Volume,
                     IsMuted: group.IsMuted,
-                    PeakValue: group.SmoothedPeak
+                    PeakValue: group.SmoothedPeak,
+                    ProcessIds: group.ProcessIds.ToArray()
                 );
             }
             return null;
@@ -336,8 +547,40 @@ namespace QuickAudioSwitcher.Core.Services
 
         public void SetSessionVolume(string groupKey, float volumeLinear, bool isTransient = false)
         {
-            if (NeedsMta) { Task.Run(() => SetSessionVolume(groupKey, volumeLinear, isTransient)).GetAwaiter().GetResult(); return; }
+            if (_disposed || string.IsNullOrEmpty(groupKey)) return;
             float clamped = Math.Clamp(volumeLinear, 0.0f, 1.0f);
+
+            // Never block the UI STA thread on _refreshLock or COM calls.
+            if (NeedsMta)
+            {
+                if (_activeGroups.TryGetValue(groupKey, out var optimisticGroup))
+                {
+                    optimisticGroup.Volume = clamped;
+                    if (!isTransient)
+                    {
+                        ScheduleAppMemorySave(groupKey, AudioMath.AmplitudeToPercent(clamped));
+                    }
+                    RaiseSessionVolumeChanged(groupKey, clamped, optimisticGroup.IsMuted);
+                }
+                else
+                {
+                    _pendingVolumeMap[groupKey] = clamped;
+                    if (!isTransient)
+                    {
+                        ScheduleAppMemorySave(groupKey, AudioMath.AmplitudeToPercent(clamped));
+                    }
+                }
+
+                _writeChannel.Writer.TryWrite(() => ApplySessionVolumeCom(groupKey, clamped, isTransient, raiseEvent: false));
+                return;
+            }
+
+            ApplySessionVolumeCom(groupKey, clamped, isTransient, raiseEvent: true);
+        }
+
+        private void ApplySessionVolumeCom(string groupKey, float clamped, bool isTransient, bool raiseEvent)
+        {
+            if (_disposed) return;
             lock (_refreshLock)
             {
                 if (_activeGroups.TryGetValue(groupKey, out var group))
@@ -348,24 +591,35 @@ namespace QuickAudioSwitcher.Core.Services
                     {
                         try
                         {
-                            vol.SetMasterVolume(clamped, ref eventContext);
+                            int hr = vol.SetMasterVolume(clamped, ref eventContext);
+                            if (!AudioHResults.IsSuccess(hr))
+                            {
+                                LogComFailure($"SetMasterVolume({groupKey})", hr);
+                            }
+                        }
+                        catch (COMException comEx)
+                        {
+                            DiagnosticLogger.Instance.LogWarning($"[AudioSessionService] SetMasterVolume({groupKey}) COM error (hr=0x{comEx.HResult:X8}): {comEx.Message}");
                         }
                         catch (System.Exception swallowedEx2) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx2); }
                     }
 
                     // Fix SVC-02: Transient ducking volume should not be scheduled for disk persistence
-                    if (!isTransient)
+                    if (!isTransient && raiseEvent)
                     {
                         ScheduleAppMemorySave(groupKey, AudioMath.AmplitudeToPercent(clamped));
                     }
 
-                    SessionVolumeChanged?.Invoke(this, (groupKey, clamped, group.IsMuted));
+                    if (raiseEvent)
+                    {
+                        RaiseSessionVolumeChanged(groupKey, clamped, group.IsMuted);
+                    }
                 }
                 else
                 {
                     // Cache pending volume for inactive session
                     _pendingVolumeMap[groupKey] = clamped;
-                    if (!isTransient)
+                    if (!isTransient && raiseEvent)
                     {
                         ScheduleAppMemorySave(groupKey, AudioMath.AmplitudeToPercent(clamped));
                     }
@@ -375,7 +629,27 @@ namespace QuickAudioSwitcher.Core.Services
 
         public void SetSessionMute(string groupKey, bool isMuted)
         {
-            if (NeedsMta) { Task.Run(() => SetSessionMute(groupKey, isMuted)).GetAwaiter().GetResult(); return; }
+            if (_disposed || string.IsNullOrEmpty(groupKey)) return;
+
+            // Never block the UI STA thread on _refreshLock or COM calls.
+            if (NeedsMta)
+            {
+                if (_activeGroups.TryGetValue(groupKey, out var optimisticGroup))
+                {
+                    optimisticGroup.IsMuted = isMuted;
+                    RaiseSessionVolumeChanged(groupKey, optimisticGroup.Volume, isMuted);
+                }
+
+                _writeChannel.Writer.TryWrite(() => ApplySessionMuteCom(groupKey, isMuted, raiseEvent: false));
+                return;
+            }
+
+            ApplySessionMuteCom(groupKey, isMuted, raiseEvent: true);
+        }
+
+        private void ApplySessionMuteCom(string groupKey, bool isMuted, bool raiseEvent)
+        {
+            if (_disposed) return;
             lock (_refreshLock)
             {
                 if (_activeGroups.TryGetValue(groupKey, out var group))
@@ -386,19 +660,30 @@ namespace QuickAudioSwitcher.Core.Services
                     {
                         try
                         {
-                            vol.SetMute(isMuted, ref eventContext);
+                            int hr = vol.SetMute(isMuted, ref eventContext);
+                            if (!AudioHResults.IsSuccess(hr))
+                            {
+                                LogComFailure($"SetMute({groupKey})", hr);
+                            }
+                        }
+                        catch (COMException comEx)
+                        {
+                            DiagnosticLogger.Instance.LogWarning($"[AudioSessionService] SetMute({groupKey}) COM error (hr=0x{comEx.HResult:X8}): {comEx.Message}");
                         }
                         catch (System.Exception swallowedEx3) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx3); }
                     }
 
-                    SessionVolumeChanged?.Invoke(this, (groupKey, group.Volume, isMuted));
+                    if (raiseEvent)
+                    {
+                        RaiseSessionVolumeChanged(groupKey, group.Volume, isMuted);
+                    }
                 }
             }
         }
 
         public void AdjustSessionVolumeByProcessId(int processId, float deltaPercent)
         {
-            if (NeedsMta) { Task.Run(() => AdjustSessionVolumeByProcessId(processId, deltaPercent)).GetAwaiter().GetResult(); return; }
+            if (_disposed) return;
             float deltaLinear = deltaPercent;
             var group = GetSessionByProcessId(processId);
             if (group != null)
@@ -406,33 +691,43 @@ namespace QuickAudioSwitcher.Core.Services
                 float newVolume = Math.Clamp(group.Volume + deltaLinear, 0.0f, 1.0f);
                 SetSessionVolume(group.GroupKey, newVolume);
             }
+            else if (NeedsMta)
+            {
+                _writeChannel.Writer.TryWrite(() => AdjustInactiveSessionVolume(processId, deltaLinear));
+            }
             else
             {
-                // Inactive session caching (EC-5) with atomic delta aggregation
-                string? procName = ResolveProcessName(processId);
-                string groupKey = !string.IsNullOrEmpty(procName) ? procName : $"process_{processId}";
-
-                float newVol = _pendingVolumeMap.AddOrUpdate(
-                    groupKey,
-                    _ =>
-                    {
-                        float baseVol = 1.0f;
-                        try
-                        {
-                            var s = _settingsManager.CurrentSettings;
-                            if (s.PerAppMemory.TryGetValue(groupKey, out var mem))
-                            {
-                                baseVol = AudioMath.PercentToAmplitude(mem.LastVolumePercent);
-                            }
-                        }
-                        catch (System.Exception swallowedEx4) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx4); }
-                        return Math.Clamp(baseVol + deltaLinear, 0.0f, 1.0f);
-                    },
-                    (_, current) => Math.Clamp(current + deltaLinear, 0.0f, 1.0f)
-                );
-
-                ScheduleAppMemorySave(groupKey, AudioMath.AmplitudeToPercent(newVol));
+                AdjustInactiveSessionVolume(processId, deltaLinear);
             }
+        }
+
+        private void AdjustInactiveSessionVolume(int processId, float deltaLinear)
+        {
+            if (_disposed) return;
+            // Inactive session caching (EC-5) with atomic delta aggregation
+            string? procName = ResolveProcessName(processId);
+            string groupKey = !string.IsNullOrEmpty(procName) ? procName : $"process_{processId}";
+
+            float newVol = _pendingVolumeMap.AddOrUpdate(
+                groupKey,
+                _ =>
+                {
+                    float baseVol = 1.0f;
+                    try
+                    {
+                        var s = _settingsManager.CurrentSettings;
+                        if (s.PerAppMemory.TryGetValue(groupKey, out var mem))
+                        {
+                            baseVol = AudioMath.PercentToAmplitude(mem.LastVolumePercent);
+                        }
+                    }
+                    catch (System.Exception swallowedEx4) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx4); }
+                    return Math.Clamp(baseVol + deltaLinear, 0.0f, 1.0f);
+                },
+                (_, current) => Math.Clamp(current + deltaLinear, 0.0f, 1.0f)
+            );
+
+            ScheduleAppMemorySave(groupKey, AudioMath.AmplitudeToPercent(newVol));
         }
 
         private void ScheduleAppMemorySave(string groupKey, int volumePercent)
@@ -550,24 +845,37 @@ namespace QuickAudioSwitcher.Core.Services
 
         public int OnSessionCreated(IAudioSessionControl newSession)
         {
-            if (newSession is IAudioSessionControl2 control2)
+            try
             {
-                if (control2.GetProcessId(out uint pid) == 0 && pid != 0)
+                if (_disposed || newSession == null) return AudioHResults.S_OK;
+
+                if (newSession is IAudioSessionControl2 control2)
                 {
-                    string? procName = ResolveProcessName((int)pid);
-                    if (!string.IsNullOrEmpty(procName) && _pendingVolumeMap.TryRemove(procName, out float targetVol))
+                    if (control2.GetProcessId(out uint pid) == 0 && pid != 0)
                     {
-                        if (newSession is ISimpleAudioVolume simpleVol)
+                        string? procName = ResolveProcessName((int)pid);
+                        if (!string.IsNullOrEmpty(procName) && _pendingVolumeMap.TryRemove(procName, out float targetVol))
                         {
-                            Guid eventContext = Guid.Empty;
-                            simpleVol.SetMasterVolume(targetVol, ref eventContext);
+                            if (newSession is ISimpleAudioVolume simpleVol)
+                            {
+                                Guid eventContext = Guid.Empty;
+                                int hr = simpleVol.SetMasterVolume(targetVol, ref eventContext);
+                                if (!AudioHResults.IsSuccess(hr))
+                                {
+                                    LogComFailure($"OnSessionCreated.SetMasterVolume({procName})", hr);
+                                }
+                            }
                         }
                     }
                 }
-            }
 
-            // Never block inside this COM callback (UnregisterSessionNotification waits for it to return).
-            QueueSessionRefresh();
+                // Never block inside this COM callback (UnregisterSessionNotification waits for it to return).
+                QueueSessionRefresh();
+            }
+            catch (Exception ex)
+            {
+                LogComException("OnSessionCreated", ex);
+            }
             return AudioHResults.S_OK;
         }
 
@@ -660,6 +968,15 @@ namespace QuickAudioSwitcher.Core.Services
             if (_disposed) return;
             _disposed = true;
 
+            try
+            {
+                _globalCts.Cancel();
+                _globalCts.Dispose();
+            }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+
+            _writeChannel.Writer.TryComplete();
+
             lock (_peakLock) { _peakUsers = 0; }
             StopPeakMonitoring();
 
@@ -669,19 +986,37 @@ namespace QuickAudioSwitcher.Core.Services
             _deviceService.DefaultDeviceChanged -= OnDefaultDeviceChanged;
             _deviceService.DevicesChanged -= OnDevicesChanged;
 
-            lock (_refreshLock)
+            // Unregister outside _refreshLock under _managerSwapLock so in-flight OnSessionCreated callbacks cannot deadlock.
+            lock (_managerSwapLock)
             {
-                if (_currentSessionManager != null)
+                IAudioSessionManager2? oldManager;
+                lock (_refreshLock)
                 {
-                    try { _currentSessionManager.UnregisterSessionNotification(this); } catch (System.Exception swallowedEx7) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx7); }
-                    Marshal.ReleaseComObject(_currentSessionManager);
+                    oldManager = _currentSessionManager;
                     _currentSessionManager = null;
                 }
 
+                if (oldManager != null)
+                {
+                    try { oldManager.UnregisterSessionNotification(this); } catch (System.Exception swallowedEx7) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx7); }
+                    try { Marshal.ReleaseComObject(oldManager); } catch (System.Exception releaseEx) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(releaseEx); }
+                }
+            }
+
+            lock (_refreshLock)
+            {
                 DisposeActiveGroups();
             }
 
-            Marshal.ReleaseComObject(_deviceEnumerator);
+            var enumerator = Interlocked.Exchange(ref _deviceEnumerator, null);
+            if (enumerator != null)
+            {
+                try
+                {
+                    Marshal.ReleaseComObject(enumerator);
+                }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            }
         }
 
         private sealed class SessionGroupHolder : IDisposable

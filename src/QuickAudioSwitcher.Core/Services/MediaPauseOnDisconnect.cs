@@ -64,10 +64,15 @@ namespace QuickAudioSwitcher.Core.Services
             bool gone;
             lock (_lock)
             {
+                var devices = _devices.GetActiveDevices(EDataFlow.eRender);
                 var active = new HashSet<string>(
-                    _devices.GetActiveDevices(EDataFlow.eRender).Select(d => d.Id), StringComparer.OrdinalIgnoreCase);
-                gone = _lastDefaultId != null && !active.Contains(_lastDefaultId);
-                _lastDefaultId = _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)?.Id;
+                    devices.Select(d => d.Id), StringComparer.OrdinalIgnoreCase);
+                // Guard C-2: when 0 active devices remain (all unplugged), still trigger pause once if we had a default,
+                // and clear _lastDefaultId so subsequent 0-device refreshes do not re-trigger.
+                gone = !string.IsNullOrEmpty(_lastDefaultId) && !active.Contains(_lastDefaultId);
+                _lastDefaultId = devices.Count > 0
+                    ? _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)?.Id
+                    : null;
             }
 
             if (!gone || !IsEnabled) return;

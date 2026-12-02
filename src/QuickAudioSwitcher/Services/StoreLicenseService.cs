@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -36,6 +37,7 @@ namespace QuickAudioSwitcher.Services
 
         private int _trialDurationDays = TrialLengthDays;
         private DateTime? _freeProEndsUtc;
+        private readonly Dictionary<string, int> _freeUsesUsed = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>The fixed day the free Pro programme ends for everyone.</summary>
         public DateTime? FreeProEndsUtc { get { lock (_lock) return _freeProEndsUtc; } }
@@ -165,10 +167,17 @@ namespace QuickAudioSwitcher.Services
                         _ = _settingsManager.SaveSettingsAsync(_settingsManager.CurrentSettings);
                     }
                 }
-                else if (_currentStatus != LicenseStatus.ProLifetime)
+
+                // Load persisted soft-Pro per-feature free usage counts.
+                if (license?.ProFeatureFreeUsesUsed != null)
                 {
-                    // Automatically activate the 3-day Pro trial on first launch.
-                    StartTrial();
+                    foreach (var kvp in license.ProFeatureFreeUsesUsed)
+                    {
+                        if (!string.IsNullOrWhiteSpace(kvp.Key) && kvp.Value > 0)
+                        {
+                            _freeUsesUsed[kvp.Key] = kvp.Value;
+                        }
+                    }
                 }
             }
             catch (Exception ex)
@@ -476,6 +485,82 @@ namespace QuickAudioSwitcher.Services
         public async Task<bool> RestorePurchasesAsync()
         {
             return await CheckLicenseAsync();
+        }
+
+        public int GetRemainingFreeUses(ProFeature feature)
+        {
+            lock (_lock)
+            {
+                if (IsPro) return ILicenseService.MaxFreeUsesPerFeature;
+                int used = GetFreeUsesUsedLocked(feature.ToString());
+                return Math.Max(0, ILicenseService.MaxFreeUsesPerFeature - used);
+            }
+        }
+
+        public bool TryConsumeFreeUse(ProFeature feature)
+        {
+            lock (_lock)
+            {
+                if (IsPro) return true;
+                string key = feature.ToString();
+                int used = GetFreeUsesUsedLocked(key);
+                if (used >= ILicenseService.MaxFreeUsesPerFeature)
+                {
+                    return false;
+                }
+
+                int next = used + 1;
+                _freeUsesUsed[key] = next;
+
+                if (_settingsManager != null)
+                {
+                    try
+                    {
+                        var settings = _settingsManager.CurrentSettings;
+                        settings.License.ProFeatureFreeUsesUsed ??= [];
+                        settings.License.ProFeatureFreeUsesUsed[key] = next;
+                        _ = _settingsManager.SaveSettingsAsync(settings);
+                    }
+                    catch (Exception ex)
+                    {
+                        DiagnosticLogger.Instance.LogError("[StoreLicenseService] Error saving soft Pro usage", ex);
+                    }
+                }
+
+                return true;
+            }
+        }
+
+        public bool CanUseFeature(ProFeature feature)
+        {
+            lock (_lock)
+            {
+                return IsPro || GetRemainingFreeUses(feature) > 0;
+            }
+        }
+
+        private int GetFreeUsesUsedLocked(string key)
+        {
+            if (_freeUsesUsed.TryGetValue(key, out int count))
+            {
+                return Math.Max(0, count);
+            }
+
+            var persisted = _settingsManager?.CurrentSettings.License.ProFeatureFreeUsesUsed;
+            if (persisted != null)
+            {
+                foreach (var kvp in persisted)
+                {
+                    if (string.Equals(kvp.Key, key, StringComparison.OrdinalIgnoreCase))
+                    {
+                        int val = Math.Max(0, kvp.Value);
+                        _freeUsesUsed[key] = val;
+                        return val;
+                    }
+                }
+            }
+
+            return 0;
         }
 
         private async void OnOfflineLicensesChanged(StoreContext sender, object args)

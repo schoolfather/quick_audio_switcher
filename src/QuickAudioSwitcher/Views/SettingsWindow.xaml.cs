@@ -61,8 +61,9 @@ namespace QuickAudioSwitcher.Views
             IAudioDeviceService deviceService,
             IProfileManager profileManager,
             IAutoSwitchRuleEngine ruleEngine,
-            ILicenseService? licenseService = null)
-            : this(new SettingsViewModel(settingsManager, deviceService, profileManager, ruleEngine, null, licenseService), licenseService)
+            ILicenseService? licenseService = null,
+            IGlobalHotkeyService? hotkeyService = null)
+            : this(new SettingsViewModel(settingsManager, deviceService, profileManager, ruleEngine, null, licenseService, hotkeyService), licenseService)
         {
         }
 
@@ -74,6 +75,13 @@ namespace QuickAudioSwitcher.Views
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
+            // H-16b: ForceClose (app exit) must NEVER block on an unsaved-changes modal dialog.
+            if (_forceClosing)
+            {
+                base.OnClosing(e);
+                return;
+            }
+
             if (ViewModel.HasChanges)
             {
                 var result = AppDialog.Show(

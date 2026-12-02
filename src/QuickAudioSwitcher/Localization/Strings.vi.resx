@@ -248,7 +248,7 @@ Chi tiết xem tại file log:
   <data name="Onboarding_IslandTipAltTitle" xml:space="preserve"><value>Giữ phím Alt để bấm xuyên qua tab trình duyệt</value></data>
   <data name="Onboarding_IslandTipDragDesc" xml:space="preserve"><value>Kéo thanh Đảo sang trái/phải dọc mép trên màn hình để đặt chỗ ưng ý. Chuột phải để ẩn tạm 5 giây, đồng bộ thiết bị hoặc đặt lại chính giữa.</value></data>
   <data name="Onboarding_IslandTipDragTitle" xml:space="preserve"><value>Kéo ngang đổi vị trí hoặc chuột phải để ẩn tạm</value></data>
-  <data name="Onboarding_IslandTitle" xml:space="preserve"><value>Khám phá Bloom Dynamic Island</value></data>
+  <data name="Onboarding_IslandTitle" xml:space="preserve"><value>Khám phá Dynamic Island</value></data>
   <data name="Onboarding_KeyCycle" xml:space="preserve"><value>Chuyển sang loa / tai nghe tiếp theo</value></data>
   <data name="Onboarding_KeyFlyout" xml:space="preserve"><value>Mở bảng điều khiển</value></data>
   <data name="Onboarding_KeyMic" xml:space="preserve"><value>Tắt / bật micro</value></data>
@@ -587,7 +587,9 @@ Bạn có muốn lưu các thay đổi này trước khi đóng không?</value><
   <data name="Settings_IslandChangeText" xml:space="preserve"><value>Hiện thiết bị phát hoặc thu mới, kể cả khi Windows hay app khác đổi.</value></data>
   <data name="Settings_IslandChangeTitle" xml:space="preserve"><value>Báo khi đổi thiết bị mặc định</value></data>
   <data name="Settings_IslandEdgeNotchText" xml:space="preserve"><value>Gắn Island sát mép trên màn hình với góc bo loe thay vì viên nổi.</value></data>
-  <data name="Settings_IslandEdgeNotchTitle" xml:space="preserve"><value>Kiểu tai thỏ bám sát mép trên (Bloom Notch)</value></data>
+  <data name="Settings_IslandMinimalTitle" xml:space="preserve"><value>Kiểu tối giản (đen tuyền)</value></data>
+  <data name="Settings_IslandMinimalText" xml:space="preserve"><value>Vỏ đen tuyền, vạch sóng trắng và đồng hồ đậm, không phủ kính màu.</value></data>
+  <data name="Settings_IslandEdgeNotchTitle" xml:space="preserve"><value>Kiểu tai thỏ bám sát mép trên</value></data>
   <data name="Settings_IslandMeterText" xml:space="preserve"><value>Một vạch mảnh dưới viên nghỉ chạy theo âm thanh đang phát. Tốn một chút CPU khi đang hiện.</value></data>
   <data name="Settings_IslandMeterTitle" xml:space="preserve"><value>Vạch nhấp nháy theo âm thanh</value></data>
   <data name="Settings_IslandMicText" xml:space="preserve"><value>Hiện chấm cam trên Island khi có app đang thu âm, để bạn luôn biết ai đang nghe.</value></data>
@@ -663,7 +665,7 @@ Bạn có muốn lưu các thay đổi này trước khi đóng không?</value><
   <data name="Settings_SafeFadeText" xml:space="preserve"><value>Chuyển từ loa sang tai nghe, âm thanh tăng dần trong khoảng 1,5 giây thay vì nổ ngay ở mức của loa. Bạn chạm vào âm lượng là nó dừng.</value></data>
   <data name="Settings_SafeFadeTitle" xml:space="preserve"><value>Tăng dần âm lượng khi chuyển sang tai nghe</value></data>
   <data name="Settings_SideEdgeLeft" xml:space="preserve"><value>Cạnh trái</value></data>
-  <data name="Settings_SideEdgeNotchText" xml:space="preserve"><value>Ghim thanh Bloom Edge Notch dọc theo cạnh trái hoặc phải màn hình để điều khiển âm thanh và nhạc nhanh.</value></data>
+  <data name="Settings_SideEdgeNotchText" xml:space="preserve"><value>Ghim thanh tai thỏ dọc theo cạnh trái hoặc phải màn hình để điều khiển âm thanh và nhạc nhanh.</value></data>
   <data name="Settings_SideEdgeNotchTitle" xml:space="preserve"><value>Notch cạnh màn hình (Side Edge)</value></data>
   <data name="Settings_SideEdgeRight" xml:space="preserve"><value>Cạnh phải</value></data>
   <data name="Settings_StreamDeckDescription" xml:space="preserve"><value>Điều khiển núm xoay âm lượng, tắt micro, cân bằng chat-mix và chuyển đổi thiết bị trực tiếp từ Elgato Stream Deck, Loupedeck hoặc bàn phím macro.</value></data>
@@ -705,11 +707,11 @@ Bạn có muốn lưu các thay đổi này trước khi đóng không?</value><
   <data name="StreamerHud_LockClickThrough" xml:space="preserve"><value>Khóa chế độ click-through</value></data>
   <data name="StreamerHud_ResetPosition" xml:space="preserve"><value>Đặt lại vị trí (Góc dưới phải)</value></data>
   <data name="StreamerHud_UnlockClickThrough" xml:space="preserve"><value>Mở khóa click-through (Giữ Ctrl để bấm)</value></data>
-  <data name="Support_Disclaimer" xml:space="preserve"><value>Khoản ủng hộ hoàn toàn tự nguyện nhằm khích lệ nhà phát triển độc lập, không mở khóa tính năng Pro. Bản quyền Pro được mua an toàn qua Microsoft Store.</value></data>
-  <data name="Support_PayPalBtn" xml:space="preserve"><value>Ủng hộ một ly cà phê qua PayPal</value></data>
-  <data name="Support_RateBtn" xml:space="preserve"><value>Đánh giá 5★ trên Microsoft Store</value></data>
+  <data name="Support_Disclaimer" xml:space="preserve"><value>Mỗi lượt đánh giá trên Microsoft Store đều giúp nhà phát triển độc lập. Bản Pro mở khóa toàn bộ tính năng nâng cao qua giao dịch một lần trên Microsoft Store.</value></data>
+  <data name="Support_RateBtn" xml:space="preserve"><value>Đánh giá trên Microsoft Store</value></data>
   <data name="Support_Subtitle" xml:space="preserve"><value>Quick Audio Switcher được phát triển độc lập bởi MTD Studio. Sự ủng hộ của bạn là động lực để app ngày càng hoàn thiện hơn!</value></data>
   <data name="Support_Title" xml:space="preserve"><value>Ủng hộ MTD Studio</value></data>
+  <data name="Support_UpgradeProBtn" xml:space="preserve"><value>Nâng cấp lên Pro</value></data>
   <data name="Theme_AdaptiveAlbum" xml:space="preserve"><value>Thích ứng ảnh bìa nhạc</value></data>
   <data name="Theme_CyberpunkNeon" xml:space="preserve"><value>Cyberpunk Neon</value></data>
   <data name="Theme_EmeraldMatrix" xml:space="preserve"><value>Ngọc lục bảo Matrix</value></data>
@@ -765,4 +767,104 @@ Bắt đầu dùng thử ngay?</value></data>
 Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
   <data name="VolMem_NoticeTitle" xml:space="preserve"><value>An toàn âm lượng</value></data>
   <data name="VolMem_TurnOff" xml:space="preserve"><value>Tắt</value></data>
+  <data name="Island_TabAudio" xml:space="preserve"><value>Âm thanh</value></data>
+  <data name="Island_TabControls" xml:space="preserve"><value>Điều khiển</value></data>
+  <data name="Island_TabCalendar" xml:space="preserve"><value>Lịch</value></data>
+  <data name="Island_TabMusic" xml:space="preserve"><value>Nhạc</value></data>
+  <data name="Island_Output" xml:space="preserve"><value>Thiết bị phát</value></data>
+  <data name="Island_Input" xml:space="preserve"><value>Micro</value></data>
+  <data name="Island_Back" xml:space="preserve"><value>Quay lại</value></data>
+  <data name="Island_Apps" xml:space="preserve"><value>Ứng dụng</value></data>
+  <data name="Island_MixAndBalance" xml:space="preserve"><value>Trộn âm &amp; L/R</value></data>
+  <data name="Island_ChatMix" xml:space="preserve"><value>Chat-Mix</value></data>
+  <data name="Island_AudioStudio" xml:space="preserve"><value>Audio Studio</value></data>
+  <data name="Island_OneClickProfiles" xml:space="preserve"><value>Hồ sơ 1 chạm</value></data>
+  <data name="Island_NoActiveApps" xml:space="preserve"><value>Không có ứng dụng nào đang phát</value></data>
+  <data name="Island_SwitchedToFormat" xml:space="preserve"><value>Đã chuyển sang {0}</value></data>
+  <data name="Pro_SoftUnlockMessageFormat" xml:space="preserve"><value>Mở khóa Pro để dùng không giới hạn {0}</value></data>
+  <data name="Pro_UnlockButton" xml:space="preserve"><value>Mở khóa Pro</value></data>
+  <data name="Pro_FreeTriesLeftFormat" xml:space="preserve"><value>Còn {0} lượt dùng thử miễn phí</value></data>
+  <data name="Pro_FeaturePerAppMixer" xml:space="preserve"><value>Trộn âm từng ứng dụng</value></data>
+  <data name="Pro_FeatureAutoSwitchProfiles" xml:space="preserve"><value>Tự động chuyển &amp; Hồ sơ</value></data>
+  <data name="Pro_FeatureAudioStudio" xml:space="preserve"><value>Audio Studio</value></data>
+  <data name="Prompt_StartupTitle" xml:space="preserve"><value>Khởi chạy Quick Audio Switcher cùng Windows?</value></data>
+  <data name="Prompt_StartupEnable" xml:space="preserve"><value>Bật</value></data>
+  <data name="Prompt_StartupNotNow" xml:space="preserve"><value>Để sau</value></data>
+  <data name="Prompt_RatingTitle" xml:space="preserve"><value>Thích Quick Audio Switcher? Đánh giá chúng tôi trên Microsoft Store</value></data>
+  <data name="Prompt_RatingRate" xml:space="preserve"><value>Đánh giá</value></data>
+  <data name="Prompt_RatingDismiss" xml:space="preserve"><value>Bỏ qua</value></data>
+  <data name="Onboarding_Step1Title" xml:space="preserve"><value>Chọn thiết bị âm thanh yêu thích</value></data>
+  <data name="Onboarding_Step1Subtitle" xml:space="preserve"><value>Đánh dấu sao loa hoặc tai nghe bạn hay chuyển đổi nhất.</value></data>
+  <data name="Onboarding_Step1Empty" xml:space="preserve"><value>Không tìm thấy thiết bị phát nào đang hoạt động.</value></data>
+  <data name="Onboarding_Step2Title" xml:space="preserve"><value>Đặt phím tắt chuyển nhanh</value></data>
+  <data name="Onboarding_Step2Subtitle" xml:space="preserve"><value>Nhấn phím tắt này bất cứ lúc nào để đổi nhanh thiết bị yêu thích — kể cả trong game toàn màn hình.</value></data>
+  <data name="Onboarding_Step2HotkeyLabel" xml:space="preserve"><value>Chuyển nhanh thiết bị phát yêu thích</value></data>
+  <data name="Onboarding_Step3Title" xml:space="preserve"><value>Làm quen với Dynamic Island</value></data>
+  <data name="Onboarding_Step3Subtitle" xml:space="preserve"><value>Di chuột hoặc nhấp vào thanh notch phía trên để đổi thiết bị, chỉnh âm lượng và điều khiển nhạc tại một nơi.</value></data>
+  <data name="Onboarding_Step3TryBtn" xml:space="preserve"><value>Thử mở rộng notch</value></data>
+  <data name="Onboarding_Finish" xml:space="preserve"><value>Hoàn tất</value></data>
+  <data name="Onboarding_StepIndicatorFormat" xml:space="preserve"><value>Bước {0} / {1}</value></data>
+  <data name="Island_ProPreviewChipFormat" xml:space="preserve"><value>Xem thử Pro · {0}s</value></data>
+  <data name="Onboarding_Step1OutputHeader" xml:space="preserve"><value>Thiết bị phát (Loa / Tai nghe)</value></data>
+  <data name="Onboarding_Step1InputHeader" xml:space="preserve"><value>Thiết bị thu (Micro)</value></data>
+  <data name="Onboarding_Step1EmptyInput" xml:space="preserve"><value>Không tìm thấy micro nào đang hoạt động.</value></data>
+  <data name="Onboarding_Step2ConflictWarning" xml:space="preserve"><value>Phím tắt này bị trùng với phím tắt khác hoặc phím tắt Windows. Hãy chọn tổ hợp khác.</value></data>
+  <data name="Onboarding_Step3FlyoutTitle" xml:space="preserve"><value>Bảng điều khiển nhanh (Flyout)</value></data>
+  <data name="Onboarding_Step3FlyoutTip" xml:space="preserve"><value>Nhấp vào biểu tượng khay hệ thống ở góc dưới bên phải hoặc nhấn Win + Alt + V bất cứ lúc nào để mở bộ trộn âm và Chat-Mix.</value></data>
+  <data name="Pro_FeatureChatMix" xml:space="preserve"><value>Chat-Mix</value></data>
+  <data name="Pro_ComparisonFreeHeader" xml:space="preserve"><value>Miễn phí mãi mãi</value></data>
+  <data name="Pro_ComparisonProHeader" xml:space="preserve"><value>Pro (Mở khóa một lần)</value></data>
+  <data name="Pro_FreeItem1" xml:space="preserve"><value>Thanh Dynamic Island &amp; chuyển thiết bị nhanh</value></data>
+  <data name="Pro_FreeItem2" xml:space="preserve"><value>Phím tắt đổi thiết bị yêu thích &amp; tắt micro</value></data>
+  <data name="Pro_FreeItem3" xml:space="preserve"><value>3 lượt dùng thử Chat-Mix, Mixer từng app &amp; Audio Studio</value></data>
+  <data name="Pro_ProItem1" xml:space="preserve"><value>Mixer từng ứng dụng, định tuyến &amp; Chat-Mix không giới hạn</value></data>
+  <data name="Pro_ProItem2" xml:space="preserve"><value>Hồ sơ tự động chuyển, Audio Studio &amp; chống chiếm loa</value></data>
+  <data name="Pro_ProItem3" xml:space="preserve"><value>4 giao diện nổi Pro, Stream Deck &amp; Local API</value></data>
+  <data name="Hotkey_ConflictTooltip" xml:space="preserve"><value>Phím tắt này đang được dùng bởi ứng dụng khác hoặc Windows.</value></data>
+  <data name="Hotkey_ConflictBannerFormat" xml:space="preserve"><value>Phát hiện {0} xung đột phím tắt — mở mục Phím tắt để xử lý</value></data>
+  <data name="Hotkey_ConflictTrayTooltipFormat" xml:space="preserve"><value>⚠ {0} xung đột phím tắt — kiểm tra Cài đặt → Phím tắt</value></data>
+  <data name="Hotkey_ConflictTraySingleFormat" xml:space="preserve"><value>⚠ Xung đột phím tắt: {0}</value></data>
+  <data name="Osd_SwitchFailedFormat" xml:space="preserve"><value>Không thể chuyển sang {0}</value></data>
+  <data name="Osd_SafeVolumeCappedFormat" xml:space="preserve"><value>Đã giới hạn âm lượng ở {0}% (trước đó {1}%)</value></data>
+  <data name="Osd_Undo" xml:space="preserve"><value>Hoàn tác</value></data>
+  <data name="Flyout_NoOutputDevices" xml:space="preserve"><value>Chưa có thiết bị phát nào kết nối</value></data>
+  <data name="Flyout_NoInputDevices" xml:space="preserve"><value>Chưa có micro nào kết nối</value></data>
+  <data name="Flyout_LoadingDevices" xml:space="preserve"><value>Đang tải thiết bị âm thanh...</value></data>
+  <data name="Flyout_OpenSoundSettings" xml:space="preserve"><value>Mở Cài đặt Âm thanh Windows</value></data>
+  <data name="Startup_DisabledByUserHint" xml:space="preserve"><value>Tự khởi động đã bị tắt trong Cài đặt Windows hoặc Task Manager.</value></data>
+  <data name="Startup_DisabledByPolicyHint" xml:space="preserve"><value>Tự khởi động bị khóa bởi chính sách tổ chức của bạn.</value></data>
+  <data name="Startup_OpenWindowsStartup" xml:space="preserve"><value>Mở Ứng dụng Khởi động Windows</value></data>
+  <data name="Diag_CreateBundle" xml:space="preserve"><value>Tạo gói chẩn đoán</value></data>
+  <data name="Diag_IncludeSettings" xml:space="preserve"><value>Kèm cài đặt đã ẩn dữ liệu nhạy cảm (settings.json)</value></data>
+  <data name="Diag_IncludeLogs" xml:space="preserve"><value>Kèm nhật ký chẩn đoán gần đây</value></data>
+  <data name="Diag_CreatedSuccess" xml:space="preserve"><value>Đã lưu gói chẩn đoán tại {0}</value></data>
+  <data name="Diag_OpenFolder" xml:space="preserve"><value>Mở thư mục</value></data>
+  <data name="Diag_CopySupport" xml:space="preserve"><value>Sao chép thông tin hỗ trợ</value></data>
+  <data name="SafeVol_SectionTitle" xml:space="preserve"><value>Giới hạn âm lượng an toàn</value></data>
+  <data name="SafeVol_Enable" xml:space="preserve"><value>Bảo vệ tai bằng cách hạ mức âm lượng vọt cao khi kết nối thiết bị</value></data>
+  <data name="SafeVol_CapPercent" xml:space="preserve"><value>Mức giới hạn âm lượng tối đa</value></data>
+  <data name="SafeVol_BtNote" xml:space="preserve"><value>Áp dụng cho thiết bị Bluetooth và USB khi kết nối lại lớn hơn mức giới hạn.</value></data>
+  <data name="FormatBadge_ProHint" xml:space="preserve"><value>Pro: xem tần số lấy mẫu &amp; độ sâu bit trực tiếp</value></data>
+  <data name="FormatBadge_AlwaysShow" xml:space="preserve"><value>Luôn hiển thị huy hiệu định dạng âm thanh trên mỗi thiết bị</value></data>
+  <data name="SideNotch_MuteTooltip" xml:space="preserve"><value>Tắt / Bật tiếng</value></data>
+  <data name="SideNotch_MicMuteTooltip" xml:space="preserve"><value>Tắt / Bật tiếng Micro</value></data>
+  <data name="SideNotch_QuickSwapTooltip" xml:space="preserve"><value>Chuyển nhanh thiết bị phát</value></data>
+  <data name="SideNotch_MixerToggleTooltip" xml:space="preserve"><value>Bộ trộn ứng dụng &amp; Chat-Mix</value></data>
+  <data name="SideNotch_MixerHeader" xml:space="preserve"><value>MIXER</value></data>
+  <data name="SideNotch_NoActiveApps" xml:space="preserve"><value>Không có ứng dụng nào đang phát</value></data>
+  <data name="SideNotch_MutedShort" xml:space="preserve"><value>TẮT</value></data>
+  <data name="SideNotch_AppMuteTooltipFormat" xml:space="preserve"><value>{0} (nhấn để tắt tiếng)</value></data>
+  <data name="SpectrumDock_Live" xml:space="preserve"><value>LIVE</value></data>
+  <data name="SpectrumDock_Muted" xml:space="preserve"><value>TẮT</value></data>
+  <data name="SpectrumDock_MicMuteTooltip" xml:space="preserve"><value>Tắt / Bật tiếng Micro</value></data>
+  <data name="SpectrumDock_OpenFlyoutTooltip" xml:space="preserve"><value>Nhấn để mở Bảng điều khiển nhanh</value></data>
+  <data name="SpectrumDock_OutputTooltip" xml:space="preserve"><value>Chuột trái: Đổi thiết bị phát · Chuột phải: Tắt tiếng · Cuộn: Âm lượng</value></data>
+  <data name="Island_SystemVolumeLabel" xml:space="preserve"><value>Hệ thống</value></data>
+  <data name="Island_AudioCompactHint" xml:space="preserve"><value>Nhấn lại Audio để xem tất cả thiết bị</value></data>
+  <data name="Island_AudioShowDetails" xml:space="preserve"><value>Tất cả thiết bị</value></data>
+  <data name="Island_AudioHideDetails" xml:space="preserve"><value>Thu gọn</value></data>
+  <data name="Island_TabShowDetails" xml:space="preserve"><value>Bấm lần nữa để xem chi tiết</value></data>
+  <data name="Island_TabHideDetails" xml:space="preserve"><value>Bấm lần nữa để quay lại</value></data>
+  <data name="Island_AudioMoreMenu" xml:space="preserve"><value>Tùy chọn âm thanh</value></data>
+  <data name="Island_FavoriteTooltip" xml:space="preserve"><value>Ghim lên thanh chọn nhanh</value></data>
 </root>

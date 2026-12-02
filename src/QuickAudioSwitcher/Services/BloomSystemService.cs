@@ -215,18 +215,30 @@ namespace QuickAudioSwitcher.Services
             }
         }
 
+        private static void ReleaseComObjectSafe(object? comObj)
+        {
+            if (comObj != null && Marshal.IsComObject(comObj))
+            {
+                try { Marshal.ReleaseComObject(comObj); }
+                catch { }
+            }
+        }
+
         private static bool TryReadWmiBrightness(out int brightness)
         {
             brightness = _cachedBrightness;
+            object? locator = null;
+            object? scope = null;
+            object? items = null;
             try
             {
                 Type? locatorType = Type.GetTypeFromProgID("WbemScripting.SWbemLocator");
                 if (locatorType == null) return false;
 
-                object? locator = Activator.CreateInstance(locatorType);
+                locator = Activator.CreateInstance(locatorType);
                 if (locator == null) return false;
 
-                object? scope = locatorType.InvokeMember(
+                scope = locatorType.InvokeMember(
                     "ConnectServer",
                     BindingFlags.InvokeMethod,
                     null,
@@ -234,7 +246,7 @@ namespace QuickAudioSwitcher.Services
                     new object[] { ".", @"root\WMI" });
                 if (scope == null) return false;
 
-                object? items = scope.GetType().InvokeMember(
+                items = scope.GetType().InvokeMember(
                     "ExecQuery",
                     BindingFlags.InvokeMethod,
                     null,
@@ -245,16 +257,23 @@ namespace QuickAudioSwitcher.Services
                 {
                     foreach (object item in enumerable)
                     {
-                        object? val = item.GetType().InvokeMember(
-                            "CurrentBrightness",
-                            BindingFlags.GetProperty,
-                            null,
-                            item,
-                            null);
-                        if (val != null)
+                        try
                         {
-                            brightness = Math.Clamp(Convert.ToInt32(val), 0, 100);
-                            return true;
+                            object? val = item.GetType().InvokeMember(
+                                "CurrentBrightness",
+                                BindingFlags.GetProperty,
+                                null,
+                                item,
+                                null);
+                            if (val != null)
+                            {
+                                brightness = Math.Clamp(Convert.ToInt32(val), 0, 100);
+                                return true;
+                            }
+                        }
+                        finally
+                        {
+                            ReleaseComObjectSafe(item);
                         }
                     }
                 }
@@ -263,20 +282,29 @@ namespace QuickAudioSwitcher.Services
             {
                 // Desktop monitors without WMI brightness support fall back to DDC/CI
             }
+            finally
+            {
+                ReleaseComObjectSafe(items);
+                ReleaseComObjectSafe(scope);
+                ReleaseComObjectSafe(locator);
+            }
             return false;
         }
 
         private static bool TrySetWmiBrightness(int percent)
         {
+            object? locator = null;
+            object? scope = null;
+            object? items = null;
             try
             {
                 Type? locatorType = Type.GetTypeFromProgID("WbemScripting.SWbemLocator");
                 if (locatorType == null) return false;
 
-                object? locator = Activator.CreateInstance(locatorType);
+                locator = Activator.CreateInstance(locatorType);
                 if (locator == null) return false;
 
-                object? scope = locatorType.InvokeMember(
+                scope = locatorType.InvokeMember(
                     "ConnectServer",
                     BindingFlags.InvokeMethod,
                     null,
@@ -284,7 +312,7 @@ namespace QuickAudioSwitcher.Services
                     new object[] { ".", @"root\WMI" });
                 if (scope == null) return false;
 
-                object? items = scope.GetType().InvokeMember(
+                items = scope.GetType().InvokeMember(
                     "ExecQuery",
                     BindingFlags.InvokeMethod,
                     null,
@@ -295,19 +323,32 @@ namespace QuickAudioSwitcher.Services
                 {
                     foreach (object item in enumerable)
                     {
-                        item.GetType().InvokeMember(
-                            "WmiSetBrightness",
-                            BindingFlags.InvokeMethod,
-                            null,
-                            item,
-                            new object[] { (int)1, (int)Math.Clamp(percent, 0, 100) });
-                        return true;
+                        try
+                        {
+                            item.GetType().InvokeMember(
+                                "WmiSetBrightness",
+                                BindingFlags.InvokeMethod,
+                                null,
+                                item,
+                                new object[] { (int)1, (int)Math.Clamp(percent, 0, 100) });
+                            return true;
+                        }
+                        finally
+                        {
+                            ReleaseComObjectSafe(item);
+                        }
                     }
                 }
             }
             catch
             {
                 // Desktop monitors without WMI brightness support fall back to DDC/CI
+            }
+            finally
+            {
+                ReleaseComObjectSafe(items);
+                ReleaseComObjectSafe(scope);
+                ReleaseComObjectSafe(locator);
             }
             return false;
         }

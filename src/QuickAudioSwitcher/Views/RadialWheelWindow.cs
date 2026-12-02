@@ -9,6 +9,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Services;
 
 namespace QuickAudioSwitcher.Views
 {
@@ -32,6 +33,7 @@ namespace QuickAudioSwitcher.Views
         private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
         private readonly DateTime _openedAt = DateTime.UtcNow;
         private POINT _center;
+        private nint _targetMonitor;
         private RadialAction _hover = RadialAction.None;
         private bool _done;
 
@@ -99,15 +101,31 @@ namespace QuickAudioSwitcher.Views
 
         private static SolidColorBrush Brush(string hex) => (SolidColorBrush)new BrushConverter().ConvertFrom(hex)!;
 
-        /// <summary>Opens centred on the pointer without stealing focus.</summary>
+        /// <summary>Opens centred on the pointer without stealing focus (resolves cursor monitor + DPI before Show).</summary>
         public void ShowAtPointer()
         {
             GetCursorPos(out _center);
+            _targetMonitor = MonitorPlacementHelper.GetMonitorFromCursor();
+            var mon = MonitorPlacementHelper.GetMonitorInfo(_targetMonitor);
+            Left = _center.X / mon.ScaleX - Size / 2.0;
+            Top = _center.Y / mon.ScaleY - Size / 2.0;
             Show();
-            var dpi = VisualTreeHelper.GetDpi(this);
-            Left = _center.X / dpi.DpiScaleX - Size / 2;
-            Top = _center.Y / dpi.DpiScaleY - Size / 2;
+            Reanchor();
             _timer.Start();
+        }
+
+        public void Reanchor()
+        {
+            nint hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == 0) return;
+            nint hMon = _targetMonitor != 0 ? _targetMonitor : MonitorPlacementHelper.GetMonitorFromCursor();
+            MonitorPlacementHelper.PlaceWindowCenteredOnCursor(hwnd, hMon, _center.X, _center.Y, Size, Size, keepSize: true, noActivate: true);
+        }
+
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+        {
+            base.OnDpiChanged(oldDpi, newDpi);
+            Reanchor();
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -117,6 +135,7 @@ namespace QuickAudioSwitcher.Views
             int ex = Win32Native.GetWindowLong(hwnd, Win32Native.GWL_EXSTYLE);
             Win32Native.SetWindowLong(hwnd, Win32Native.GWL_EXSTYLE,
                 ex | Win32Native.WS_EX_TOPMOST | Win32Native.WS_EX_TOOLWINDOW | Win32Native.WS_EX_NOACTIVATE);
+            Reanchor();
         }
 
         private void Tick()

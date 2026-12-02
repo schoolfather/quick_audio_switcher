@@ -142,6 +142,9 @@ namespace QuickAudioSwitcher.Core.Interop
 
         public static readonly PROPERTYKEY PKEY_Device_ContainerId =
             new(new Guid("8C7FCFE0-1922-475C-82BE-395F16946B49"), 2);
+
+        public static readonly PROPERTYKEY PKEY_AudioEngine_DeviceFormat =
+            new(new Guid("F19F064D-082C-4E27-BC73-6882A1BB8E4C"), 0);
     }
 
     [StructLayout(LayoutKind.Explicit)]
@@ -156,15 +159,29 @@ namespace QuickAudioSwitcher.Core.Interop
         [FieldOffset(8)] public uint uintVal;
         [FieldOffset(8)] public long longVal;
         [FieldOffset(8)] public ulong ulongVal;
+        [FieldOffset(8)] public uint blobSize;
+        [FieldOffset(16)] public IntPtr blobData;
 
         public const ushort VT_EMPTY = 0;
         public const ushort VT_LPWSTR = 31;
+        public const ushort VT_BLOB = 65;
 
         public string? GetString()
         {
             if (vt == VT_LPWSTR && pwszVal != IntPtr.Zero)
             {
                 return Marshal.PtrToStringUni(pwszVal);
+            }
+            return null;
+        }
+
+        public byte[]? GetBlob()
+        {
+            if (vt == VT_BLOB && blobSize > 0 && blobSize <= 4096 && blobData != IntPtr.Zero)
+            {
+                byte[] buffer = new byte[blobSize];
+                Marshal.Copy(blobData, buffer, 0, (int)blobSize);
+                return buffer;
             }
             return null;
         }

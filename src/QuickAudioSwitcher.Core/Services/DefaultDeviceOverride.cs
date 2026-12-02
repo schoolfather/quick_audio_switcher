@@ -32,8 +32,19 @@ public sealed class DefaultDeviceOverride(IAudioDeviceService devices)
             if (previous != null) _endpoints[(flow, role)] = (previous, target);
         }
 
-        devices.SetDefaultDevice(target, includeMultimedia ? ERole.eMultimedia : ERole.eConsole);
-        if (includeCommunications) devices.SetDefaultDevice(target, ERole.eCommunications);
+        if (flow == EDataFlow.eRender && includeMultimedia)
+        {
+            DeviceSwitch.SetOutput(devices, target, includeCommunications);
+        }
+        else if (flow == EDataFlow.eCapture && includeCommunications)
+        {
+            DeviceSwitch.SetInput(devices, target);
+        }
+        else
+        {
+            DeviceSwitch.SetRoleDirect(devices, target, includeMultimedia ? ERole.eMultimedia : ERole.eConsole);
+            if (includeCommunications) DeviceSwitch.SetRoleDirect(devices, target, ERole.eCommunications);
+        }
     }
 
     public void Restore(bool requireAllChanges = false)
@@ -49,16 +60,16 @@ public sealed class DefaultDeviceOverride(IAudioDeviceService devices)
                 IsAvailable(flow, console))
             {
                 var keepConsole = CanRestore(flow, ERole.eConsole, out var oldConsole) ? oldConsole : console;
-                devices.SetDefaultDevice(media, ERole.eMultimedia);
-                if (!SameDevice(media, keepConsole)) devices.SetDefaultDevice(keepConsole, ERole.eConsole);
+                DeviceSwitch.SetRoleDirect(devices, media, ERole.eMultimedia);
+                if (!SameDevice(media, keepConsole)) DeviceSwitch.SetRoleDirect(devices, keepConsole, ERole.eConsole);
             }
             else if (CanRestore(flow, ERole.eConsole, out var oldConsole))
             {
-                devices.SetDefaultDevice(oldConsole, ERole.eConsole);
+                DeviceSwitch.SetRoleDirect(devices, oldConsole, ERole.eConsole);
             }
 
             if (CanRestore(flow, ERole.eCommunications, out var comms))
-                devices.SetDefaultDevice(comms, ERole.eCommunications);
+                DeviceSwitch.SetRoleDirect(devices, comms, ERole.eCommunications);
         }
 
         _endpoints.Clear();

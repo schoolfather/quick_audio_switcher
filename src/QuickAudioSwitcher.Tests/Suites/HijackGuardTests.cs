@@ -770,6 +770,12 @@ namespace QuickAudioSwitcher.Tests.Suites
                 int hr = service.OnDefaultDeviceChanged(EDataFlow.eRender, ERole.eMultimedia, controllerId);
 
                 Assert.AreEqual(AudioHResults.S_OK, hr);
+                // OnDefaultDeviceChanged dispatches guard work off the WASAPI RPC callback thread.
+                var sw = Stopwatch.StartNew();
+                while (!tracker.HandleDefaultChangedCalled && sw.ElapsedMilliseconds < 2000)
+                {
+                    System.Threading.Thread.Sleep(10);
+                }
                 Assert.IsTrue(tracker.HandleDefaultChangedCalled, "Guard.HandleDefaultDeviceChanged must be called from AudioDeviceService");
                 Assert.AreEqual(controllerId, tracker.LastNewDeviceId, "Guard received correct newDeviceId");
             }
@@ -936,6 +942,12 @@ namespace QuickAudioSwitcher.Tests.Suites
                 int hr = service.OnDefaultDeviceChanged(EDataFlow.eCapture, ERole.eCommunications, btMicId);
 
                 Assert.AreEqual(AudioHResults.S_OK, hr);
+                // Event fan-out is dispatched asynchronously off the WASAPI RPC callback thread.
+                var sw = Stopwatch.StartNew();
+                while (!defaultChangedFired && sw.ElapsedMilliseconds < 2000)
+                {
+                    System.Threading.Thread.Sleep(10);
+                }
                 Assert.IsFalse(tracker.MitigateCalled, "MitigateBluetoothHfp must NOT be called on deliberate user selection");
                 Assert.IsTrue(defaultChangedFired, "DefaultDeviceChanged event should fire for deliberate selection");
             }

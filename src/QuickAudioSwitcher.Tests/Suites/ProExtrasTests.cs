@@ -70,11 +70,11 @@ namespace QuickAudioSwitcher.Tests.Suites
             registry.Add("Test_P63_DeviceChangeDetector_PlugUnplugDefault", Test_DeviceChanges);
             registry.Add("Test_P64_IslandSettings_DefaultsLimitsAndPersistence", Test_IslandSettings);
             registry.Add("Test_P65_DeviceNames_DuplicatesGetNumbers", Test_DeviceNames);
-            registry.Add("Test_P66_BloomEdgeContour_GeometryAndRimBrush", Test_BloomEdgeContour);
+            registry.Add("Test_P66_IslandEdgeContour_GeometryAndRimBrush", Test_IslandEdgeContour);
             registry.Add("Test_P66_IslandEdgeNotch_SettingsPersistenceAndFreeLicense", Test_IslandEdgeNotchAndFreeLicense);
             registry.Add("Test_P67_BloomSystemService_TelemetryBrightnessTimerAndFullscreen", Test_BloomSystemServiceAndFullscreen);
             registry.Add("Test_P68_BloomSystemService_WifiNetworksBluetoothAndCoalescedBrightness", Test_BloomWifiBluetoothAndBrightness);
-            registry.Add("Test_P69_BloomEdgeContour_VerticalGeometryAndHorizontalRimBrush", Test_BloomVerticalEdgeContour);
+            registry.Add("Test_P69_IslandEdgeContour_VerticalGeometryAndHorizontalRimBrush", Test_IslandVerticalEdgeContour);
             registry.Add("Test_P69_ProSurfaces_SettingsPersistenceAndProGating", Test_ProSurfacesSettingsAndGating);
             registry.Add("Test_V3401_CallAutopilot_AutoPauseAndAutoResume", Test_CallAutopilot_AutoPauseAndResume);
             registry.Add("Test_V3401_SoloFocus_MuteOthersAndRestore", Test_SoloFocus_MuteAndRestore);
@@ -82,7 +82,7 @@ namespace QuickAudioSwitcher.Tests.Suites
             registry.Add("Test_V3401_StereoBalance_GetSetAndClamp", Test_StereoBalance_GetSetAndClamp);
             registry.Add("Test_V3401_IslandThemeEngine_FiveThemesAndAdaptiveAlbum", Test_IslandThemeEngine_FiveThemes);
             registry.Add("Test_V3401_DynamicIsland_OpenOnHoverAndAccentThemePersistence", Test_DynamicIsland_OpenOnHoverPersistence);
-            registry.Add("Test_V3404_BloomEdgeContour_LiquidGlassBrushes", Test_BloomEdgeContour_LiquidGlassBrushes);
+            registry.Add("Test_V3404_IslandEdgeContour_LiquidGlassBrushes", Test_IslandEdgeContour_LiquidGlassBrushes);
             registry.Add("Test_V3404_IslandThemeEngine_VisualizerGradientBrush", Test_IslandThemeEngine_VisualizerGradientBrush);
         }
 
@@ -1388,19 +1388,19 @@ namespace QuickAudioSwitcher.Tests.Suites
             mlock.Dispose();
         }
 
-        private static void Test_BloomEdgeContour()
+        private static void Test_IslandEdgeContour()
         {
-            var flared = QuickAudioSwitcher.Views.BloomEdgeContour.BuildGeometry(220, 34, 17, flares: true);
+            var flared = QuickAudioSwitcher.Views.IslandEdgeContour.BuildGeometry(220, 34, 17, flares: true);
             Assert.IsTrue(flared != null, "Flared contour geometry must not be null");
             Assert.IsTrue(flared!.IsFrozen, "Flared contour geometry must be frozen");
             Assert.IsFalse(flared.IsEmpty(), "Flared contour geometry must be non-empty");
             var flaredBounds = flared.Bounds;
-            Assert.IsTrue(flaredBounds.Width >= 220 + 25.9 && flaredBounds.Width <= 220 + 26.1,
-                $"Expected flared width ~246, got {flaredBounds.Width}");
+            Assert.IsTrue(Math.Abs(flaredBounds.Width - (220 + 2 * QuickAudioSwitcher.Views.IslandEdgeContour.FlareWidth)) < 0.1,
+                $"Expected flared width ~240, got {flaredBounds.Width}");
             Assert.IsTrue(flaredBounds.Height >= 33.9 && flaredBounds.Height <= 34.1,
                 $"Expected flared height ~34, got {flaredBounds.Height}");
 
-            var pill = QuickAudioSwitcher.Views.BloomEdgeContour.BuildGeometry(220, 34, 17, flares: false);
+            var pill = QuickAudioSwitcher.Views.IslandEdgeContour.BuildGeometry(220, 34, 17, flares: false);
             Assert.IsTrue(pill != null, "Rounded pill geometry must not be null");
             Assert.IsTrue(pill!.IsFrozen, "Rounded pill geometry must be frozen");
             Assert.IsFalse(pill.IsEmpty(), "Rounded pill geometry must be non-empty");
@@ -1410,7 +1410,7 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.IsTrue(pillBounds.Height >= 33.9 && pillBounds.Height <= 34.1,
                 $"Expected pill height ~34, got {pillBounds.Height}");
 
-            var rim = QuickAudioSwitcher.Views.BloomEdgeContour.CreateRimBrush();
+            var rim = QuickAudioSwitcher.Views.IslandEdgeContour.CreateRimBrush();
             Assert.IsTrue(rim != null, "Rim brush must not be null");
             Assert.IsTrue(rim!.IsFrozen, "Rim brush must be frozen");
             Assert.AreEqual(3, rim.GradientStops.Count, "Rim brush should have top/mid/bottom stops");
@@ -1422,7 +1422,7 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.IsTrue(defaults.Enabled, "Enabled defaults to true");
             Assert.IsTrue(defaults.UseEdgeNotchStyle, "UseEdgeNotchStyle defaults to true");
             Assert.AreEqual(6, defaults.TopOffsetDip, "TopOffsetDip defaults to 6");
-            Assert.AreEqual("Media", defaults.DefaultExpandedTab, "DefaultExpandedTab defaults to Media");
+            Assert.AreEqual("Devices", defaults.DefaultExpandedTab, "DefaultExpandedTab defaults to Devices (Audio)");
             Assert.AreEqual("fixed", defaults.NotchMode, "NotchMode defaults to fixed");
             Assert.AreEqual("classic", defaults.MediaLayout, "MediaLayout defaults to classic");
             Assert.IsTrue(defaults.AmbienceGlowEnabled, "AmbienceGlowEnabled defaults to true");
@@ -1464,17 +1464,17 @@ namespace QuickAudioSwitcher.Tests.Suites
                     enabledSettings.DynamicIsland.Enabled = true;
 
                     var winFree = new QuickAudioSwitcher.Views.DynamicIslandWindow(enabledSettings, freeLicense);
-                    isActiveFreeWhenEnabled = winFree.IsActive;
+                    isActiveFreeWhenEnabled = winFree.IsIslandEnabled;
                     winFree.Close();
 
                     var winPro = new QuickAudioSwitcher.Views.DynamicIslandWindow(enabledSettings, proLicense);
-                    isActiveProWhenEnabled = winPro.IsActive;
+                    isActiveProWhenEnabled = winPro.IsIslandEnabled;
                     winPro.Close();
 
                     var disabledSettings = new AppSettings();
                     disabledSettings.DynamicIsland.Enabled = false;
                     var winDisabled = new QuickAudioSwitcher.Views.DynamicIslandWindow(disabledSettings, freeLicense);
-                    isActiveWhenDisabled = winDisabled.IsActive;
+                    isActiveWhenDisabled = winDisabled.IsIslandEnabled;
                     winDisabled.Close();
                 }
                 catch (Exception ex)
@@ -1544,29 +1544,29 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.AreEqual(72, QuickAudioSwitcher.Services.BloomSystemService.GetBrightness(), "SetBrightness(72) restores cached brightness to 72");
         }
 
-        private static void Test_BloomVerticalEdgeContour()
+        private static void Test_IslandVerticalEdgeContour()
         {
-            var leftFlared = QuickAudioSwitcher.Views.BloomEdgeContour.BuildVerticalEdgeGeometry(58, 220, 18, leftEdge: true, flares: true);
+            var leftFlared = QuickAudioSwitcher.Views.IslandEdgeContour.BuildVerticalEdgeGeometry(58, 220, 18, leftEdge: true, flares: true);
             Assert.IsTrue(leftFlared != null, "Left flared vertical geometry must not be null");
             Assert.IsTrue(leftFlared!.IsFrozen, "Left flared vertical geometry must be frozen");
             Assert.IsFalse(leftFlared.IsEmpty(), "Left flared vertical geometry must be non-empty");
             var leftFlaredBounds = leftFlared.Bounds;
             Assert.IsTrue(leftFlaredBounds.Width >= 57.9 && leftFlaredBounds.Width <= 58.1,
                 $"Expected left flared width ~58, got {leftFlaredBounds.Width}");
-            Assert.IsTrue(leftFlaredBounds.Height >= 245.9 && leftFlaredBounds.Height <= 246.1,
-                $"Expected left flared height ~246, got {leftFlaredBounds.Height}");
+            Assert.IsTrue(Math.Abs(leftFlaredBounds.Height - (220 + 2 * QuickAudioSwitcher.Views.IslandEdgeContour.FlareWidth)) < 0.1,
+                $"Expected left flared height ~240, got {leftFlaredBounds.Height}");
 
-            var rightFlared = QuickAudioSwitcher.Views.BloomEdgeContour.BuildVerticalEdgeGeometry(58, 220, 18, leftEdge: false, flares: true);
+            var rightFlared = QuickAudioSwitcher.Views.IslandEdgeContour.BuildVerticalEdgeGeometry(58, 220, 18, leftEdge: false, flares: true);
             Assert.IsTrue(rightFlared != null, "Right flared vertical geometry must not be null");
             Assert.IsTrue(rightFlared!.IsFrozen, "Right flared vertical geometry must be frozen");
             Assert.IsFalse(rightFlared.IsEmpty(), "Right flared vertical geometry must be non-empty");
             var rightFlaredBounds = rightFlared.Bounds;
             Assert.IsTrue(rightFlaredBounds.Width >= 57.9 && rightFlaredBounds.Width <= 58.1,
                 $"Expected right flared width ~58, got {rightFlaredBounds.Width}");
-            Assert.IsTrue(rightFlaredBounds.Height >= 245.9 && rightFlaredBounds.Height <= 246.1,
-                $"Expected right flared height ~246, got {rightFlaredBounds.Height}");
+            Assert.IsTrue(Math.Abs(rightFlaredBounds.Height - (220 + 2 * QuickAudioSwitcher.Views.IslandEdgeContour.FlareWidth)) < 0.1,
+                $"Expected right flared height ~240, got {rightFlaredBounds.Height}");
 
-            var leftNoFlares = QuickAudioSwitcher.Views.BloomEdgeContour.BuildVerticalEdgeGeometry(58, 220, 18, leftEdge: true, flares: false);
+            var leftNoFlares = QuickAudioSwitcher.Views.IslandEdgeContour.BuildVerticalEdgeGeometry(58, 220, 18, leftEdge: true, flares: false);
             Assert.IsTrue(leftNoFlares != null, "Left non-flared vertical geometry must not be null");
             Assert.IsTrue(leftNoFlares!.IsFrozen, "Left non-flared vertical geometry must be frozen");
             Assert.IsFalse(leftNoFlares.IsEmpty(), "Left non-flared vertical geometry must be non-empty");
@@ -1576,7 +1576,7 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.IsTrue(leftNoFlaresBounds.Height >= 219.9 && leftNoFlaresBounds.Height <= 220.1,
                 $"Expected left pill height ~220, got {leftNoFlaresBounds.Height}");
 
-            var rightNoFlares = QuickAudioSwitcher.Views.BloomEdgeContour.BuildVerticalEdgeGeometry(58, 220, 18, leftEdge: false, flares: false);
+            var rightNoFlares = QuickAudioSwitcher.Views.IslandEdgeContour.BuildVerticalEdgeGeometry(58, 220, 18, leftEdge: false, flares: false);
             Assert.IsTrue(rightNoFlares != null, "Right non-flared vertical geometry must not be null");
             Assert.IsTrue(rightNoFlares!.IsFrozen, "Right non-flared vertical geometry must be frozen");
             Assert.IsFalse(rightNoFlares.IsEmpty(), "Right non-flared vertical geometry must be non-empty");
@@ -1586,14 +1586,14 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.IsTrue(rightNoFlaresBounds.Height >= 219.9 && rightNoFlaresBounds.Height <= 220.1,
                 $"Expected right pill height ~220, got {rightNoFlaresBounds.Height}");
 
-            var leftRim = QuickAudioSwitcher.Views.BloomEdgeContour.CreateHorizontalRimBrush(leftEdge: true);
+            var leftRim = QuickAudioSwitcher.Views.IslandEdgeContour.CreateHorizontalRimBrush(leftEdge: true);
             Assert.IsTrue(leftRim != null, "Left horizontal rim brush must not be null");
             Assert.IsTrue(leftRim!.IsFrozen, "Left horizontal rim brush must be frozen");
             Assert.AreEqual(3, leftRim.GradientStops.Count, "Left horizontal rim brush should have 3 stops");
             Assert.AreEqual(0.0, leftRim.StartPoint.X, "Left rim starts at screen edge x=0");
             Assert.AreEqual(1.0, leftRim.EndPoint.X, "Left rim ends at outer edge x=1");
 
-            var rightRim = QuickAudioSwitcher.Views.BloomEdgeContour.CreateHorizontalRimBrush(leftEdge: false);
+            var rightRim = QuickAudioSwitcher.Views.IslandEdgeContour.CreateHorizontalRimBrush(leftEdge: false);
             Assert.IsTrue(rightRim != null, "Right horizontal rim brush must not be null");
             Assert.IsTrue(rightRim!.IsFrozen, "Right horizontal rim brush must be frozen");
             Assert.AreEqual(3, rightRim.GradientStops.Count, "Right horizontal rim brush should have 3 stops");
@@ -1653,7 +1653,7 @@ namespace QuickAudioSwitcher.Tests.Suites
 
             freeMgr.StartLivePreview(TimeSpan.FromSeconds(10));
             Assert.IsTrue(freeMgr.IsPreviewActive, "StartLivePreview sets IsPreviewActive to true");
-            Assert.IsTrue(freeMgr.CanShowProSurfaces, "CanShowProSurfaces becomes true during active live preview");
+            Assert.IsFalse(freeMgr.CanShowProSurfaces, "CanShowProSurfaces stays false during live preview so standalone Pro windows do not spawn");
 
             freeMgr.StopLivePreview();
             Assert.IsFalse(freeMgr.IsPreviewActive, "StopLivePreview resets IsPreviewActive to false");
@@ -1949,11 +1949,11 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.AreEqual("CyberpunkNeon", reloaded.AccentTheme, "AccentTheme must persist across save/load");
         }
 
-        private static void Test_BloomEdgeContour_LiquidGlassBrushes()
+        private static void Test_IslandEdgeContour_LiquidGlassBrushes()
         {
             var accent = System.Windows.Media.Color.FromRgb(0x4C, 0xC2, 0xFF);
 
-            var smoked = QuickAudioSwitcher.Views.BloomEdgeContour.CreateSmokedGlassFillBrush(accent);
+            var smoked = QuickAudioSwitcher.Views.IslandEdgeContour.CreateSmokedGlassFillBrush(accent);
             Assert.IsTrue(smoked != null, "CreateSmokedGlassFillBrush must return a non-null LinearGradientBrush");
             Assert.IsTrue(smoked!.IsFrozen, "CreateSmokedGlassFillBrush must return a frozen brush");
             Assert.AreEqual(3, smoked.GradientStops.Count, "Smoked glass fill brush must have 3 vertical stops");
@@ -1961,14 +1961,14 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.AreEqual(0xEB, smoked.GradientStops[1].Color.A, "Smoked glass mid stop alpha must be 0xEB");
             Assert.AreEqual(0xF0, smoked.GradientStops[2].Color.A, "Smoked glass bottom stop alpha must be 0xF0");
 
-            var lens = QuickAudioSwitcher.Views.BloomEdgeContour.CreateLiquidLensBrush(accent);
+            var lens = QuickAudioSwitcher.Views.IslandEdgeContour.CreateLiquidLensBrush(accent);
             Assert.IsTrue(lens != null, "CreateLiquidLensBrush must return a non-null LinearGradientBrush");
             Assert.IsTrue(lens!.IsFrozen, "CreateLiquidLensBrush must return a frozen brush");
             Assert.AreEqual(2, lens.GradientStops.Count, "Liquid lens brush must have 2 vertical stops");
             Assert.AreEqual(0x44, lens.GradientStops[0].Color.A, "Liquid lens top stop alpha must be 0x44");
             Assert.AreEqual(0x1E, lens.GradientStops[1].Color.A, "Liquid lens bottom stop alpha must be 0x1E");
 
-            var lensBorder = QuickAudioSwitcher.Views.BloomEdgeContour.CreateLiquidLensBorderBrush(accent);
+            var lensBorder = QuickAudioSwitcher.Views.IslandEdgeContour.CreateLiquidLensBorderBrush(accent);
             Assert.IsTrue(lensBorder != null, "CreateLiquidLensBorderBrush must return a non-null LinearGradientBrush");
             Assert.IsTrue(lensBorder!.IsFrozen, "CreateLiquidLensBorderBrush must return a frozen brush");
             Assert.AreEqual(2, lensBorder.GradientStops.Count, "Liquid lens border brush must have 2 vertical stops");

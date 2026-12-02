@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,6 +22,11 @@ public class GlobalHotkeyService : IGlobalHotkeyService
     public const int HOTKEY_RADIAL_WHEEL_ID = 1008;
     public const int HOTKEY_ISLAND_SWITCH_ID = 1009;
     public const int HOTKEY_GAME_CHAT_ID = 1010;
+    public const int HOTKEY_PROFILE_BASE_ID = 0x4000;
+    private const int HOTKEY_TEST_ID = 0x7FFE;
+
+    private const uint WM_APP_REBIND = 0x8001;
+    private const uint WM_APP_WORK = 0x8002;
 
     public const string HOTKEY_NAME_FLYOUT = "OpenFlyout";
     public const string HOTKEY_NAME_CYCLE_PLAYBACK = "CyclePlayback";
@@ -32,13 +37,17 @@ public class GlobalHotkeyService : IGlobalHotkeyService
     public const string HOTKEY_NAME_COMMAND_PALETTE = "CommandPalette";
     public const string HOTKEY_NAME_RADIAL_WHEEL = "RadialWheel";
     public const string HOTKEY_NAME_ISLAND_SWITCH = "IslandQuickSwitch";
+    public const string HOTKEY_NAME_GAME_CHAT = "GameChatPriority";
 
     private readonly object _syncLock = new();
     private readonly ConcurrentDictionary<string, bool> _registeredHotkeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, HotkeyStatus> _hotkeyDetails = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<int, string> _profileHotkeyIds = new();
+    private readonly ConcurrentQueue<Action> _pumpWorkQueue = new();
     private readonly ManualResetEventSlim _initSignal = new(false);
 
     private HotkeysSettings _settings;
+    private IReadOnlyList<AudioProfile> _profiles = Array.Empty<AudioProfile>();
     private Thread? _messageThread;
     private nint _messageHwnd = nint.Zero;
     private Win32Native.WndProcDelegate? _wndProcDelegate;
@@ -56,6 +65,8 @@ public class GlobalHotkeyService : IGlobalHotkeyService
     public event EventHandler? RadialWheelShortcutTriggered;
     public event EventHandler? IslandSwitchShortcutTriggered;
     public event EventHandler? GameChatPriorityShortcutTriggered;
+    public event EventHandler<IReadOnlyList<HotkeyStatus>>? HotkeysRebound;
+    public event EventHandler<string>? ProfileHotkeyTriggered;
 
     public IReadOnlyDictionary<string, bool> RegisteredHotkeys => _registeredHotkeys;
     public IReadOnlyDictionary<string, HotkeyStatus> HotkeyDetails => _hotkeyDetails;
@@ -80,7 +91,9 @@ public class GlobalHotkeyService : IGlobalHotkeyService
             {
                 _isExternalHwnd = true;
                 _messageHwnd = windowHandle;
-                return RegisterAllInternal();
+                bool ok = RegisterAllInternal();
+                RaiseHotkeysRebound();
+                return ok;
             }
 
             _initSignal.Reset();
@@ -123,8 +136,8 @@ public class GlobalHotkeyService : IGlobalHotkeyService
             nint.Zero);
 
         RegisterAllInternal();
-
         _initSignal.Set();
+        RaiseHotkeysRebound();
 
         while (Win32Native.GetMessage(out var msg, nint.Zero, 0, 0))
         {
@@ -151,6 +164,37 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         if (msg == Win32Native.WM_HOTKEY)
         {
             DispatchHotkey((int)wParam);
+            return nint.Zero;
+        }
+
+        if (msg == WM_APP_REBIND)
+        {
+            try
+            {
+                lock (_syncLock)
+                {
+                    if (!_disposed && _messageHwnd != nint.Zero)
+                    {
+                        UnregisterAllInternal();
+                        RegisterAllInternal();
+                    }
+                }
+                RaiseHotkeysRebound();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[GlobalHotkeyService] WM_APP_REBIND failed", ex);
+            }
+            return nint.Zero;
+        }
+
+        if (msg == WM_APP_WORK)
+        {
+            while (_pumpWorkQueue.TryDequeue(out var action))
+            {
+                try { action(); }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogError("[GlobalHotkeyService] Pump work failed", ex); }
+            }
             return nint.Zero;
         }
 
@@ -186,6 +230,12 @@ public class GlobalHotkeyService : IGlobalHotkeyService
 
     private void DispatchHotkey(int id)
     {
+        if (id >= HOTKEY_PROFILE_BASE_ID && _profileHotkeyIds.TryGetValue(id, out var profileId))
+        {
+            Task.Run(() => ProfileHotkeyTriggered?.Invoke(this, profileId));
+            return;
+        }
+
         switch (id)
         {
             case HOTKEY_FLYOUT_ID:
@@ -234,72 +284,79 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         if (_messageHwnd == nint.Zero)
             return false;
 
+        _hotkeyDetails.Clear();
+        _registeredHotkeys.Clear();
+        _profileHotkeyIds.Clear();
+
         bool allOk = true;
 
         allOk &= RegisterSingleHotkey(HOTKEY_NAME_FLYOUT, HOTKEY_FLYOUT_ID, _settings.OpenFlyout);
         allOk &= RegisterSingleHotkey(HOTKEY_NAME_CYCLE_PLAYBACK, HOTKEY_CYCLE_PLAYBACK_ID, _settings.CycleOutputDevices);
         allOk &= RegisterSingleHotkey(HOTKEY_NAME_CYCLE_CAPTURE, HOTKEY_CYCLE_CAPTURE_ID, _settings.CycleInputDevices);
         allOk &= RegisterSingleHotkey(HOTKEY_NAME_MIC_MUTE, HOTKEY_MIC_MUTE_ID, _settings.ToggleGlobalMicMute);
-        if (_settings.SwapPreviousPlayback != null)
-        {
-            // Optional hotkey: a conflict with another app must not mark the core hotkeys as failed.
-            RegisterSingleHotkey(HOTKEY_NAME_SWAP_PLAYBACK, HOTKEY_SWAP_PLAYBACK_ID, _settings.SwapPreviousPlayback);
-        }
-        if (_settings.FocusMode != null)
-        {
-            RegisterSingleHotkey(HOTKEY_NAME_FOCUS_MODE, HOTKEY_FOCUS_MODE_ID, _settings.FocusMode);
-        }
-        if (_settings.CommandPalette != null)
-        {
-            RegisterSingleHotkey(HOTKEY_NAME_COMMAND_PALETTE, HOTKEY_COMMAND_PALETTE_ID, _settings.CommandPalette);
-        }
-        if (_settings.RadialWheel != null)
-        {
-            RegisterSingleHotkey(HOTKEY_NAME_RADIAL_WHEEL, HOTKEY_RADIAL_WHEEL_ID, _settings.RadialWheel);
-        }
-        if (_settings.IslandQuickSwitch != null)
-        {
-            RegisterSingleHotkey(HOTKEY_NAME_ISLAND_SWITCH, HOTKEY_ISLAND_SWITCH_ID, _settings.IslandQuickSwitch);
-        }
 
-        if (_settings.GameChatPriority != null)
-            RegisterSingleHotkey("GameChatPriority", HOTKEY_GAME_CHAT_ID, _settings.GameChatPriority);
+        // Secondary hotkeys: always record HotkeyStatus even if null/disabled/conflicted
+        RegisterSingleHotkey(HOTKEY_NAME_SWAP_PLAYBACK, HOTKEY_SWAP_PLAYBACK_ID, _settings.SwapPreviousPlayback);
+        RegisterSingleHotkey(HOTKEY_NAME_FOCUS_MODE, HOTKEY_FOCUS_MODE_ID, _settings.FocusMode);
+        RegisterSingleHotkey(HOTKEY_NAME_COMMAND_PALETTE, HOTKEY_COMMAND_PALETTE_ID, _settings.CommandPalette);
+        RegisterSingleHotkey(HOTKEY_NAME_RADIAL_WHEEL, HOTKEY_RADIAL_WHEEL_ID, _settings.RadialWheel);
+        RegisterSingleHotkey(HOTKEY_NAME_ISLAND_SWITCH, HOTKEY_ISLAND_SWITCH_ID, _settings.IslandQuickSwitch);
+        RegisterSingleHotkey(HOTKEY_NAME_GAME_CHAT, HOTKEY_GAME_CHAT_ID, _settings.GameChatPriority);
+
+        // AudioProfile hotkeys (ID range 0x4000+)
+        int nextProfileId = HOTKEY_PROFILE_BASE_ID;
+        foreach (var profile in _profiles)
+        {
+            if (profile?.Hotkey == null || string.IsNullOrWhiteSpace(profile.Hotkey.Key)) continue;
+            int id = nextProfileId++;
+            string name = $"Profile:{profile.Id}";
+            if (RegisterSingleHotkey(name, id, profile.Hotkey))
+            {
+                _profileHotkeyIds[id] = profile.Id;
+            }
+        }
 
         return allOk;
     }
 
-    private bool RegisterSingleHotkey(string name, int id, HotkeyBinding binding)
+    private bool RegisterSingleHotkey(string name, int id, HotkeyBinding? binding)
     {
-        string comboStr = FormatBinding(binding);
-
-        if (!binding.Enabled)
+        if (binding == null)
         {
             _registeredHotkeys[name] = false;
-            _hotkeyDetails[name] = new HotkeyStatus(name, comboStr, false, 0, "Disabled in settings");
+            _hotkeyDetails[name] = new HotkeyStatus(name, "", false, 0, "Not set", null, Enabled: false);
+            return false;
+        }
+
+        string comboStr = FormatBinding(binding);
+
+        if (!binding.Enabled || string.IsNullOrWhiteSpace(binding.Key))
+        {
+            _registeredHotkeys[name] = false;
+            _hotkeyDetails[name] = new HotkeyStatus(name, comboStr, false, 0, "Disabled in settings", binding, Enabled: false);
             return false;
         }
 
         if (!TryParseBinding(binding, out uint modifiers, out uint vk))
         {
             _registeredHotkeys[name] = false;
-            _hotkeyDetails[name] = new HotkeyStatus(name, comboStr, false, 87, "Invalid key combination");
+            _hotkeyDetails[name] = new HotkeyStatus(name, comboStr, false, 87, "Invalid key combination", binding, Enabled: true);
             return false;
         }
 
-        // Unregister first if previously registered
         Win32Native.UnregisterHotKey(_messageHwnd, id);
 
         bool success = Win32Native.RegisterHotKey(_messageHwnd, id, modifiers, vk);
         if (success)
         {
             _registeredHotkeys[name] = true;
-            _hotkeyDetails[name] = new HotkeyStatus(name, comboStr, true, 0, null);
+            _hotkeyDetails[name] = new HotkeyStatus(name, comboStr, true, 0, null, binding, Enabled: true);
             return true;
         }
 
         int lastError = Marshal.GetLastWin32Error();
         _registeredHotkeys[name] = false;
-        _hotkeyDetails[name] = new HotkeyStatus(name, comboStr, false, lastError, $"Failed to register hotkey '{comboStr}' (Error {lastError})");
+        _hotkeyDetails[name] = new HotkeyStatus(name, comboStr, false, lastError, $"Failed to register hotkey '{comboStr}' (Error {lastError})", binding, Enabled: true);
         return false;
     }
 
@@ -327,23 +384,131 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_ISLAND_SWITCH_ID);
         Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_GAME_CHAT_ID);
 
+        foreach (int profileHotkeyId in _profileHotkeyIds.Keys)
+        {
+            Win32Native.UnregisterHotKey(_messageHwnd, profileHotkeyId);
+        }
+        _profileHotkeyIds.Clear();
+
         foreach (var key in _registeredHotkeys.Keys)
         {
             _registeredHotkeys[key] = false;
         }
     }
 
-    public void Rebind(HotkeysSettings settings)
+    public void Rebind(HotkeysSettings settings) => Rebind(settings, null);
+
+    public void Rebind(HotkeysSettings settings, IReadOnlyList<AudioProfile>? profiles)
     {
+        nint hwndToNotify = nint.Zero;
+        bool isExternal;
+
         lock (_syncLock)
         {
+            if (_disposed) return;
             _settings = settings ?? new HotkeysSettings();
+            if (profiles != null)
+            {
+                _profiles = profiles.ToList();
+            }
             PopulateInitialStatuses();
-            if (_messageHwnd != nint.Zero)
+            hwndToNotify = _messageHwnd;
+            isExternal = _isExternalHwnd;
+
+            if (hwndToNotify != nint.Zero && isExternal)
             {
                 UnregisterAllInternal();
                 RegisterAllInternal();
             }
+        }
+
+        if (hwndToNotify != nint.Zero)
+        {
+            if (!isExternal)
+            {
+                // Marshal onto the QAS-Hotkey-Pump thread that owns _messageHwnd (C-4)
+                Win32Native.PostMessage(hwndToNotify, WM_APP_REBIND, 0, 0);
+            }
+            else
+            {
+                RaiseHotkeysRebound();
+            }
+        }
+        else
+        {
+            RaiseHotkeysRebound();
+        }
+    }
+
+    public Task<int> TestRegisterHotkeyAsync(HotkeyBinding binding, CancellationToken ct = default)
+    {
+        if (binding == null || string.IsNullOrWhiteSpace(binding.Key))
+            return Task.FromResult(87);
+
+        if (!TryParseBinding(binding, out uint modifiers, out uint vk))
+            return Task.FromResult(87);
+
+        nint hwnd;
+        bool isExternal;
+        lock (_syncLock)
+        {
+            if (_disposed) return Task.FromResult(0);
+            hwnd = _messageHwnd;
+            isExternal = _isExternalHwnd;
+        }
+
+        if (hwnd != nint.Zero && !isExternal)
+        {
+            var tcs = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var reg = ct.Register(() => tcs.TrySetCanceled(ct));
+            _pumpWorkQueue.Enqueue(() =>
+            {
+                try
+                {
+                    if (Win32Native.RegisterHotKey(hwnd, HOTKEY_TEST_ID, modifiers, vk))
+                    {
+                        Win32Native.UnregisterHotKey(hwnd, HOTKEY_TEST_ID);
+                        tcs.TrySetResult(0);
+                    }
+                    else
+                    {
+                        tcs.TrySetResult(Marshal.GetLastWin32Error());
+                    }
+                }
+                catch
+                {
+                    tcs.TrySetResult(1409);
+                }
+            });
+            Win32Native.PostMessage(hwnd, WM_APP_WORK, 0, 0);
+            return tcs.Task;
+        }
+
+        return Task.Run(() =>
+        {
+            if (Win32Native.RegisterHotKey(nint.Zero, HOTKEY_TEST_ID, modifiers, vk))
+            {
+                Win32Native.UnregisterHotKey(nint.Zero, HOTKEY_TEST_ID);
+                return 0;
+            }
+            return Marshal.GetLastWin32Error();
+        }, ct);
+    }
+
+    private void RaiseHotkeysRebound()
+    {
+        try
+        {
+            var snapshot = _hotkeyDetails.Values.ToList();
+            Task.Run(() =>
+            {
+                try { HotkeysRebound?.Invoke(this, snapshot); }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogError("[GlobalHotkeyService] HotkeysRebound subscriber error", ex); }
+            });
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogger.Instance.LogSwallowed(ex);
         }
     }
 
@@ -353,106 +518,38 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         SetInitialStatus(HOTKEY_NAME_CYCLE_PLAYBACK, _settings.CycleOutputDevices);
         SetInitialStatus(HOTKEY_NAME_CYCLE_CAPTURE, _settings.CycleInputDevices);
         SetInitialStatus(HOTKEY_NAME_MIC_MUTE, _settings.ToggleGlobalMicMute);
-        if (_settings.SwapPreviousPlayback != null) SetInitialStatus(HOTKEY_NAME_SWAP_PLAYBACK, _settings.SwapPreviousPlayback);
-        if (_settings.FocusMode != null) SetInitialStatus(HOTKEY_NAME_FOCUS_MODE, _settings.FocusMode);
-        if (_settings.CommandPalette != null) SetInitialStatus(HOTKEY_NAME_COMMAND_PALETTE, _settings.CommandPalette);
-        if (_settings.RadialWheel != null) SetInitialStatus(HOTKEY_NAME_RADIAL_WHEEL, _settings.RadialWheel);
-        if (_settings.GameChatPriority != null) SetInitialStatus("GameChatPriority", _settings.GameChatPriority);
-        if (_settings.IslandQuickSwitch != null) SetInitialStatus(HOTKEY_NAME_ISLAND_SWITCH, _settings.IslandQuickSwitch);
+        SetInitialStatus(HOTKEY_NAME_SWAP_PLAYBACK, _settings.SwapPreviousPlayback);
+        SetInitialStatus(HOTKEY_NAME_FOCUS_MODE, _settings.FocusMode);
+        SetInitialStatus(HOTKEY_NAME_COMMAND_PALETTE, _settings.CommandPalette);
+        SetInitialStatus(HOTKEY_NAME_RADIAL_WHEEL, _settings.RadialWheel);
+        SetInitialStatus(HOTKEY_NAME_GAME_CHAT, _settings.GameChatPriority);
+        SetInitialStatus(HOTKEY_NAME_ISLAND_SWITCH, _settings.IslandQuickSwitch);
     }
 
-    private void SetInitialStatus(string name, HotkeyBinding binding)
+    private void SetInitialStatus(string name, HotkeyBinding? binding)
     {
-        string comboStr = FormatBinding(binding);
-        if (!binding.Enabled)
+        if (binding == null)
         {
             _registeredHotkeys[name] = false;
-            _hotkeyDetails[name] = new HotkeyStatus(name, comboStr, false, 0, "Disabled in settings");
+            _hotkeyDetails[name] = new HotkeyStatus(name, "", false, 0, "Not set", null, Enabled: false);
+            return;
+        }
+
+        string comboStr = FormatBinding(binding);
+        if (!binding.Enabled || string.IsNullOrWhiteSpace(binding.Key))
+        {
+            _registeredHotkeys[name] = false;
+            _hotkeyDetails[name] = new HotkeyStatus(name, comboStr, false, 0, "Disabled in settings", binding, Enabled: false);
         }
         else
         {
             _registeredHotkeys[name] = false;
-            _hotkeyDetails[name] = new HotkeyStatus(name, comboStr, false, 0, "Not registered");
+            _hotkeyDetails[name] = new HotkeyStatus(name, comboStr, false, 0, "Not registered", binding, Enabled: true);
         }
     }
 
     public static bool TryParseBinding(HotkeyBinding binding, out uint modifiers, out uint vk)
-    {
-        modifiers = Win32Native.MOD_NOREPEAT; // Mandatory to avoid repeat key strobing
-        vk = 0;
-
-        if (binding.Modifiers != null)
-        {
-            foreach (var mod in binding.Modifiers)
-            {
-                if (string.Equals(mod, "Win", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(mod, "Windows", StringComparison.OrdinalIgnoreCase))
-                {
-                    modifiers |= Win32Native.MOD_WIN;
-                }
-                else if (string.Equals(mod, "Alt", StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(mod, "Menu", StringComparison.OrdinalIgnoreCase))
-                {
-                    modifiers |= Win32Native.MOD_ALT;
-                }
-                else if (string.Equals(mod, "Ctrl", StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(mod, "Control", StringComparison.OrdinalIgnoreCase))
-                {
-                    modifiers |= Win32Native.MOD_CONTROL;
-                }
-                else if (string.Equals(mod, "Shift", StringComparison.OrdinalIgnoreCase))
-                {
-                    modifiers |= Win32Native.MOD_SHIFT;
-                }
-            }
-        }
-
-        if (string.IsNullOrWhiteSpace(binding.Key))
-            return false;
-
-        string key = binding.Key.Trim();
-
-        if (key.Length == 1)
-        {
-            char c = char.ToUpperInvariant(key[0]);
-            if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
-            {
-                vk = c;
-                return true;
-            }
-        }
-
-        if (key.StartsWith("F", StringComparison.OrdinalIgnoreCase) &&
-            int.TryParse(key.Substring(1), out int fNum) && fNum >= 1 && fNum <= 24)
-        {
-            vk = (uint)(0x70 + (fNum - 1));
-            return true;
-        }
-
-        vk = key.ToUpperInvariant() switch
-        {
-            "SPACE" => 0x20,
-            "ESC" or "ESCAPE" => 0x1B,
-            "ENTER" or "RETURN" => 0x0D,
-            "TAB" => 0x09,
-            "BACK" or "BACKSPACE" => 0x08,
-            "PAUSE" => 0x13,
-            "CAPS" or "CAPSLOCK" or "CAPITAL" => 0x14,
-            "PAGEUP" => 0x21,
-            "PAGEDOWN" or "NEXT" => 0x22,
-            "END" => 0x23,
-            "HOME" => 0x24,
-            "LEFT" => 0x25,
-            "UP" => 0x26,
-            "RIGHT" => 0x27,
-            "DOWN" => 0x28,
-            "INSERT" => 0x2D,
-            "DELETE" => 0x2E,
-            _ => 0
-        };
-
-        return vk != 0;
-    }
+        => VirtualKeyMap.TryParseBinding(binding, out modifiers, out vk);
 
     private static string FormatBinding(HotkeyBinding binding)
     {

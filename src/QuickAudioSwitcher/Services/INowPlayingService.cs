@@ -12,6 +12,13 @@ namespace QuickAudioSwitcher.Services
         bool IsPlaying,
         bool IsSelected);
 
+    public enum MediaRepeatMode
+    {
+        None = 0,
+        Track = 1,
+        List = 2
+    }
+
     /// <summary>What the system media session (Spotify, browser, YouTube Music...) is playing right now.</summary>
     /// <param name="Art">Album art / thumbnail as an encoded image (PNG/JPEG), when the app provides one.</param>
     /// <param name="Duration">Track length; zero when unknown (live streams).</param>
@@ -27,7 +34,13 @@ namespace QuickAudioSwitcher.Services
         TimeSpan Duration = default,
         TimeSpan Position = default,
         DateTime PositionAtUtc = default,
-        bool CanSeek = false)
+        bool CanSeek = false,
+        bool CanPlayPause = true,
+        bool CanShuffle = false,
+        bool IsShuffleActive = false,
+        bool CanRepeat = false,
+        MediaRepeatMode RepeatMode = MediaRepeatMode.None,
+        string SourceAppId = "")
     {
         /// <summary>The play position right now (extrapolated while playing, clamped to the track length).</summary>
         public TimeSpan PositionNow(DateTime utcNow)
@@ -59,9 +72,12 @@ namespace QuickAudioSwitcher.Services
         void CycleSession() { }
 
         Task StartAsync();
+        Task RefreshNowAsync() => Task.CompletedTask;
         Task TogglePlayPauseAsync();
         Task NextAsync();
         Task PreviousAsync();
+        Task ToggleShuffleAsync() => Task.CompletedTask;
+        Task CycleRepeatAsync() => Task.CompletedTask;
 
         /// <summary>Jumps to a position in the current track (only when <see cref="NowPlayingInfo.CanSeek"/>).</summary>
         Task SeekAsync(TimeSpan position);

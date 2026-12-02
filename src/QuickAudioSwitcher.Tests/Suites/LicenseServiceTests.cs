@@ -173,19 +173,29 @@ namespace QuickAudioSwitcher.Tests.Suites
 
         private void Test_StoreLicenseService_AutoTrialOnFirstLaunch()
         {
+            // New installs use the Soft Pro paywall (3 free uses per ProFeature) instead of auto-starting a 3-day full trial.
             string freshDir = Path.Combine(Path.GetTempPath(), "qas_lic_auto_" + Guid.NewGuid().ToString("N"));
             var freshMgr = new SettingsManager(freshDir);
             var svc = new StoreLicenseService(settingsManager: freshMgr);
 
-            Assert.IsTrue(svc.IsTrialStarted, "Auto-trial must be started automatically on first launch");
-            Assert.IsTrue(svc.IsTrialActive, "Auto-trial must be active on first launch");
-            Assert.IsFalse(svc.IsTrialExpired, "Auto-trial must not be expired on first launch");
-            Assert.IsTrue(svc.IsPro, "IsPro must be true during auto-activated 3-day trial");
-            Assert.AreEqual(LicenseStatus.TrialActive, svc.CurrentStatus, "Status must be TrialActive after auto-trial");
-            Assert.AreEqual(3, svc.DaysRemainingInTrial, "Auto-trial must have 3 days remaining");
-            Assert.IsFalse(svc.StartTrial(), "Cannot start trial again after auto-activation");
-            Assert.IsTrue(freshMgr.CurrentSettings.License.IsTrialStarted, "Auto-trial state must persist in settings");
-            Assert.AreEqual(3, freshMgr.CurrentSettings.License.TrialDurationDays, "Auto-trial duration must be 3 days");
+            Assert.IsFalse(svc.IsTrialStarted, "New installs must not auto-start the 3-day full Pro trial");
+            Assert.IsFalse(svc.IsTrialActive, "New installs must not have an active full Pro trial");
+            Assert.IsFalse(svc.IsPro, "New installs start on Free tier with soft Pro feature tries");
+            Assert.AreEqual(LicenseStatus.Free, svc.CurrentStatus, "Status must be Free on fresh install");
+            Assert.AreEqual(ILicenseService.MaxFreeUsesPerFeature, svc.GetRemainingFreeUses(ProFeature.PerAppMixer));
+
+            // Existing users with an active 3-day trial keep their active trial intact.
+            string activeDir = Path.Combine(Path.GetTempPath(), "qas_lic_act_" + Guid.NewGuid().ToString("N"));
+            var activeMgr = new SettingsManager(activeDir);
+            activeMgr.CurrentSettings.License.IsTrialStarted = true;
+            activeMgr.CurrentSettings.License.TrialStartDateUtc = DateTime.UtcNow.AddDays(-1);
+            activeMgr.CurrentSettings.License.TrialDurationDays = 3;
+
+            var activeSvc = new StoreLicenseService(settingsManager: activeMgr);
+            Assert.IsTrue(activeSvc.IsTrialStarted, "Existing active trial must remain started");
+            Assert.IsTrue(activeSvc.IsTrialActive, "Existing active trial must remain active");
+            Assert.IsTrue(activeSvc.IsPro, "Existing active trial must still grant Pro");
+            Assert.AreEqual(LicenseStatus.TrialActive, activeSvc.CurrentStatus, "Status must be TrialActive for existing trial");
 
             // Expired 3-day trial (started 4 days ago) must end cleanly and not re-activate
             string expiredDir = Path.Combine(Path.GetTempPath(), "qas_lic_exp_" + Guid.NewGuid().ToString("N"));

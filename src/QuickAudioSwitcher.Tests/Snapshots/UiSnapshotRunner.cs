@@ -123,6 +123,9 @@ namespace QuickAudioSwitcher.Tests.Snapshots
                 ["island-mic"] = () => CreateIsland(null, micApp: "zoom.exe"),
                 ["island-compact-mic"] = () => CreateIsland(null, playing: true, micApp: "zoom.exe"),
                 ["island-battery"] = () => CreateIsland(i => i.ShowDeviceSwitch("WH-1000XM5", true, 80)),
+                ["island-rest-minimal"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); }, style: "minimal"),
+                ["island-compact-minimal"] = () => CreateIsland(null, playing: true, style: "minimal"),
+                ["island-panel-minimal"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, style: "minimal"),
                 ["island-rest"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); }),
                 ["island-peek"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPeek(); }),
                 ["island-panel"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }),
@@ -283,10 +286,11 @@ namespace QuickAudioSwitcher.Tests.Snapshots
             return ms.ToArray();
         }
 
-        private static Window CreateIsland(Action<DynamicIslandWindow>? show, bool playing = false, string? micApp = null)
+        private static Window CreateIsland(Action<DynamicIslandWindow>? show, bool playing = false, string? micApp = null, string style = "glass")
         {
             var settings = new AppSettings();
             settings.DynamicIsland.Enabled = true;
+            settings.DynamicIsland.VisualStyle = style;
             var nowPlaying = new Mocks.MockNowPlayingService();
             // Set before the window exists so no queued change notification can override the state we pose below.
             if (playing)

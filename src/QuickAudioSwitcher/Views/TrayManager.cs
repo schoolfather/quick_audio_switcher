@@ -1,11 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Hardcodet.Wpf.TaskbarNotification;
+using Microsoft.Win32;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
@@ -16,6 +22,9 @@ namespace QuickAudioSwitcher.Views
 {
     public class TrayManager : IDisposable
     {
+        private const int WM_SETTINGCHANGE = 0x001A;
+        private const int MaxTooltipLength = 127;
+
         private readonly TaskbarIcon _trayIcon;
         private readonly FlyoutWindow _flyout;
         private readonly IAudioDeviceService _deviceService;
@@ -23,13 +32,20 @@ namespace QuickAudioSwitcher.Views
         private readonly AppSettings _settings;
         private readonly IProfileManager? _profileManager;
         private readonly MenuItem _profilesMenuItem;
+        private readonly MenuItem _hotkeyConflictItem = new() { Visibility = Visibility.Collapsed };
+        private readonly Separator _hotkeyConflictSep = new() { Visibility = Visibility.Collapsed };
 
         private Icon? _currentDynamicIcon;
         private int _lastRenderedVolume = -1;
         private bool _lastRenderedMasterMute;
         private bool _lastRenderedMicMute;
+        private bool _lastRenderedConflict;
+        private bool _lastRenderedLightTheme;
+        private bool _lastRenderedHighContrast;
         private long _lastDynamicIconUpdateTicks;
         private readonly object _iconLock = new();
+        private readonly DispatcherTimer _iconTrailingTimer;
+        private IReadOnlyList<HotkeyStatus> _hotkeyConflicts = Array.Empty<HotkeyStatus>();
 
         private uint _taskbarCreatedMsg;
         private HwndSource? _hwndSource;
@@ -39,6 +55,7 @@ namespace QuickAudioSwitcher.Views
         public event EventHandler? OverlaysSettingsChanged;
         public event EventHandler? UnlockStreamerHudRequested;
         public event EventHandler? ReplayOnboardingRequested;
+        public event Action? HotkeyConflictClicked;
 
         /// <summary>A choice in the Sleep timer submenu (Minutes 0 and not EndOfTrack = cancel).</summary>
         public sealed record SleepTimerRequest(int Minutes, bool EndOfTrack);
@@ -87,6 +104,10 @@ namespace QuickAudioSwitcher.Views
 
             // Menu ngữ cảnh
             var contextMenu = new ContextMenu();
+            _hotkeyConflictItem.Click += (_, _) => HotkeyConflictClicked?.Invoke();
+            contextMenu.Items.Add(_hotkeyConflictItem);
+            contextMenu.Items.Add(_hotkeyConflictSep);
+
             var openItem = new MenuItem();
             Loc.Bind(openItem, HeaderedItemsControl.HeaderProperty, "Tray_Open");
             openItem.Click += (s, e) => _flyout.ShowFlyout();
@@ -155,15 +176,32 @@ namespace QuickAudioSwitcher.Views
             }
             catch (System.Exception swallowedEx2) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx2); }
 
-            // Explorer crash recovery
+            _iconTrailingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(70) };
+            _iconTrailingTimer.Tick += (_, _) =>
+            {
+                _iconTrailingTimer.Stop();
+                if (!_disposed) UpdateDynamicTrayIcon(forceRedraw: false);
+            };
+
+            // Explorer crash recovery & Windows theme change listener
             RegisterExplorerRecovery();
+            SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
             // Đăng ký theo dõi sự kiện âm lượng & thiết bị để cập nhật Dynamic Tray Icon
             _deviceService.DeviceVolumeChanged += OnDeviceVolumeChanged;
             _deviceService.DefaultDeviceChanged += OnDefaultDeviceChanged;
             _deviceService.DevicesChanged += OnDevicesChanged;
 
-            UpdateDynamicTrayIcon();
+            UpdateDynamicTrayIcon(forceRedraw: true);
+        }
+
+        private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+        {
+            if (_disposed) return;
+            if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Accessibility or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle)
+            {
+                UpdateDynamicTrayIcon(forceRedraw: true);
+            }
         }
 
         private void RegisterExplorerRecovery()
@@ -186,9 +224,56 @@ namespace QuickAudioSwitcher.Views
             {
                 // Explorer vừa khởi động lại, tái tạo tray icon
                 _trayIcon.Visibility = Visibility.Visible;
+                UpdateDynamicTrayIcon(forceRedraw: true);
                 handled = true;
             }
+            else if (msg == WM_SETTINGCHANGE && lParam != nint.Zero)
+            {
+                try
+                {
+                    string? setting = Marshal.PtrToStringUni(lParam);
+                    if (string.Equals(setting, "ImmersiveColorSet", StringComparison.OrdinalIgnoreCase))
+                    {
+                        UpdateDynamicTrayIcon(forceRedraw: true);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogSwallowed(ex);
+                }
+            }
             return nint.Zero;
+        }
+
+        /// <summary>Updates hotkey conflict badge on the tray icon and tooltip (F-4).</summary>
+        public void SetHotkeyConflicts(IReadOnlyList<HotkeyStatus> conflicts)
+        {
+            if (_disposed) return;
+            var activeConflicts = (conflicts ?? Array.Empty<HotkeyStatus>())
+                .Where(c => c.Enabled && !c.IsRegistered && c.LastWin32Error != 0)
+                .ToList();
+
+            _hotkeyConflicts = activeConflicts;
+
+            _trayIcon.Dispatcher.BeginInvoke(() =>
+            {
+                if (_disposed) return;
+                if (activeConflicts.Count == 0)
+                {
+                    _hotkeyConflictItem.Visibility = Visibility.Collapsed;
+                    _hotkeyConflictSep.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    _hotkeyConflictItem.Header = activeConflicts.Count == 1
+                        ? "⚠ " + Loc.Format("Hotkey_ConflictTraySingleFormat", activeConflicts[0].KeyCombination)
+                        : "⚠ " + Loc.Format("Hotkey_ConflictTrayTooltipFormat", activeConflicts.Count);
+                    _hotkeyConflictItem.Visibility = Visibility.Visible;
+                    _hotkeyConflictSep.Visibility = Visibility.Visible;
+                }
+            });
+
+            UpdateDynamicTrayIcon(forceRedraw: true);
         }
 
         private void OnTrayMiddleClick(object sender, RoutedEventArgs e) => ToggleMicMute();
@@ -402,25 +487,36 @@ namespace QuickAudioSwitcher.Views
             UpdateDynamicTrayIcon();
         }
 
-        public void UpdateDynamicTrayIcon()
+        public void UpdateDynamicTrayIcon(bool forceRedraw = false)
         {
+            if (_disposed) return;
+
             if (!_settings.General.EnableDynamicTrayIcon)
             {
                 _trayIcon.Dispatcher.BeginInvoke(() =>
                 {
+                    if (_disposed) return;
                     if (_trayIcon.IconSource == null)
                     {
                         _trayIcon.Icon = null;
                         _trayIcon.IconSource = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/QuickAudioSwitcher;component/app.ico"));
                     }
+                    _trayIcon.ToolTipText = BuildTrayTooltip(null, 0, false, false);
                 });
                 return;
             }
 
             long now = Environment.TickCount64;
-            if (now - Interlocked.Read(ref _lastDynamicIconUpdateTicks) < 66)
+            if (!forceRedraw && now - Interlocked.Read(ref _lastDynamicIconUpdateTicks) < 66)
             {
-                // Throttle dynamic tray icon updates to max 15 FPS
+                // L-1: schedule a 70ms trailing redraw so the final state is never dropped
+                _trayIcon.Dispatcher.BeginInvoke(() =>
+                {
+                    if (!_disposed && !_iconTrailingTimer.IsEnabled)
+                    {
+                        _iconTrailingTimer.Start();
+                    }
+                });
                 return;
             }
             Interlocked.Exchange(ref _lastDynamicIconUpdateTicks, now);
@@ -431,13 +527,20 @@ namespace QuickAudioSwitcher.Views
             int volumePercent = defaultRender != null ? AudioMath.AmplitudeToPercent(defaultRender.MasterVolume) : 0;
             bool isMasterMuted = defaultRender?.IsMuted ?? false;
             bool isMicMuted = defaultCapture?.IsMuted ?? false;
+            bool hasConflict = _hotkeyConflicts.Count > 0;
+            bool lightTaskbar = DynamicTrayIconRenderer.IsLightTaskbar();
+            bool highContrast = SystemParameters.HighContrast;
 
             lock (_iconLock)
             {
-                if (_currentDynamicIcon != null &&
+                if (!forceRedraw &&
+                    _currentDynamicIcon != null &&
                     volumePercent == _lastRenderedVolume &&
                     isMasterMuted == _lastRenderedMasterMute &&
-                    isMicMuted == _lastRenderedMicMute)
+                    isMicMuted == _lastRenderedMicMute &&
+                    hasConflict == _lastRenderedConflict &&
+                    lightTaskbar == _lastRenderedLightTheme &&
+                    highContrast == _lastRenderedHighContrast)
                 {
                     return;
                 }
@@ -445,6 +548,9 @@ namespace QuickAudioSwitcher.Views
                 _lastRenderedVolume = volumePercent;
                 _lastRenderedMasterMute = isMasterMuted;
                 _lastRenderedMicMute = isMicMuted;
+                _lastRenderedConflict = hasConflict;
+                _lastRenderedLightTheme = lightTaskbar;
+                _lastRenderedHighContrast = highContrast;
             }
 
             try
@@ -453,7 +559,11 @@ namespace QuickAudioSwitcher.Views
                     volumePercent,
                     isMasterMuted,
                     isMicMuted,
-                    _settings.General.ShowMicMuteBadgeOnTray);
+                    _settings.General.ShowMicMuteBadgeOnTray,
+                    size: 0,
+                    hasHotkeyConflict: hasConflict,
+                    isLightTaskbarOverride: lightTaskbar,
+                    isHighContrastOverride: highContrast);
 
                 Icon? oldIcon = null;
                 lock (_iconLock)
@@ -464,12 +574,14 @@ namespace QuickAudioSwitcher.Views
 
                 _trayIcon.Dispatcher.BeginInvoke(() =>
                 {
+                    if (_disposed)
+                    {
+                        newIcon.Dispose();
+                        return;
+                    }
                     _trayIcon.IconSource = null;
                     _trayIcon.Icon = newIcon;
-                    string renderName = defaultRender?.DisplayName ?? Loc.Get("Common_Speakers");
-                    string micStatus = Loc.Get(isMicMuted ? "Common_Muted" : "Common_On");
-                    string volText = isMasterMuted ? Loc.Get("Common_Muted") : $"{volumePercent}%";
-                    _trayIcon.ToolTipText = Loc.Format("Tray_StatusTooltip", renderName, volText, micStatus);
+                    _trayIcon.ToolTipText = BuildTrayTooltip(defaultRender, volumePercent, isMasterMuted, isMicMuted);
 
                     // Safely dispose old icon after new icon is assigned in UI
                     oldIcon?.Dispose();
@@ -477,14 +589,38 @@ namespace QuickAudioSwitcher.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[TrayManager] Error updating dynamic icon: {ex.Message}");
+                DiagnosticLogger.Instance.LogSwallowed(ex);
             }
+        }
+
+        private string BuildTrayTooltip(AudioDeviceInfo? defaultRender, int volumePercent, bool isMasterMuted, bool isMicMuted)
+        {
+            string renderName = defaultRender?.DisplayName ?? Loc.Get("Common_Speakers");
+            string micStatus = Loc.Get(isMicMuted ? "Common_Muted" : "Common_On");
+            string volText = isMasterMuted ? Loc.Get("Common_Muted") : $"{volumePercent}%";
+            string baseTip = Loc.Format("Tray_StatusTooltip", renderName, volText, micStatus);
+
+            var conflicts = _hotkeyConflicts;
+            if (conflicts.Count > 0)
+            {
+                string conflictSuffix = conflicts.Count == 1
+                    ? Loc.Format("Hotkey_ConflictTraySingleFormat", conflicts[0].KeyCombination)
+                    : Loc.Format("Hotkey_ConflictTrayTooltipFormat", conflicts.Count);
+                baseTip = $"{baseTip}\n⚠ {conflictSuffix}";
+            }
+
+            return baseTip.Length <= MaxTooltipLength
+                ? baseTip
+                : baseTip[..(MaxTooltipLength - 1)] + "…";
         }
 
         public void Dispose()
         {
             if (_disposed) return;
             _disposed = true;
+
+            _iconTrailingTimer.Stop();
+            SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
 
             _deviceService.DeviceVolumeChanged -= OnDeviceVolumeChanged;
             _deviceService.DefaultDeviceChanged -= OnDefaultDeviceChanged;

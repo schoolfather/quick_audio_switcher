@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Localization;
 using QuickAudioSwitcher.Services;
 using SymbolIcon = Wpf.Ui.Controls.SymbolIcon;
 using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
@@ -135,7 +136,7 @@ namespace QuickAudioSwitcher.Views
             };
             _micLabel = new TextBlock
             {
-                Text = "LIVE",
+                Text = Loc.Get("SpectrumDock_Live"),
                 FontSize = 10,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = TextBrush,
@@ -156,7 +157,7 @@ namespace QuickAudioSwitcher.Views
                 Padding = new Thickness(7, 2.5, 8, 2.5),
                 VerticalAlignment = VerticalAlignment.Center,
                 Cursor = Cursors.Hand,
-                ToolTip = "Toggle Microphone Mute",
+                ToolTip = Loc.Get("SpectrumDock_MicMuteTooltip"),
                 Child = micInner
             };
             _micPillBg.MouseEnter += (_, _) => _micPillBg.BorderBrush = Frozen("#55FFFFFF");
@@ -216,7 +217,7 @@ namespace QuickAudioSwitcher.Views
                 CornerRadius = new CornerRadius(9),
                 Padding = new Thickness(4, 2, 4, 2),
                 Cursor = Cursors.Hand,
-                ToolTip = "Click to open Quick Audio Flyout",
+                ToolTip = Loc.Get("SpectrumDock_OpenFlyoutTooltip"),
                 Child = barsPanel
             };
             spectrumHit.MouseEnter += (_, _) => spectrumHit.Background = Frozen("#14FFFFFF");
@@ -264,7 +265,7 @@ namespace QuickAudioSwitcher.Views
             outInner.Children.Add(_swapIcon);
             outInner.Children.Add(_volPercentText);
 
-            var outBtn = CreateCapsuleButton(outInner, 58, 24, "Left-click: Switch Output · Right-click: Mute · Scroll: Volume");
+            var outBtn = CreateCapsuleButton(outInner, 58, 24, Loc.Get("SpectrumDock_OutputTooltip"));
             outBtn.Click += (_, e) =>
             {
                 e.Handled = true;
@@ -348,12 +349,34 @@ namespace QuickAudioSwitcher.Views
             else Dispatcher.BeginInvoke(Apply);
         }
 
-        /// <summary>Docks the capsule above the Windows Taskbar on the primary monitor.</summary>
+        public void Reanchor() => Reposition();
+
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+        {
+            base.OnDpiChanged(oldDpi, newDpi);
+            Reposition();
+        }
+
+        /// <summary>Docks the capsule above the Windows Taskbar on the primary monitor using physical pixels.</summary>
         public void Reposition()
         {
-            var rcWork = SystemParameters.WorkArea;
-            Left = rcWork.Right - Width - 16;
-            Top = rcWork.Bottom - Height - 8;
+            nint hMon = MonitorPlacementHelper.GetPrimaryMonitor();
+            var mon = MonitorPlacementHelper.GetMonitorInfo(hMon);
+            int winW = Math.Max(1, (int)Math.Round(Width * mon.ScaleX));
+            int winH = Math.Max(1, (int)Math.Round(Height * mon.ScaleY));
+            int x = Math.Max(mon.WorkArea.Left, mon.WorkArea.Right - winW - (int)Math.Round(16.0 * mon.ScaleX));
+            int y = Math.Max(mon.WorkArea.Top, mon.WorkArea.Bottom - winH - (int)Math.Round(8.0 * mon.ScaleY));
+
+            nint hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != 0)
+            {
+                MonitorPlacementHelper.PlaceWindowPhysical(hwnd, x, y, winW, winH, keepSize: true, noActivate: true);
+            }
+            else
+            {
+                Left = x / mon.ScaleX;
+                Top = y / mon.ScaleY;
+            }
         }
 
         private void InvokeQuickOutputSwap()
@@ -371,7 +394,7 @@ namespace QuickAudioSwitcher.Views
                 var current = _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia);
                 int idx = current == null ? -1 : outputs.FindIndex(d => d.Id == current.Id);
                 var next = outputs[(idx + 1) % outputs.Count];
-                _devices.SetDefaultDevice(next.Id, ERole.eMultimedia);
+                DeviceSwitch.SetOutput(_devices, next.Id, linkCommunications: true);
             }
             catch (Exception ex)
             {
@@ -476,7 +499,7 @@ namespace QuickAudioSwitcher.Views
             {
                 _micPillBg.Background = MutedRedBg;
                 _micDot.Fill = MutedRed;
-                _micLabel.Text = "MUTE";
+                _micLabel.Text = Loc.Get("SpectrumDock_Muted");
                 _micLabel.Foreground = MutedRed;
             }
             else if (micRecording)
@@ -484,14 +507,14 @@ namespace QuickAudioSwitcher.Views
                 string proc = QuickAudioSwitcher.ViewModels.MicStatusPillViewModel.CleanProcessName(activeProcs![0]);
                 _micPillBg.Background = ActiveOrangeBg;
                 _micDot.Fill = ActiveOrange;
-                _micLabel.Text = string.IsNullOrWhiteSpace(proc) ? "LIVE" : proc;
+                _micLabel.Text = string.IsNullOrWhiteSpace(proc) ? Loc.Get("SpectrumDock_Live") : proc;
                 _micLabel.Foreground = TextBrush;
             }
             else
             {
                 _micPillBg.Background = LiveGreenBg;
                 _micDot.Fill = LiveGreen;
-                _micLabel.Text = "LIVE";
+                _micLabel.Text = Loc.Get("SpectrumDock_Live");
                 _micLabel.Foreground = LiveGreen;
             }
         }

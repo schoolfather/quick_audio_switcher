@@ -95,7 +95,7 @@ namespace QuickAudioSwitcher.Core.Services
 
             try
             {
-                var activeSessions = _sessionService.GetActiveSessions();
+                var activeSessions = _sessionService.GetActiveGroups();
                 foreach (var session in activeSessions)
                 {
                     string key = NormalizeProcessKey(session.ProcessName);
@@ -407,69 +407,27 @@ namespace QuickAudioSwitcher.Core.Services
         {
             var pids = new HashSet<uint>();
 
-            // 1. Check active audio sessions (including primary and secondary/worker session PIDs)
+            // 1. Check active audio session groups (including primary and secondary/worker session PIDs)
             if (_sessionService != null)
             {
                 try
                 {
-                    var sessions = _sessionService.GetActiveSessions();
-                    foreach (var s in sessions)
+                    var groups = _sessionService.GetActiveGroups();
+                    foreach (var group in groups)
                     {
-                        if (string.Equals(NormalizeProcessKey(s.ProcessName), cleanKey, StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(NormalizeProcessKey(s.GroupKey), cleanKey, StringComparison.OrdinalIgnoreCase))
+                        if (string.Equals(NormalizeProcessKey(group.ProcessName), cleanKey, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(NormalizeProcessKey(group.GroupKey), cleanKey, StringComparison.OrdinalIgnoreCase))
                         {
-                            if (s.PrimaryProcessId > 0)
+                            if (group.PrimaryProcessId > 0)
                             {
-                                pids.Add((uint)s.PrimaryProcessId);
+                                pids.Add((uint)group.PrimaryProcessId);
                             }
 
-                            // If AudioSessionGroupInfo has a ProcessIds property in extended models
-                            var pidsProp = s.GetType().GetProperty("ProcessIds");
-                            if (pidsProp?.GetValue(s) is IEnumerable<int> extraPids)
+                            if (group.ProcessIds != null)
                             {
-                                foreach (int extraPid in extraPids)
+                                foreach (int extraPid in group.ProcessIds)
                                 {
                                     if (extraPid > 0) pids.Add((uint)extraPid);
-                                }
-                            }
-                        }
-                    }
-
-                    // Query internal session group mappings for secondary child PIDs if available
-                    var sessionServiceType = _sessionService.GetType();
-                    var groupPidsField = sessionServiceType.GetField("_groupPidsMap", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                    if (groupPidsField?.GetValue(_sessionService) is ConcurrentDictionary<string, HashSet<int>> groupPidsMap)
-                    {
-                        foreach (var kvp in groupPidsMap)
-                        {
-                            if (string.Equals(NormalizeProcessKey(kvp.Key), cleanKey, StringComparison.OrdinalIgnoreCase))
-                            {
-                                foreach (int pid in kvp.Value)
-                                {
-                                    if (pid > 0) pids.Add((uint)pid);
-                                }
-                            }
-                        }
-                    }
-
-                    var activeGroupsField = sessionServiceType.GetField("_activeGroups", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                    if (activeGroupsField?.GetValue(_sessionService) is System.Collections.IDictionary activeGroups)
-                    {
-                        foreach (System.Collections.DictionaryEntry entry in activeGroups)
-                        {
-                            if (entry.Key is string key && string.Equals(NormalizeProcessKey(key), cleanKey, StringComparison.OrdinalIgnoreCase))
-                            {
-                                var holder = entry.Value;
-                                if (holder != null)
-                                {
-                                    var pidsListProp = holder.GetType().GetProperty("ProcessIds");
-                                    if (pidsListProp?.GetValue(holder) is IEnumerable<int> pidsList)
-                                    {
-                                        foreach (int pid in pidsList)
-                                        {
-                                            if (pid > 0) pids.Add((uint)pid);
-                                        }
-                                    }
                                 }
                             }
                         }

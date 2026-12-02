@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using QuickAudioSwitcher.Core.Models;
 
 namespace QuickAudioSwitcher.Core.Services;
@@ -9,8 +11,13 @@ public record HotkeyStatus(
     string KeyCombination,
     bool IsRegistered,
     int LastWin32Error = 0,
-    string? ErrorDescription = null
-);
+    string? ErrorDescription = null,
+    HotkeyBinding? Binding = null,
+    bool Enabled = true
+)
+{
+    public string Action => Name;
+}
 
 public interface IGlobalHotkeyService : IDisposable
 {
@@ -24,6 +31,8 @@ public interface IGlobalHotkeyService : IDisposable
     event EventHandler? RadialWheelShortcutTriggered;
     event EventHandler? IslandSwitchShortcutTriggered;
     event EventHandler? GameChatPriorityShortcutTriggered { add { } remove { } }
+    event EventHandler<IReadOnlyList<HotkeyStatus>>? HotkeysRebound { add { } remove { } }
+    event EventHandler<string>? ProfileHotkeyTriggered { add { } remove { } }
 
     IReadOnlyDictionary<string, bool> RegisteredHotkeys { get; }
     IReadOnlyDictionary<string, HotkeyStatus> HotkeyDetails { get; }
@@ -32,6 +41,8 @@ public interface IGlobalHotkeyService : IDisposable
     bool RegisterAll();
     void UnregisterAll();
     void Rebind(HotkeysSettings settings);
+    void Rebind(HotkeysSettings settings, IReadOnlyList<AudioProfile>? profiles) => Rebind(settings);
+    Task<int> TestRegisterHotkeyAsync(HotkeyBinding binding, CancellationToken ct = default) => Task.FromResult(0);
     void TriggerHotkey(int hotkeyId);
     bool ProcessWindowMessage(nint hwnd, int msg, nint wParam, nint lParam);
 }

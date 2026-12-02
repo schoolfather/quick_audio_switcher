@@ -141,23 +141,23 @@ namespace QuickAudioSwitcher.Tests.Suites
         private static void Test_DefaultSettings_UseSystemLanguage()
         {
             var s = new AppSettings();
-            Assert.AreEqual("System", s.General.Language);
-            Assert.AreEqual(SettingsMigrator.CurrentSchemaVersion, s.SchemaVersion);
+            Assert.AreEqual("en-US", s.General.Language);
+            Assert.AreEqual(SettingsMigrator.CurrentSchema, s.SchemaVersion);
             Assert.IsFalse(SettingsMigrator.Migrate(s), "Fresh settings need no migration");
         }
 
         private static void Test_Migration_V20Default()
         {
-            var s = new AppSettings { SchemaVersion = "1.0.0" };
+            var s = new AppSettings { SchemaVersion = 1 };
             s.General.Language = "vi-VN";
             Assert.IsTrue(SettingsMigrator.Migrate(s));
             Assert.AreEqual("System", s.General.Language);
-            Assert.AreEqual(SettingsMigrator.CurrentSchemaVersion, s.SchemaVersion);
+            Assert.AreEqual(SettingsMigrator.CurrentSchema, s.SchemaVersion);
         }
 
         private static void Test_Migration_Idempotent()
         {
-            var s = new AppSettings { SchemaVersion = "1.0.0" };
+            var s = new AppSettings { SchemaVersion = 1 };
             s.General.Language = "en-US";
             SettingsMigrator.Migrate(s);
             Assert.AreEqual("en-US", s.General.Language, "An explicit English choice is kept");

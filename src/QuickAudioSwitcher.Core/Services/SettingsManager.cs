@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
+using System.Threading.Tasks;
 using QuickAudioSwitcher.Core.Models;
 
 namespace QuickAudioSwitcher.Core.Services
@@ -18,19 +21,8 @@ namespace QuickAudioSwitcher.Core.Services
 
         private volatile AppSettings _cachedSettings = new();
 
-        /// <summary>
-        /// The single shared settings instance for the running app. Production code must read and mutate
-        /// THIS object and then call <see cref="SaveSettings"/> / <see cref="SaveSettingsAsync"/>.
-        /// Do not call <see cref="LoadSettings"/> to get a working copy: it re-reads the file into a NEW
-        /// object, and saving that copy later silently overwrites changes made on the shared instance
-        /// (this is how trial dates and review counters used to get lost).
-        /// </summary>
         public AppSettings CurrentSettings => _cachedSettings;
 
-        /// <summary>
-        /// Resets every section to its default value in place (the shared instance keeps its identity, so
-        /// all holders of <see cref="CurrentSettings"/> see the reset). License/trial state is preserved.
-        /// </summary>
         public void ResetToDefaults()
         {
             var target = _cachedSettings;
@@ -40,7 +32,7 @@ namespace QuickAudioSwitcher.Core.Services
                 foreach (var prop in typeof(AppSettings).GetProperties())
                 {
                     if (!prop.CanRead || !prop.CanWrite) continue;
-                    if (prop.Name is nameof(AppSettings.License) or nameof(AppSettings.SchemaVersion)) continue;
+                    if (prop.Name is nameof(AppSettings.License) or nameof(AppSettings.SchemaVersion) or nameof(AppSettings.LegacyExtensionData)) continue;
                     prop.SetValue(target, prop.GetValue(defaults));
                 }
             }
@@ -82,10 +74,6 @@ namespace QuickAudioSwitcher.Core.Services
             _cachedSettings = LoadSettings();
         }
 
-        /// <summary>
-        /// Writes a portable backup of the user's configuration (profiles, rules, hotkeys, devices, appearance).
-        /// License/trial state is never exported.
-        /// </summary>
         public void ExportTo(string path)
         {
             if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Path is required", nameof(path));
@@ -96,14 +84,9 @@ namespace QuickAudioSwitcher.Core.Services
             }
             var copy = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
             copy.License = new LicenseSettings();
-            File.WriteAllText(path, JsonSerializer.Serialize(copy, JsonOptions));
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(copy, JsonOptions));
         }
 
-        /// <summary>
-        /// Replaces the configuration with a backup made by <see cref="ExportTo"/> (or an older settings.json),
-        /// in place, keeping the current license/trial state. Throws <see cref="InvalidDataException"/> when the
-        /// file is not a Quick Audio Switcher settings file; nothing is changed in that case.
-        /// </summary>
         public void ImportFrom(string path)
         {
             AppSettings? imported;
@@ -115,7 +98,7 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 throw new InvalidDataException("Not a valid Quick Audio Switcher settings file.", ex);
             }
-            if (imported == null || imported.General == null || imported.Hotkeys == null)
+            if (imported == null || (imported.General == null && imported.Hotkeys == null && imported.Devices == null))
             {
                 throw new InvalidDataException("Not a valid Quick Audio Switcher settings file.");
             }
@@ -127,7 +110,7 @@ namespace QuickAudioSwitcher.Core.Services
                 foreach (var prop in typeof(AppSettings).GetProperties())
                 {
                     if (!prop.CanRead || !prop.CanWrite) continue;
-                    if (prop.Name is nameof(AppSettings.License)) continue;
+                    if (prop.Name is nameof(AppSettings.License) or nameof(AppSettings.LegacyExtensionData)) continue;
                     var value = prop.GetValue(imported);
                     if (value != null) prop.SetValue(target, value);
                 }
@@ -139,56 +122,144 @@ namespace QuickAudioSwitcher.Core.Services
         {
             lock (_fileLock)
             {
-                try
+                AppSettings? loaded = null;
+
+                if (File.Exists(_settingsFilePath))
                 {
-                    if (File.Exists(_settingsFilePath))
-                    {
-                        string json = File.ReadAllText(_settingsFilePath);
-                        var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
-                        if (settings != null)
-                        {
-                            _cachedSettings = settings;
-                            return settings;
-                        }
-                    }
-                    else if (File.Exists(_backupFilePath))
-                    {
-                        string backupJson = File.ReadAllText(_backupFilePath);
-                        var settings = JsonSerializer.Deserialize<AppSettings>(backupJson, JsonOptions);
-                        if (settings != null)
-                        {
-                            _cachedSettings = settings;
-                            return settings;
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                    // Fallback nếu JSON bị lỗi cú pháp
-                    if (File.Exists(_backupFilePath))
-                    {
-                        try
-                        {
-                            string backupJson = File.ReadAllText(_backupFilePath);
-                            var settings = JsonSerializer.Deserialize<AppSettings>(backupJson, JsonOptions);
-                            if (settings != null)
-                            {
-                                _cachedSettings = settings;
-                                return settings;
-                            }
-                        }
-                        catch (System.Exception swallowedEx1) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx1); }
-                    }
+                    loaded = TryLoadFileWithRecovery(_settingsFilePath, quarantineOnUnparseable: true);
                 }
 
-                var defaultSettings = new AppSettings();
-                _cachedSettings = defaultSettings;
-                return defaultSettings;
+                if (loaded == null && File.Exists(_backupFilePath))
+                {
+                    loaded = TryLoadFileWithRecovery(_backupFilePath, quarantineOnUnparseable: false);
+                }
+
+                loaded ??= new AppSettings();
+                SettingsMigrator.Migrate(loaded, _configDirectory, _settingsFilePath);
+                _cachedSettings = loaded;
+                return loaded;
+            }
+        }
+
+        private AppSettings? TryLoadFileWithRecovery(string path, bool quarantineOnUnparseable)
+        {
+            string json;
+            try
+            {
+                json = File.ReadAllText(path);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError($"[SettingsManager] Failed to read {path}", ex);
+                return null;
+            }
+
+            try
+            {
+                var direct = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
+                if (direct != null) return direct;
+            }
+            catch (JsonException ex)
+            {
+                DiagnosticLogger.Instance.LogWarning($"[SettingsManager] Full JSON parse failed ({ex.Message}); attempting per-section recovery.");
+                var partial = TryParsePerSection(json);
+                if (partial != null) return partial;
+
+                if (quarantineOnUnparseable)
+                {
+                    QuarantineCorruptFile(path);
+                }
+                return null;
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError($"[SettingsManager] Unexpected error loading {path}", ex);
+                return null;
+            }
+
+            return null;
+        }
+
+        private static AppSettings? TryParsePerSection(string json)
+        {
+            JsonObject? root;
+            try
+            {
+                root = JsonNode.Parse(json) as JsonObject;
+            }
+            catch
+            {
+                return null;
+            }
+
+            if (root == null) return null;
+
+            var result = new AppSettings();
+            bool recoveredAny = false;
+
+            foreach (var prop in typeof(AppSettings).GetProperties())
+            {
+                if (!prop.CanWrite || prop.Name == nameof(AppSettings.LegacyExtensionData)) continue;
+                JsonNode? node = FindPropertyCaseInsensitive(root, prop.Name);
+                if (node == null) continue;
+
+                try
+                {
+                    if (prop.Name == nameof(AppSettings.SchemaVersion))
+                    {
+                        var val = JsonSerializer.Deserialize<int>(node.ToJsonString(), new JsonSerializerOptions
+                        {
+                            Converters = { new FlexibleSchemaVersionConverter() }
+                        });
+                        result.SchemaVersion = val;
+                        recoveredAny = true;
+                    }
+                    else
+                    {
+                        var value = node.Deserialize(prop.PropertyType, JsonOptions);
+                        if (value != null)
+                        {
+                            prop.SetValue(result, value);
+                            recoveredAny = true;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogWarning($"[SettingsManager] Skipping corrupt settings section '{prop.Name}': {ex.Message}");
+                }
+            }
+
+            return recoveredAny ? result : null;
+        }
+
+        private static JsonNode? FindPropertyCaseInsensitive(JsonObject obj, string name)
+        {
+            foreach (var kvp in obj)
+            {
+                if (string.Equals(kvp.Key, name, StringComparison.OrdinalIgnoreCase))
+                    return kvp.Value;
+            }
+            return null;
+        }
+
+        private void QuarantineCorruptFile(string path)
+        {
+            try
+            {
+                string stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+                string corruptPath = Path.Combine(_configDirectory, $"settings.corrupt-{stamp}.json");
+                File.Move(path, corruptPath, overwrite: true);
+                DiagnosticLogger.Instance.LogWarning($"[SettingsManager] Renamed unparseable settings file to {Path.GetFileName(corruptPath)}");
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
             }
         }
 
         /// <summary>
-        /// Ghi cấu hình nguyên tử (Atomic Write) qua tệp tạm duy nhất, khóa đồng bộ hóa và File.Replace để chống hỏng file khi sập nguồn.
+        /// Atomic Write via WriteThrough temp file + Flush(true) + File.Replace/File.Move (even on first save).
         /// </summary>
         public void SaveSettings(AppSettings settings)
         {
@@ -196,62 +267,23 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 _cachedSettings = settings;
 
-                if (!Directory.Exists(_configDirectory))
-                {
-                    Directory.CreateDirectory(_configDirectory);
-                }
-
-                // Fix UI-07: Lock settings instance during serialization to prevent concurrent modification exceptions
                 string json;
                 lock (settings)
                 {
                     json = JsonSerializer.Serialize(settings, JsonOptions);
                 }
 
-                if (!File.Exists(_settingsFilePath))
-                {
-                    File.WriteAllText(_settingsFilePath, json);
-                }
-                else
-                {
-                    string tempFile = Path.Combine(_configDirectory, $"settings.{Guid.NewGuid():N}.tmp");
-
-                    try
-                    {
-                        File.WriteAllText(tempFile, json);
-
-                        const int maxAttempts = 5;
-                        for (int attempt = 1; attempt <= maxAttempts; attempt++)
-                        {
-                            try
-                            {
-                                if (File.Exists(_settingsFilePath))
-                                {
-                                    File.Replace(tempFile, _settingsFilePath, _backupFilePath, ignoreMetadataErrors: true);
-                                }
-                                else
-                                {
-                                    File.Move(tempFile, _settingsFilePath);
-                                }
-                                break;
-                            }
-                            catch (IOException) when (attempt < maxAttempts)
-                            {
-                                Thread.Sleep(10);
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        if (File.Exists(tempFile))
-                        {
-                            try { File.Delete(tempFile); } catch (System.Exception swallowedEx2) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx2); }
-                        }
-                    }
-                }
+                AtomicFile.WriteAllText(_settingsFilePath, json, _backupFilePath);
             }
 
-            SettingsChanged?.Invoke(this, settings);
+            try
+            {
+                SettingsChanged?.Invoke(this, settings);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[SettingsManager] SettingsChanged subscriber error", ex);
+            }
         }
     }
 }

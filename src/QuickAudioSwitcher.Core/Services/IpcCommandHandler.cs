@@ -94,8 +94,7 @@ namespace QuickAudioSwitcher.Core.Services
                 var captureMatch = FindMatchingDevice(captures, target);
                 if (captureMatch != null)
                 {
-                    _deviceService.SetDefaultDevice(captureMatch.Id, ERole.eCommunications);
-                    _deviceService.SetDefaultDevice(captureMatch.Id, ERole.eConsole);
+                    DeviceSwitch.SetInput(_deviceService, captureMatch.Id);
                     _onOsdDeviceSwitch?.Invoke(captureMatch.DisplayName ?? captureMatch.Name, false);
                     return IpcResponse.Ok($"Switched capture device to '{captureMatch.DisplayName ?? captureMatch.Name}'", sw.ElapsedMilliseconds);
                 }

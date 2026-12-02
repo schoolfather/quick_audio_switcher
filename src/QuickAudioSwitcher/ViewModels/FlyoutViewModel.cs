@@ -23,6 +23,49 @@ namespace QuickAudioSwitcher.ViewModels
         private bool _isBluetooth;
         private int? _batteryLevelPercent;
         private EDataFlow _dataFlow = EDataFlow.eRender;
+        private string? _interfaceName;
+        private bool _showInterfaceSubLabel;
+        private string? _audioFormatLabel;
+        private bool _isFormatProHint;
+        private bool _formatLoadAttempted;
+
+        public string? InterfaceName
+        {
+            get => _interfaceName;
+            set => SetProperty(ref _interfaceName, value);
+        }
+
+        public bool ShowInterfaceSubLabel
+        {
+            get => _showInterfaceSubLabel;
+            set => SetProperty(ref _showInterfaceSubLabel, value);
+        }
+
+        public string? AudioFormatLabel
+        {
+            get => _audioFormatLabel;
+            set
+            {
+                if (SetProperty(ref _audioFormatLabel, value))
+                {
+                    OnPropertyChanged(nameof(HasAudioFormatLabel));
+                }
+            }
+        }
+
+        public bool HasAudioFormatLabel => !string.IsNullOrWhiteSpace(AudioFormatLabel);
+
+        public bool IsFormatProHint
+        {
+            get => _isFormatProHint;
+            set => SetProperty(ref _isFormatProHint, value);
+        }
+
+        internal bool FormatLoadAttempted
+        {
+            get => _formatLoadAttempted;
+            set => _formatLoadAttempted = value;
+        }
 
         public EDataFlow DataFlow
         {
@@ -243,6 +286,10 @@ namespace QuickAudioSwitcher.ViewModels
         private readonly object _chatMixWriteLock = new object();
         private bool _disposed;
         private bool _isCompactMode;
+        private string? _softUnlockMessage;
+        private bool _showSoftUnlockButton;
+        private bool _chatMixUseGranted;
+        private bool _perAppMixerUseGranted;
 
         public event EventHandler? RequestPaywall;
         public bool IsPro => _licenseService == null || _licenseService.IsPro;
@@ -250,6 +297,65 @@ namespace QuickAudioSwitcher.ViewModels
         public string TrialBadgeText => IsTrialActive
             ? Loc.Format("Trial_ActiveBadgeFormat", Math.Max(1, _licenseService!.DaysRemainingInTrial))
             : "";
+
+        public string? SoftUnlockMessage
+        {
+            get => _softUnlockMessage;
+            private set
+            {
+                if (SetProperty(ref _softUnlockMessage, value))
+                {
+                    OnPropertyChanged(nameof(HasSoftUnlockPrompt));
+                }
+            }
+        }
+
+        public bool HasSoftUnlockPrompt => !string.IsNullOrWhiteSpace(SoftUnlockMessage);
+
+        public bool ShowSoftUnlockButton
+        {
+            get => _showSoftUnlockButton;
+            private set => SetProperty(ref _showSoftUnlockButton, value);
+        }
+
+        public void DismissSoftUnlockPrompt()
+        {
+            SoftUnlockMessage = null;
+            ShowSoftUnlockButton = false;
+        }
+
+        public void ResetSessionSoftTrialGrants()
+        {
+            _chatMixUseGranted = false;
+            _perAppMixerUseGranted = false;
+        }
+
+        public bool EnsureFlyoutProFeature(ProFeature feature, string featureLocKey)
+        {
+            if (_licenseService == null || _licenseService.IsPro)
+            {
+                DismissSoftUnlockPrompt();
+                return true;
+            }
+
+            if (feature == ProFeature.ChatMix && _chatMixUseGranted) return true;
+            if (feature == ProFeature.PerAppMixer && _perAppMixerUseGranted) return true;
+
+            if (_licenseService.TryConsumeFreeUse(feature))
+            {
+                if (feature == ProFeature.ChatMix) _chatMixUseGranted = true;
+                else if (feature == ProFeature.PerAppMixer) _perAppMixerUseGranted = true;
+
+                int remaining = _licenseService.GetRemainingFreeUses(feature);
+                SoftUnlockMessage = Loc.Format("Pro_FreeTriesLeftFormat", remaining);
+                ShowSoftUnlockButton = remaining == 0;
+                return true;
+            }
+
+            SoftUnlockMessage = Loc.Format("Pro_SoftUnlockMessageFormat", Loc.Get(featureLocKey));
+            ShowSoftUnlockButton = true;
+            return false;
+        }
 
         public bool IsCompactMode
         {
@@ -283,14 +389,21 @@ namespace QuickAudioSwitcher.ViewModels
             set
             {
                 if (Math.Abs(_cachedChatMixBalance - value) <= 0.0001f) return;
+                if (!EnsureFlyoutProFeature(ProFeature.ChatMix, "Pro_FeatureChatMix"))
+                {
+                    NotifyChatMixProperties();
+                    return;
+                }
+
                 _cachedChatMixBalance = value;
                 NotifyChatMixProperties();
 
-                if (_chatMixEngine == null) return;
+                if (_chatMixEngine == null || _disposed) return;
 
                 if (_applyVolumeSynchronously)
                 {
-                    _chatMixEngine.SetBalance(value);
+                    try { _chatMixEngine.SetBalance(value); }
+                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
                     return;
                 }
 
@@ -308,7 +421,7 @@ namespace QuickAudioSwitcher.ViewModels
                         float target;
                         lock (_chatMixWriteLock)
                         {
-                            if (!_pendingChatMixBalance.HasValue)
+                            if (_disposed || !_pendingChatMixBalance.HasValue)
                             {
                                 _chatMixWriterRunning = false;
                                 return;
@@ -379,6 +492,53 @@ namespace QuickAudioSwitcher.ViewModels
         public string ActiveAppsCountText => Loc.Format("Flyout_ActiveApps", Sessions.Count);
         public bool ShowProUpsell => !IsPro;
         public bool HasNoSessions => Sessions.Count == 0;
+
+        private bool _isLoadingDevices;
+        public bool IsLoadingDevices
+        {
+            get => _isLoadingDevices;
+            private set
+            {
+                if (SetProperty(ref _isLoadingDevices, value))
+                {
+                    OnPropertyChanged(nameof(HasNoOutputDevices));
+                    OnPropertyChanged(nameof(HasNoInputDevices));
+                }
+            }
+        }
+
+        public bool HasNoOutputDevices => !IsLoadingDevices && OutputDevices.Count == 0;
+        public bool HasNoInputDevices => !IsLoadingDevices && InputDevices.Count == 0;
+        public bool AlwaysShowAudioFormat => _settings?.General.AlwaysShowAudioFormat == true && IsPro;
+
+        public async System.Threading.Tasks.Task LoadDeviceFormatAsync(DeviceViewModel? device)
+        {
+            if (_disposed || device == null || device.FormatLoadAttempted) return;
+            device.FormatLoadAttempted = true;
+            try
+            {
+                var info = await _deviceService.GetDeviceFormatAsync(device.Id);
+                if (_disposed || info == null) return;
+                _dispatcher(() =>
+                {
+                    if (_disposed) return;
+                    if (IsPro)
+                    {
+                        device.AudioFormatLabel = info.DisplayLabel;
+                        device.IsFormatProHint = false;
+                    }
+                    else
+                    {
+                        device.AudioFormatLabel = info.DisplayLabel;
+                        device.IsFormatProHint = true;
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
+        }
 
         public FlyoutViewModel(
             IAudioDeviceService deviceService,
@@ -476,6 +636,7 @@ namespace QuickAudioSwitcher.ViewModels
             _deviceService.DevicesChanged += OnDevicesChanged;
             _deviceService.DefaultDeviceChanged += OnDefaultDeviceChanged;
             _deviceService.DeviceVolumeChanged += OnDeviceVolumeChanged;
+            _deviceService.DeviceOperationFailed += OnDeviceOperationFailed;
             _sessionService.SessionsChanged += OnSessionsChanged;
             _sessionService.SessionVolumeChanged += OnSessionVolumeChanged;
             _routingService.ProcessRouteChanged += OnProcessRouteChanged;
@@ -500,37 +661,45 @@ namespace QuickAudioSwitcher.ViewModels
 
         public void UpdatePeakMeters()
         {
-            var activeSessions = _sessionService.GetActiveSessions();
-            float highestSessionPeak = 0f;
-            foreach (var s in activeSessions)
+            if (_disposed) return;
+            try
             {
-                var vm = Sessions.FirstOrDefault(x => x.GroupKey == s.GroupKey);
-                if (vm != null)
+                var activeSessions = _sessionService.GetActiveSessions();
+                float highestSessionPeak = 0f;
+                foreach (var s in activeSessions)
                 {
-                    vm.PeakValue = s.PeakValue;
+                    var vm = Sessions.FirstOrDefault(x => x.GroupKey == s.GroupKey);
+                    if (vm != null)
+                    {
+                        vm.PeakValue = s.PeakValue;
+                    }
+                    if (s.PeakValue > highestSessionPeak)
+                    {
+                        highestSessionPeak = s.PeakValue;
+                    }
                 }
-                if (s.PeakValue > highestSessionPeak)
+
+                // Real endpoint meters (falls back to the loudest app when the endpoint reports nothing).
+                var defaultOutput = OutputDevices.FirstOrDefault(d => d.IsDefaultConsole);
+                if (defaultOutput != null)
                 {
-                    highestSessionPeak = s.PeakValue;
+                    // Session peaks are already smoothed by the session service; only smooth the raw endpoint value.
+                    float endpoint = _deviceService.GetDevicePeak(defaultOutput.Id);
+                    defaultOutput.PeakValue = endpoint > 0f
+                        ? AudioMath.SmoothPeakValue(endpoint, defaultOutput.PeakValue)
+                        : highestSessionPeak;
+                }
+
+                var defaultInput = InputDevices.FirstOrDefault(d => d.IsDefaultConsole);
+                if (defaultInput != null)
+                {
+                    float mic = defaultInput.IsMuted ? 0f : _deviceService.GetDevicePeak(defaultInput.Id);
+                    defaultInput.PeakValue = AudioMath.SmoothPeakValue(mic, defaultInput.PeakValue);
                 }
             }
-
-            // Real endpoint meters (falls back to the loudest app when the endpoint reports nothing).
-            var defaultOutput = OutputDevices.FirstOrDefault(d => d.IsDefaultConsole);
-            if (defaultOutput != null)
+            catch (Exception ex)
             {
-                // Session peaks are already smoothed by the session service; only smooth the raw endpoint value.
-                float endpoint = _deviceService.GetDevicePeak(defaultOutput.Id);
-                defaultOutput.PeakValue = endpoint > 0f
-                    ? AudioMath.SmoothPeakValue(endpoint, defaultOutput.PeakValue)
-                    : highestSessionPeak;
-            }
-
-            var defaultInput = InputDevices.FirstOrDefault(d => d.IsDefaultConsole);
-            if (defaultInput != null)
-            {
-                float mic = defaultInput.IsMuted ? 0f : _deviceService.GetDevicePeak(defaultInput.Id);
-                defaultInput.PeakValue = AudioMath.SmoothPeakValue(mic, defaultInput.PeakValue);
+                DiagnosticLogger.Instance.LogSwallowed(ex);
             }
         }
 
@@ -588,11 +757,20 @@ namespace QuickAudioSwitcher.ViewModels
 
         public void ToggleMasterMute(string deviceId)
         {
-            _deviceService.SetMasterMute(deviceId, !OutputDevices.FirstOrDefault(d => d.Id == deviceId)?.IsMuted ?? true);
-            var dev = OutputDevices.FirstOrDefault(d => d.Id == deviceId) ?? InputDevices.FirstOrDefault(d => d.Id == deviceId);
-            if (dev != null)
+            if (_disposed) return;
+            try
             {
-                dev.IsMuted = !dev.IsMuted;
+                var dev = OutputDevices.FirstOrDefault(d => d.Id == deviceId) ?? InputDevices.FirstOrDefault(d => d.Id == deviceId);
+                bool nextMuted = dev != null ? !dev.IsMuted : true;
+                _deviceService.SetMasterMute(deviceId, nextMuted);
+                if (dev != null)
+                {
+                    dev.IsMuted = nextMuted;
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
             }
         }
 
@@ -602,14 +780,29 @@ namespace QuickAudioSwitcher.ViewModels
         /// <summary>Per-app volume: instant UI, coalesced background COM writes (latest value per app wins).</summary>
         public void SetSessionVolume(string groupKey, float linear)
         {
-            if (_applyingExternalVolume) return;
+            if (_applyingExternalVolume || _disposed) return;
             var session = Sessions.FirstOrDefault(s => s.GroupKey == groupKey);
             if (session == null) return;
+
+            if (!EnsureFlyoutProFeature(ProFeature.PerAppMixer, "Pro_FeaturePerAppMixer"))
+            {
+                // Revert UI slider back to actual session volume
+                var actual = _sessionService.GetActiveSessions().FirstOrDefault(s => s.GroupKey == groupKey);
+                if (actual != null)
+                {
+                    _applyingExternalVolume = true;
+                    try { session.Volume = actual.Volume; }
+                    finally { _applyingExternalVolume = false; }
+                }
+                return;
+            }
+
             session.Volume = linear;
 
             if (_applyVolumeSynchronously)
             {
-                _sessionService.SetSessionVolume(groupKey, linear);
+                try { _sessionService.SetSessionVolume(groupKey, linear); }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
                 return;
             }
 
@@ -627,7 +820,7 @@ namespace QuickAudioSwitcher.ViewModels
                     KeyValuePair<string, float>[] batch;
                     lock (_volumeWriteLock)
                     {
-                        if (_pendingSessionWrites.Count == 0)
+                        if (_disposed || _pendingSessionWrites.Count == 0)
                         {
                             _sessionWriterRunning = false;
                             return;
@@ -647,11 +840,24 @@ namespace QuickAudioSwitcher.ViewModels
 
         public void SetSessionMute(string groupKey, bool isMuted)
         {
-            var session = Sessions.FirstOrDefault(s => s.GroupKey == groupKey);
-            if (session != null)
+            if (_disposed) return;
+            if (!EnsureFlyoutProFeature(ProFeature.PerAppMixer, "Pro_FeaturePerAppMixer"))
             {
-                session.IsMuted = isMuted;
-                _sessionService.SetSessionMute(groupKey, isMuted);
+                return;
+            }
+
+            try
+            {
+                var session = Sessions.FirstOrDefault(s => s.GroupKey == groupKey);
+                if (session != null)
+                {
+                    session.IsMuted = isMuted;
+                    _sessionService.SetSessionMute(groupKey, isMuted);
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
             }
         }
 
@@ -674,6 +880,16 @@ namespace QuickAudioSwitcher.ViewModels
         {
             _dispatcher(() =>
             {
+                RefreshDevices();
+            });
+        }
+
+        private void OnDeviceOperationFailed(object? sender, (string Operation, string DeviceId, int HResult) e)
+        {
+            _dispatcher(() =>
+            {
+                // H-10: Re-sync slider/mute state from actual COM endpoint after any failed write.
+                _lastLocalVolumeWrite.Remove(e.DeviceId);
                 RefreshDevices();
             });
         }
@@ -754,28 +970,45 @@ namespace QuickAudioSwitcher.ViewModels
         /// </summary>
         public void RefreshDevices()
         {
+            if (_disposed) return;
             if (IsUserAdjustingVolume)
             {
                 _refreshDeferredWhileAdjusting = true;
                 return;
             }
 
-            var renders = _deviceService.GetActiveDevices(EDataFlow.eRender).Where(d => !d.IsHidden).ToList();
-            var captures = _deviceService.GetActiveDevices(EDataFlow.eCapture).Where(d => !d.IsHidden).ToList();
-            _applyingExternalVolume = true; // values come from the devices; the sliders must not echo them back
             try
             {
-                SyncDeviceList(OutputDevices, renders, EDataFlow.eRender, MaxPercentFor);
-                SyncDeviceList(InputDevices, captures, EDataFlow.eCapture, _ => 100);
-            }
-            finally { _applyingExternalVolume = false; }
+                var renders = _deviceService.GetActiveDevices(EDataFlow.eRender).Where(d => !d.IsHidden).ToList();
+                var captures = _deviceService.GetActiveDevices(EDataFlow.eCapture).Where(d => !d.IsHidden).ToList();
+                _applyingExternalVolume = true; // values come from the devices; the sliders must not echo them back
+                try
+                {
+                    SyncDeviceList(OutputDevices, renders, EDataFlow.eRender, MaxPercentFor);
+                    SyncDeviceList(InputDevices, captures, EDataFlow.eCapture, _ => 100);
+                }
+                finally { _applyingExternalVolume = false; }
 
-            // Refresh Master Playback Routes: (Default) + Renders
-            MasterPlaybackRoutes.Clear();
-            MasterPlaybackRoutes.Add(RoutingDeviceOption.CreateDefault());
-            foreach (var d in renders)
+                // Refresh Master Playback Routes: (Default) + Renders
+                MasterPlaybackRoutes.Clear();
+                MasterPlaybackRoutes.Add(RoutingDeviceOption.CreateDefault());
+                foreach (var d in renders)
+                {
+                    MasterPlaybackRoutes.Add(RoutingDeviceOption.FromDeviceInfo(d));
+                }
+
+                OnPropertyChanged(nameof(HasNoOutputDevices));
+                OnPropertyChanged(nameof(HasNoInputDevices));
+
+                if (AlwaysShowAudioFormat)
+                {
+                    foreach (var vm in OutputDevices) _ = LoadDeviceFormatAsync(vm);
+                    foreach (var vm in InputDevices) _ = LoadDeviceFormatAsync(vm);
+                }
+            }
+            catch (Exception ex)
             {
-                MasterPlaybackRoutes.Add(RoutingDeviceOption.FromDeviceInfo(d));
+                DiagnosticLogger.Instance.LogSwallowed(ex);
             }
         }
 
@@ -800,6 +1033,12 @@ namespace QuickAudioSwitcher.ViewModels
                     target.RemoveAt(i);
             }
 
+            var duplicateNames = source
+                .GroupBy(d => d.DisplayName ?? "", StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
             for (int index = 0; index < source.Count; index++)
             {
                 var d = source[index];
@@ -816,6 +1055,9 @@ namespace QuickAudioSwitcher.ViewModels
                 }
 
                 vm.DisplayName = d.DisplayName;
+                vm.InterfaceName = d.InterfaceName;
+                vm.ShowInterfaceSubLabel = !string.IsNullOrWhiteSpace(d.InterfaceName)
+                    && duplicateNames.Contains(d.DisplayName ?? "");
                 vm.IsDefaultConsole = d.IsDefaultConsole;
                 vm.MasterVolume = d.MasterVolume;
                 vm.IsMuted = d.IsMuted;
@@ -872,7 +1114,7 @@ namespace QuickAudioSwitcher.ViewModels
                     (string DeviceId, float Volume) next;
                     lock (_volumeWriteLock)
                     {
-                        if (_pendingVolumeWrite == null)
+                        if (_disposed || _pendingVolumeWrite == null)
                         {
                             _volumeWriterRunning = false;
                             return;
@@ -904,93 +1146,110 @@ namespace QuickAudioSwitcher.ViewModels
 
         public void RefreshSessions()
         {
-            var activeSessions = _sessionService.GetActiveSessions();
-            var existingMap = Sessions.GroupBy(s => s.GroupKey, StringComparer.OrdinalIgnoreCase)
-                                      .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-            var currentRoutes = _routingService.GetActiveRoutes();
-
-            var updatedList = new List<FlyoutSessionViewModel>();
-
-            foreach (var s in activeSessions)
+            if (_disposed) return;
+            try
             {
-                string? currentRoute = null;
-                if (currentRoutes.TryGetValue(s.ProcessName, out var r1)) currentRoute = r1;
-                else if (currentRoutes.TryGetValue(s.GroupKey, out var r2)) currentRoute = r2;
-                else currentRoute = _routingService.GetProcessRoute(s.ProcessName) ?? _routingService.GetProcessRoute(s.GroupKey);
+                var activeSessions = _sessionService.GetActiveSessions();
+                var existingMap = Sessions.GroupBy(s => s.GroupKey, StringComparer.OrdinalIgnoreCase)
+                                          .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                var currentRoutes = _routingService.GetActiveRoutes();
 
-                if (existingMap.TryGetValue(s.GroupKey, out var existingVm))
+                var updatedList = new List<FlyoutSessionViewModel>();
+
+                foreach (var s in activeSessions)
                 {
-                    existingVm.Volume = s.Volume;
-                    existingVm.IsMuted = s.IsMuted;
-                    existingVm.UpdateAvailableDevices(MasterPlaybackRoutes, currentRoute);
-                    updatedList.Add(existingVm);
-                }
-                else
-                {
-                    var newVm = new FlyoutSessionViewModel(
-                        _routingService,
-                        _licenseService,
-                        () => RequestPaywall?.Invoke(this, EventArgs.Empty))
+                    string? currentRoute = null;
+                    if (currentRoutes.TryGetValue(s.ProcessName, out var r1)) currentRoute = r1;
+                    else if (currentRoutes.TryGetValue(s.GroupKey, out var r2)) currentRoute = r2;
+                    else currentRoute = _routingService.GetProcessRoute(s.ProcessName) ?? _routingService.GetProcessRoute(s.GroupKey);
+
+                    if (existingMap.TryGetValue(s.GroupKey, out var existingVm))
                     {
-                        GroupKey = s.GroupKey,
-                        ProcessName = s.ProcessName,
-                        DisplayName = s.DisplayName,
-                        ProcessId = (uint)s.PrimaryProcessId,
-                        Icon = s.GroupKey.StartsWith('#') ? null : AppIconProvider.GetIcon(s.IconPath, s.PrimaryProcessId),
-                        Volume = s.Volume,
-                        IsMuted = s.IsMuted,
-                        PeakValue = s.PeakValue
-                    };
-                    newVm.UpdateAvailableDevices(MasterPlaybackRoutes, currentRoute);
-                    updatedList.Add(newVm);
-                }
-            }
-
-            // Diff & patch in-place to preserve UI controls and prevent slider flicker
-            var toRemove = Sessions.Where(s => !updatedList.Any(u => u.GroupKey == s.GroupKey)).ToList();
-            foreach (var item in toRemove)
-            {
-                Sessions.Remove(item);
-            }
-
-            for (int i = 0; i < updatedList.Count; i++)
-            {
-                var target = updatedList[i];
-                int existingIdx = -1;
-                for (int j = 0; j < Sessions.Count; j++)
-                {
-                    if (Sessions[j].GroupKey == target.GroupKey)
+                        existingVm.Volume = s.Volume;
+                        existingVm.IsMuted = s.IsMuted;
+                        existingVm.UpdateAvailableDevices(MasterPlaybackRoutes, currentRoute);
+                        updatedList.Add(existingVm);
+                    }
+                    else
                     {
-                        existingIdx = j;
-                        break;
+                        var newVm = new FlyoutSessionViewModel(
+                            _routingService,
+                            _licenseService,
+                            () => RequestPaywall?.Invoke(this, EventArgs.Empty),
+                            onTryConsumePerAppMixer: () => EnsureFlyoutProFeature(ProFeature.PerAppMixer, "Pro_FeaturePerAppMixer"))
+                        {
+                            GroupKey = s.GroupKey,
+                            ProcessName = s.ProcessName,
+                            DisplayName = s.DisplayName,
+                            ProcessId = (uint)s.PrimaryProcessId,
+                            Icon = s.GroupKey.StartsWith('#') ? null : AppIconProvider.GetIcon(s.IconPath, s.PrimaryProcessId),
+                            Volume = s.Volume,
+                            IsMuted = s.IsMuted,
+                            PeakValue = s.PeakValue
+                        };
+                        newVm.UpdateAvailableDevices(MasterPlaybackRoutes, currentRoute);
+                        updatedList.Add(newVm);
                     }
                 }
 
-                if (existingIdx == -1)
+                // Diff & patch in-place to preserve UI controls and prevent slider flicker
+                var toRemove = Sessions.Where(s => !updatedList.Any(u => u.GroupKey == s.GroupKey)).ToList();
+                foreach (var item in toRemove)
                 {
-                    Sessions.Insert(Math.Min(i, Sessions.Count), target);
+                    Sessions.Remove(item);
                 }
-                else if (existingIdx != i)
-                {
-                    Sessions.Move(existingIdx, i);
-                }
-            }
 
-            OnPropertyChanged(nameof(ActiveAppsCount));
-            OnPropertyChanged(nameof(ActiveAppsCountText));
-            OnPropertyChanged(nameof(HasNoSessions));
+                for (int i = 0; i < updatedList.Count; i++)
+                {
+                    var target = updatedList[i];
+                    int existingIdx = -1;
+                    for (int j = 0; j < Sessions.Count; j++)
+                    {
+                        if (Sessions[j].GroupKey == target.GroupKey)
+                        {
+                            existingIdx = j;
+                            break;
+                        }
+                    }
+
+                    if (existingIdx == -1)
+                    {
+                        Sessions.Insert(Math.Min(i, Sessions.Count), target);
+                    }
+                    else if (existingIdx != i)
+                    {
+                        Sessions.Move(existingIdx, i);
+                    }
+                }
+
+                OnPropertyChanged(nameof(ActiveAppsCount));
+                OnPropertyChanged(nameof(ActiveAppsCountText));
+                OnPropertyChanged(nameof(HasNoSessions));
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
         }
 
         private void SyncAllSessionRoutes()
         {
-            var currentRoutes = _routingService.GetActiveRoutes();
-            foreach (var session in Sessions)
+            if (_disposed) return;
+            try
             {
-                string? route = null;
-                if (currentRoutes.TryGetValue(session.ProcessName, out var r1)) route = r1;
-                else if (currentRoutes.TryGetValue(session.GroupKey, out var r2)) route = r2;
-                else route = _routingService.GetProcessRoute(session.ProcessName) ?? _routingService.GetProcessRoute(session.GroupKey);
-                session.UpdateAvailableDevices(MasterPlaybackRoutes, route);
+                var currentRoutes = _routingService.GetActiveRoutes();
+                foreach (var session in Sessions)
+                {
+                    string? route = null;
+                    if (currentRoutes.TryGetValue(session.ProcessName, out var r1)) route = r1;
+                    else if (currentRoutes.TryGetValue(session.GroupKey, out var r2)) route = r2;
+                    else route = _routingService.GetProcessRoute(session.ProcessName) ?? _routingService.GetProcessRoute(session.GroupKey);
+                    session.UpdateAvailableDevices(MasterPlaybackRoutes, route);
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
             }
         }
 
@@ -1002,6 +1261,7 @@ namespace QuickAudioSwitcher.ViewModels
             _deviceService.DevicesChanged -= OnDevicesChanged;
             _deviceService.DefaultDeviceChanged -= OnDefaultDeviceChanged;
             _deviceService.DeviceVolumeChanged -= OnDeviceVolumeChanged;
+            _deviceService.DeviceOperationFailed -= OnDeviceOperationFailed;
             _sessionService.SessionsChanged -= OnSessionsChanged;
             _sessionService.SessionVolumeChanged -= OnSessionVolumeChanged;
             _routingService.ProcessRouteChanged -= OnProcessRouteChanged;

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:loc="clr-namespace:QuickAudioSwitcher.Localization"
-        Title="Support MTD Studio"
+        Title="{loc:Tr Support_Title}"
         Width="440" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         WindowStyle="None"
@@ -71,22 +71,22 @@
                 <TextBlock Text="{loc:Tr Support_Subtitle}" FontSize="12.5" TextAlignment="Center"
                            TextWrapping="Wrap" Foreground="#94A3B8"/>
 
-                <!-- Primary: Donate via PayPal -->
+                <!-- Primary: Rate on Microsoft Store -->
                 <ui:Button Appearance="Primary" HorizontalAlignment="Stretch" Height="42" Margin="0,18,0,0"
-                           CornerRadius="12" Click="OnDonatePayPalClicked">
-                    <ui:Button.Icon><ui:SymbolIcon Symbol="Heart24" Filled="True" FontSize="16"/></ui:Button.Icon>
-                    <TextBlock Text="{loc:Tr Support_PayPalBtn}" FontSize="13.5" FontWeight="SemiBold"/>
+                           CornerRadius="12" Click="OnRateStoreClicked">
+                    <ui:Button.Icon><ui:SymbolIcon Symbol="Star24" Filled="True" FontSize="16" Foreground="#FBBF24"/></ui:Button.Icon>
+                    <TextBlock Text="{loc:Tr Support_RateBtn}" FontSize="13.5" FontWeight="SemiBold"/>
                 </ui:Button>
 
-                <!-- Secondary: Rate 5 stars on Microsoft Store -->
-                <ui:Button Appearance="Secondary" HorizontalAlignment="Stretch" Height="38" Margin="0,8,0,0"
+                <!-- Secondary: Upgrade to Pro (hidden when already Pro) -->
+                <ui:Button x:Name="BtnUpgradePro" Appearance="Secondary" HorizontalAlignment="Stretch" Height="38" Margin="0,8,0,0"
                            CornerRadius="12" Background="#12FFFFFF" BorderBrush="#24FFFFFF" Foreground="#E2E8F0"
-                           Click="OnRateStoreClicked">
-                    <ui:Button.Icon><ui:SymbolIcon Symbol="Star24" Filled="True" FontSize="15" Foreground="#FBBF24"/></ui:Button.Icon>
-                    <TextBlock Text="{loc:Tr Support_RateBtn}" FontSize="13"/>
+                           Click="OnUpgradeProClicked">
+                    <ui:Button.Icon><ui:SymbolIcon Symbol="Sparkle24" Filled="True" FontSize="15" Foreground="#60A5FA"/></ui:Button.Icon>
+                    <TextBlock Text="{loc:Tr Support_UpgradeProBtn}" FontSize="13"/>
                 </ui:Button>
 
-                <!-- Microsoft Store Policy Compliant Voluntary Tip Disclaimer -->
+                <!-- Microsoft Store Policy Compliant Note -->
                 <Border CornerRadius="10" Padding="12,9" Margin="0,14,0,0"
                         Background="#0AFFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1">
                     <StackPanel Orientation="Horizontal">

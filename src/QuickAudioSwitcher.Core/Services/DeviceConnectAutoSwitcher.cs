@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 
@@ -8,11 +9,8 @@ namespace QuickAudioSwitcher.Core.Services
 {
     /// <summary>
     /// Pro: when a new playback device appears (Bluetooth headphones connect, a USB headset is plugged in) make it
-    /// the default output; when that device goes away again, return to the device that was in use before —
-    /// instead of whatever Windows happens to pick.
-    ///
-    /// Never switches to hidden devices, devices on the hijack-guard block list, or game controllers.
-    /// If the user picks another device by hand while connected, we stop managing the switch.
+    /// the default output after a short stabilization window (500ms USB / 800ms Bluetooth); when that device goes away
+    /// again, return to the device that was in use before.
     /// </summary>
     public sealed class DeviceConnectAutoSwitcher : IDisposable
     {
@@ -23,6 +21,8 @@ namespace QuickAudioSwitcher.Core.Services
         private readonly SettingsManager _settingsManager;
         private readonly ILicenseService? _license;
         private readonly Action<Action> _dispatch;
+        private readonly Action<TimeSpan, Action>? _schedule;
+        private readonly bool _useStabilizationDelay;
         private readonly object _lock = new();
 
         private HashSet<string> _known = new(StringComparer.OrdinalIgnoreCase);
@@ -30,17 +30,21 @@ namespace QuickAudioSwitcher.Core.Services
         private string? _switchedToId;
         private string? _returnToId;
         private bool _started;
+        private bool _disposed;
 
         /// <summary>Raised after an automatic switch: Connected=true when switching to a new device, false when returning.</summary>
         public event EventHandler<(AudioDeviceInfo Device, bool Connected)>? Switched;
 
         public DeviceConnectAutoSwitcher(IAudioDeviceService devices, SettingsManager settingsManager,
-            ILicenseService? license = null, Action<Action>? dispatch = null)
+            ILicenseService? license = null, Action<Action>? dispatch = null, Action<TimeSpan, Action>? schedule = null)
         {
             _devices = devices ?? throw new ArgumentNullException(nameof(devices));
             _settingsManager = settingsManager ?? throw new ArgumentNullException(nameof(settingsManager));
             _license = license;
             _dispatch = dispatch ?? (a => a());
+            _schedule = schedule;
+            // Production (dispatch == null) uses 500ms/800ms stabilization; explicit synchronous test dispatch runs immediately unless schedule is supplied.
+            _useStabilizationDelay = schedule != null || dispatch == null;
         }
 
         public bool IsEnabled =>
@@ -71,15 +75,13 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 lock (_lock)
                 {
-                    // A default change to a device we already knew about is the user's (or a profile's) choice.
-                    // Changes to brand-new devices are handled in Evaluate, so the "return to" target is not lost.
                     if (!_known.Contains(e.DeviceId)) return;
                     _lastKnownDefaultId = e.DeviceId;
 
                     bool switchedStillPresent = _switchedToId != null && ActiveIds().Contains(_switchedToId);
                     if (switchedStillPresent && !string.Equals(e.DeviceId, _switchedToId, StringComparison.OrdinalIgnoreCase))
                     {
-                        _switchedToId = null; // user took over; don't revert later
+                        _switchedToId = null;
                         _returnToId = null;
                     }
                 }
@@ -91,6 +93,7 @@ namespace QuickAudioSwitcher.Core.Services
         {
             AudioDeviceInfo? switchTo = null;
             AudioDeviceInfo? returnTo = null;
+            string? pendingReturnId = null;
 
             lock (_lock)
             {
@@ -107,35 +110,93 @@ namespace QuickAudioSwitcher.Core.Services
                 }
 
                 // 1. The device we switched to went away: go back to what was used before.
-                if (_switchedToId != null && removed.Contains(_switchedToId, StringComparer.OrdinalIgnoreCase))
+                if (_switchedToId != null && removed.Any(id => string.Equals(id, _switchedToId, StringComparison.OrdinalIgnoreCase)))
                 {
                     returnTo = active.FirstOrDefault(d => string.Equals(d.Id, _returnToId, StringComparison.OrdinalIgnoreCase));
                     _switchedToId = null;
                     _returnToId = null;
                 }
 
-                // 2. A new eligible device appeared: switch to it.
-                var candidate = active.FirstOrDefault(d => added.Contains(d.Id, StringComparer.OrdinalIgnoreCase) && IsEligible(d));
+                // 2. A new eligible device appeared: switch to it after stabilization.
+                var candidate = active.FirstOrDefault(d => added.Any(id => string.Equals(id, d.Id, StringComparison.OrdinalIgnoreCase)) && IsEligible(d));
                 if (candidate != null)
                 {
-                    // Windows may already have made it the default; the previous default is the last one we saw.
-                    _returnToId = returnTo?.Id ?? _lastKnownDefaultId;
-                    if (string.Equals(_returnToId, candidate.Id, StringComparison.OrdinalIgnoreCase)) _returnToId = null;
-                    _switchedToId = candidate.Id;
+                    pendingReturnId = returnTo?.Id ?? _lastKnownDefaultId;
+                    if (string.Equals(pendingReturnId, candidate.Id, StringComparison.OrdinalIgnoreCase)) pendingReturnId = null;
                     switchTo = candidate;
                     returnTo = null;
                 }
             }
 
-            var target = switchTo ?? returnTo;
-            if (target != null)
+            if (switchTo != null)
+            {
+                var targetDevice = switchTo;
+                string? savedReturn = pendingReturnId;
+                int stabilizationMs = IsBluetoothAudio(targetDevice) ? 800 : 500;
+
+                void PerformConnectSwitch()
+                {
+                    if (_disposed || !IsEnabled) return;
+                    // Verify device is still active after stabilization window
+                    var stillActive = _devices.GetActiveDevices(EDataFlow.eRender)
+                        .FirstOrDefault(d => string.Equals(d.Id, targetDevice.Id, StringComparison.OrdinalIgnoreCase));
+                    if (stillActive == null) return;
+
+                    var current = _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia);
+                    bool alreadyDefault = string.Equals(current?.Id, stillActive.Id, StringComparison.OrdinalIgnoreCase);
+                    bool ok = true;
+
+                    if (!alreadyDefault)
+                    {
+                        bool linkComms = _settingsManager.CurrentSettings.Devices.KeepCommunicationsLinked;
+                        var result = DeviceSwitch.SetOutputAsync(_devices, stillActive.Id, linkComms).GetAwaiter().GetResult();
+                        ok = result.Success;
+                    }
+
+                    if (ok)
+                    {
+                        lock (_lock)
+                        {
+                            _switchedToId = stillActive.Id;
+                            _returnToId = savedReturn;
+                            _lastKnownDefaultId = stillActive.Id;
+                        }
+                        Switched?.Invoke(this, (stillActive, true));
+                    }
+                }
+
+                if (_useStabilizationDelay)
+                {
+                    if (_schedule != null)
+                    {
+                        _schedule(TimeSpan.FromMilliseconds(stabilizationMs), PerformConnectSwitch);
+                    }
+                    else
+                    {
+                        _ = Task.Delay(stabilizationMs).ContinueWith(_ => PerformConnectSwitch(), TaskScheduler.Default);
+                    }
+                }
+                else
+                {
+                    PerformConnectSwitch();
+                }
+                return;
+            }
+
+            if (returnTo != null)
             {
                 var current = _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia);
-                if (!string.Equals(current?.Id, target.Id, StringComparison.OrdinalIgnoreCase))
+                bool ok = true;
+                if (!string.Equals(current?.Id, returnTo.Id, StringComparison.OrdinalIgnoreCase))
                 {
-                    DeviceSwitch.SetOutput(_devices, target.Id, _settingsManager.CurrentSettings.Devices.KeepCommunicationsLinked);
+                    bool linkComms = _settingsManager.CurrentSettings.Devices.KeepCommunicationsLinked;
+                    var result = DeviceSwitch.SetOutputAsync(_devices, returnTo.Id, linkComms).GetAwaiter().GetResult();
+                    ok = result.Success;
                 }
-                Switched?.Invoke(this, (target, switchTo != null));
+                if (ok)
+                {
+                    Switched?.Invoke(this, (returnTo, false));
+                }
             }
 
             lock (_lock)
@@ -144,18 +205,27 @@ namespace QuickAudioSwitcher.Core.Services
             }
         }
 
+        private static bool IsBluetoothAudio(AudioDeviceInfo device)
+        {
+            if (device.IsBluetooth) return true;
+            string inst = device.InstanceId ?? "";
+            return inst.Contains("BTHENUM", StringComparison.OrdinalIgnoreCase) ||
+                   inst.Contains("BTHLEDevice", StringComparison.OrdinalIgnoreCase);
+        }
+
         private bool IsEligible(AudioDeviceInfo device)
         {
             if (device.IsHidden) return false;
             var devices = _settingsManager.CurrentSettings.Devices;
-            if (devices.HiddenDeviceIds.Contains(device.Id, StringComparer.OrdinalIgnoreCase)) return false;
-            if (devices.BlockedAutoHijackDeviceIds.Contains(device.Id, StringComparer.OrdinalIgnoreCase)) return false;
+            if (devices.HiddenDeviceIds.Any(id => string.Equals(id, device.Id, StringComparison.OrdinalIgnoreCase))) return false;
+            if (devices.BlockedAutoHijackDeviceIds.Any(id => string.Equals(id, device.Id, StringComparison.OrdinalIgnoreCase))) return false;
             string name = (device.Name + " " + device.DisplayName).ToLowerInvariant();
             return !ControllerKeywords.Any(name.Contains);
         }
 
         public void Dispose()
         {
+            _disposed = true;
             _devices.DevicesChanged -= OnDevicesChanged;
             _devices.DefaultDeviceChanged -= OnDefaultDeviceChanged;
         }

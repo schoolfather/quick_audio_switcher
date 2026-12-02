@@ -8,6 +8,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Services;
 using Path = System.Windows.Shapes.Path;
 
 namespace QuickAudioSwitcher.Views
@@ -145,13 +146,30 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
-        /// <summary>Covers the full primary screen bounds.</summary>
+        public void Reanchor() => RefreshBounds();
+
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+        {
+            base.OnDpiChanged(oldDpi, newDpi);
+            RefreshBounds();
+        }
+
+        /// <summary>Covers the full primary screen bounds in physical pixels.</summary>
         public void RefreshBounds()
         {
-            Left = 0;
-            Top = 0;
-            Width = SystemParameters.PrimaryScreenWidth;
-            Height = SystemParameters.PrimaryScreenHeight;
+            var mon = MonitorPlacementHelper.GetMonitorInfo(MonitorPlacementHelper.GetPrimaryMonitor());
+            Width = mon.Bounds.Width / mon.ScaleX;
+            Height = mon.Bounds.Height / mon.ScaleY;
+            nint hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != 0)
+            {
+                MonitorPlacementHelper.PlaceWindowPhysical(hwnd, mon.Bounds.Left, mon.Bounds.Top, mon.Bounds.Width, mon.Bounds.Height, keepSize: false, noActivate: true);
+            }
+            else
+            {
+                Left = mon.Bounds.Left / mon.ScaleX;
+                Top = mon.Bounds.Top / mon.ScaleY;
+            }
         }
 
         /// <summary>Updates the ambient corner pulse glow color to match the active theme accent.</summary>

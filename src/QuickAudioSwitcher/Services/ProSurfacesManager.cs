@@ -1,7 +1,6 @@
 using System;
+using System.Linq;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using QuickAudioSwitcher.Core.Interop;
@@ -13,7 +12,7 @@ namespace QuickAudioSwitcher.Services
 {
     /// <summary>
     /// Coordinates the 4 standalone PRO Desktop Surfaces (Side Edge Notch, Streamer Glass HUD,
-    /// Taskbar Spectrum Dock, Rounded Screen Corners) plus the 10-second Live Preview experience.
+    /// Taskbar Spectrum Dock, Rounded Screen Corners) plus the 10-second in-notch Live Preview experience.
     /// </summary>
     public sealed class ProSurfacesManager : IDisposable
     {
@@ -31,18 +30,17 @@ namespace QuickAudioSwitcher.Services
         private TaskbarSpectrumDockWindow? _spectrumDock;
         private ScreenCornersWindow? _screenCorners;
 
-        private Window? _previewToast;
-        private TextBlock? _previewToastText;
         private DispatcherTimer? _previewTimer;
+        private DispatcherTimer? _safetyTimer;
         private int _previewSecondsRemaining;
         private Color _currentAccentColor = IslandThemeEngine.ResolveAccentColor(null, null);
         private bool _disposed;
 
         public bool IsPreviewActive { get; private set; }
 
-        public bool CanShowProSurfaces => (_license == null || _license.IsPro) || IsPreviewActive;
+        public bool CanShowProSurfaces => _license == null || _license.IsPro;
 
-        public bool IsSideEdgeNotchActive => CanShowProSurfaces && (_settings.DynamicIsland.SideEdgeNotchEnabled || IsPreviewActive);
+        public bool IsSideEdgeNotchActive => CanShowProSurfaces && _settings.DynamicIsland.SideEdgeNotchEnabled;
 
         public event Action? OpenPaywallRequested;
         public event Action<int>? PreviewSecondsRemainingChanged;
@@ -72,9 +70,13 @@ namespace QuickAudioSwitcher.Services
             }
         }
 
+        private static DynamicIslandWindow? FindDynamicIsland() =>
+            Application.Current?.Windows.OfType<DynamicIslandWindow>().FirstOrDefault();
+
         /// <summary>
-        /// Activates all 4 standalone PRO desktop surfaces live on screen for <paramref name="duration"/>
-        /// with a floating obsidian countdown toast, then hides non-Pro surfaces and invokes <see cref="OpenPaywallRequested"/>.
+        /// Opens the real expanded Dynamic Island notch on the Controls tab for <paramref name="duration"/>
+        /// with an unobtrusive in-notch countdown chip, then smoothly collapses and shows an inline dismissible
+        /// "Unlock Pro" prompt (never spawning standalone preview windows or popping PaywallWindow directly).
         /// </summary>
         public void StartLivePreview(TimeSpan duration)
         {
@@ -89,22 +91,29 @@ namespace QuickAudioSwitcher.Services
             {
                 if (_disposed || !IsPreviewActive) return;
 
-                _previewTimer?.Stop();
+                try
+                {
+                    _previewTimer?.Stop();
+                    _safetyTimer?.Stop();
 
-                RefreshCore();
+                    FindDynamicIsland()?.StartProPreview(_previewSecondsRemaining);
 
-                // Showcase interactive surfaces immediately during preview
-                _sideEdgeNotch?.PopVolumeBriefly();
-                _screenCorners?.PulseAccent();
+                    _previewTimer ??= CreatePreviewTimer();
+                    _previewTimer.Start();
 
-                ShowOrUpdatePreviewToast(_previewSecondsRemaining);
-
-                _previewTimer ??= CreatePreviewTimer();
-                _previewTimer.Start();
+                    _safetyTimer ??= CreateSafetyTimer();
+                    _safetyTimer.Interval = TimeSpan.FromSeconds(totalSeconds + 2);
+                    _safetyTimer.Start();
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogSwallowed(ex);
+                    StopLivePreview();
+                }
             });
         }
 
-        /// <summary>Stops an active live preview immediately without opening the paywall.</summary>
+        /// <summary>Stops an active live preview immediately without showing the unlock prompt.</summary>
         public void StopLivePreview()
         {
             if (_disposed && !IsPreviewActive) return;
@@ -119,12 +128,20 @@ namespace QuickAudioSwitcher.Services
 
             RunOnUi(() =>
             {
-                _previewTimer?.Stop();
-                HidePreviewToast();
-
-                if (!_disposed)
+                try
                 {
-                    RefreshCore();
+                    _previewTimer?.Stop();
+                    _safetyTimer?.Stop();
+                    FindDynamicIsland()?.EndProPreview(showUnlockPrompt: false);
+
+                    if (!_disposed)
+                    {
+                        RefreshCore();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogSwallowed(ex);
                 }
             });
         }
@@ -201,10 +218,13 @@ namespace QuickAudioSwitcher.Services
             {
                 _previewTimer?.Stop();
                 _previewTimer = null;
+                _safetyTimer?.Stop();
+                _safetyTimer = null;
                 IsPreviewActive = false;
 
-                CloseWindow(ref _previewToast);
-                _previewToastText = null;
+                try { FindDynamicIsland()?.EndProPreview(showUnlockPrompt: false); }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+
                 CloseWindow(ref _sideEdgeNotch);
                 CloseWindow(ref _streamerHud);
                 CloseWindow(ref _spectrumDock);
@@ -233,11 +253,11 @@ namespace QuickAudioSwitcher.Services
             var d = _settings.DynamicIsland;
             bool allow = CanShowProSurfaces;
 
-            bool showSideEdge = IsPreviewActive || (allow && d.SideEdgeNotchEnabled);
-            bool showSpectrumDock = IsPreviewActive || (allow && d.TaskbarSpectrumDockEnabled);
+            bool showSideEdge = allow && d.SideEdgeNotchEnabled;
+            bool showSpectrumDock = allow && d.TaskbarSpectrumDockEnabled;
             // Unified 3-in-1 Dock absorbs Streamer HUD when Spectrum Dock is active (eliminates redundant bottom-right bars).
-            bool showStreamerHud = !showSpectrumDock && (IsPreviewActive || (allow && d.StreamerGlassHudEnabled));
-            bool showScreenCorners = IsPreviewActive || (allow && d.RoundedScreenCornersEnabled);
+            bool showStreamerHud = !showSpectrumDock && allow && d.StreamerGlassHudEnabled;
+            bool showScreenCorners = allow && d.RoundedScreenCornersEnabled;
 
             if (showSideEdge && _devices != null)
             {
@@ -306,115 +326,52 @@ namespace QuickAudioSwitcher.Services
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += (_, _) =>
             {
-                if (_disposed || !IsPreviewActive)
+                try
                 {
-                    timer.Stop();
-                    return;
-                }
+                    if (_disposed || !IsPreviewActive)
+                    {
+                        timer.Stop();
+                        _safetyTimer?.Stop();
+                        return;
+                    }
 
-                _previewSecondsRemaining--;
-                if (_previewSecondsRemaining > 0)
-                {
-                    ShowOrUpdatePreviewToast(_previewSecondsRemaining);
-                    PreviewSecondsRemainingChanged?.Invoke(_previewSecondsRemaining);
+                    _previewSecondsRemaining--;
+                    if (_previewSecondsRemaining > 0)
+                    {
+                        FindDynamicIsland()?.UpdateProPreviewCountdown(_previewSecondsRemaining);
+                        PreviewSecondsRemainingChanged?.Invoke(_previewSecondsRemaining);
+                    }
+                    else
+                    {
+                        timer.Stop();
+                        _safetyTimer?.Stop();
+                        IsPreviewActive = false;
+                        _previewSecondsRemaining = 0;
+                        PreviewSecondsRemainingChanged?.Invoke(0);
+                        FindDynamicIsland()?.EndProPreview(showUnlockPrompt: true);
+                    }
                 }
-                else
+                catch (Exception ex)
                 {
-                    timer.Stop();
-                    IsPreviewActive = false;
-                    _previewSecondsRemaining = 0;
-                    HidePreviewToast();
-                    PreviewSecondsRemainingChanged?.Invoke(0);
-                    RefreshCore();
-                    OpenPaywallRequested?.Invoke();
+                    DiagnosticLogger.Instance.LogSwallowed(ex);
+                    StopLivePreview();
                 }
             };
             return timer;
         }
 
-        private void ShowOrUpdatePreviewToast(int secondsRemaining)
+        private DispatcherTimer CreateSafetyTimer()
         {
-            if (_previewToast == null)
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) };
+            timer.Tick += (_, _) =>
             {
-                var bg = (SolidColorBrush)new BrushConverter().ConvertFromString("#EE09090F")!;
-                bg.Freeze();
-                var border = (SolidColorBrush)new BrushConverter().ConvertFromString("#554CC2FF")!;
-                border.Freeze();
-                var fg = (SolidColorBrush)new BrushConverter().ConvertFromString("#F5FFFFFF")!;
-                fg.Freeze();
-
-                _previewToastText = new TextBlock
+                timer.Stop();
+                if (IsPreviewActive)
                 {
-                    FontSize = 12,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = fg,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    HorizontalAlignment = HorizontalAlignment.Center
-                };
-
-                var pill = new Border
-                {
-                    CornerRadius = new CornerRadius(16),
-                    Background = bg,
-                    BorderBrush = border,
-                    BorderThickness = new Thickness(1),
-                    Padding = new Thickness(16, 7, 16, 7),
-                    Child = _previewToastText
-                };
-
-                var win = new Window
-                {
-                    WindowStyle = WindowStyle.None,
-                    AllowsTransparency = true,
-                    Background = Brushes.Transparent,
-                    Topmost = true,
-                    ShowInTaskbar = false,
-                    ShowActivated = false,
-                    ResizeMode = ResizeMode.NoResize,
-                    SizeToContent = SizeToContent.WidthAndHeight,
-                    IsHitTestVisible = false,
-                    Content = pill
-                };
-
-                win.SourceInitialized += (_, _) =>
-                {
-                    nint hwnd = new WindowInteropHelper(win).Handle;
-                    int ex = Win32Native.GetWindowLong(hwnd, Win32Native.GWL_EXSTYLE);
-                    Win32Native.SetWindowLong(hwnd, Win32Native.GWL_EXSTYLE,
-                        ex | Win32Native.WS_EX_TOPMOST | Win32Native.WS_EX_TOOLWINDOW |
-                        Win32Native.WS_EX_NOACTIVATE | Win32Native.WS_EX_TRANSPARENT);
-                };
-
-                win.SizeChanged += (_, _) => PositionPreviewToast(win);
-                _previewToast = win;
-            }
-
-            if (_previewToastText != null)
-            {
-                _previewToastText.Text = QuickAudioSwitcher.Localization.Loc.Format("ProSurfaces_PreviewToastFormat", secondsRemaining);
-            }
-
-            if (!_previewToast.IsVisible)
-            {
-                _previewToast.Show();
-            }
-            PositionPreviewToast(_previewToast);
-        }
-
-        private static void PositionPreviewToast(Window win)
-        {
-            var work = SystemParameters.WorkArea;
-            double w = win.ActualWidth > 0 ? win.ActualWidth : 280;
-            win.Left = work.Left + (work.Width - w) / 2.0;
-            win.Top = work.Top + 56;
-        }
-
-        private void HidePreviewToast()
-        {
-            if (_previewToast is { IsVisible: true })
-            {
-                _previewToast.Hide();
-            }
+                    StopLivePreview();
+                }
+            };
+            return timer;
         }
 
         private static void CloseWindow<T>(ref T? window) where T : Window

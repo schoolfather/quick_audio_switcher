@@ -457,17 +457,29 @@ namespace QuickAudioSwitcher.Views
 
             double newW = CurrentVisualWidth;
             double newH = CurrentVisualHeight;
-            var work = SystemParameters.WorkArea;
-            if (Left + oldW / 2.0 > work.Left + work.Width / 2.0)
+            var mon = MonitorPlacementHelper.GetMonitorInfo(_hwnd != 0 ? MonitorPlacementHelper.GetMonitorFromWindow(_hwnd) : MonitorPlacementHelper.GetPrimaryMonitor());
+            double workLeftDip = mon.WorkArea.Left / mon.ScaleX;
+            double workTopDip = mon.WorkArea.Top / mon.ScaleY;
+            double workWidthDip = mon.WorkArea.Width / mon.ScaleX;
+            double workHeightDip = mon.WorkArea.Height / mon.ScaleY;
+            if (Left + oldW / 2.0 > workLeftDip + workWidthDip / 2.0)
             {
                 Left -= newW - oldW;
             }
-            if (Top + oldH / 2.0 > work.Top + work.Height / 2.0)
+            if (Top + oldH / 2.0 > workTopDip + workHeightDip / 2.0)
             {
                 Top -= newH - oldH;
             }
             ClampToVirtualScreen();
             _settings.DynamicIsland.StreamerHudPosition = new Point2D((int)Math.Round(Left), (int)Math.Round(Top));
+        }
+
+        public void Reanchor() => ApplyPositionFromSettings();
+
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+        {
+            base.OnDpiChanged(oldDpi, newDpi);
+            ApplyPositionFromSettings();
         }
 
         private void ApplyPositionFromSettings()
@@ -498,15 +510,27 @@ namespace QuickAudioSwitcher.Views
 
         private void PlaceDefaultPosition()
         {
-            var work = SystemParameters.WorkArea;
-            // Dock horizontally directly to the LEFT of TaskbarSpectrumDockWindow (224x34, 16px from right, centered at work.Bottom - 25)
-            // so all bottom-right widgets form one clean single-row strip instead of stacking vertically over FlyoutWindow.
+            var mon = MonitorPlacementHelper.GetMonitorInfo(MonitorPlacementHelper.GetPrimaryMonitor());
             bool dockOn = _settings.DynamicIsland.TaskbarSpectrumDockEnabled;
-            double rightAnchor = dockOn ? (work.Right - 16.0 - 224.0 - 8.0) : (work.Right - 16.0);
-            Left = Math.Max(work.Left, rightAnchor - CurrentVisualWidth);
-            Top = dockOn
-                ? Math.Max(work.Top, work.Bottom - 25.0 - (CurrentVisualHeight / 2.0))
-                : Math.Max(work.Top, work.Bottom - CurrentVisualHeight - 10.0);
+            int winW = Math.Max(1, (int)Math.Round(CurrentVisualWidth * mon.ScaleX));
+            int winH = Math.Max(1, (int)Math.Round(CurrentVisualHeight * mon.ScaleY));
+            double rightAnchorPx = dockOn
+                ? (mon.WorkArea.Right - (16.0 + 224.0 + 8.0) * mon.ScaleX)
+                : (mon.WorkArea.Right - 16.0 * mon.ScaleX);
+            int x = Math.Max(mon.WorkArea.Left, (int)Math.Round(rightAnchorPx) - winW);
+            int y = dockOn
+                ? Math.Max(mon.WorkArea.Top, mon.WorkArea.Bottom - (int)Math.Round(25.0 * mon.ScaleY) - winH / 2)
+                : Math.Max(mon.WorkArea.Top, mon.WorkArea.Bottom - winH - (int)Math.Round(10.0 * mon.ScaleY));
+
+            if (_hwnd != 0)
+            {
+                MonitorPlacementHelper.PlaceWindowPhysical(_hwnd, x, y, winW, winH, keepSize: true, noActivate: true);
+            }
+            else
+            {
+                Left = x / mon.ScaleX;
+                Top = y / mon.ScaleY;
+            }
             _positioned = true;
         }
 

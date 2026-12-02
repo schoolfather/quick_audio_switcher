@@ -52,14 +52,22 @@ namespace QuickAudioSwitcher.Core.Services
 
         public bool ToggleSpatialAudio(string? deviceId = null)
         {
+            bool newState;
             lock (_lock)
             {
                 _isSpatialAudioEnabled = !_isSpatialAudioEnabled;
-                ApplyToRegistry(_isSpatialAudioEnabled, _currentFormatName, deviceId);
+                newState = _isSpatialAudioEnabled;
             }
 
-            SpatialAudioChanged?.Invoke(this, _isSpatialAudioEnabled);
-            return _isSpatialAudioEnabled;
+            try
+            {
+                SpatialAudioChanged?.Invoke(this, newState);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[SpatialAudioService] SpatialAudioChanged subscriber error: {ex.Message}");
+            }
+            return newState;
         }
 
         public void SetSpatialAudioState(bool enabled, string? formatName = null)
@@ -76,18 +84,24 @@ namespace QuickAudioSwitcher.Core.Services
                 {
                     _currentFormatName = formatName;
                 }
-
-                ApplyToRegistry(_isSpatialAudioEnabled, _currentFormatName);
             }
 
-            SpatialAudioChanged?.Invoke(this, _isSpatialAudioEnabled);
+            try
+            {
+                SpatialAudioChanged?.Invoke(this, enabled);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[SpatialAudioService] SpatialAudioChanged subscriber error: {ex.Message}");
+            }
         }
 
         private void RefreshFromRegistry()
         {
             try
             {
-                using var key = Registry.CurrentUser.OpenSubKey(SpatialRegistryRoot);
+                // Read-only status query: never mutates HKCU\...\SpatialAudio (which is registry-virtualized in MSIX).
+                using var key = Registry.CurrentUser.OpenSubKey(SpatialRegistryRoot, writable: false);
                 if (key != null)
                 {
                     object? val = key.GetValue("Enabled");
@@ -106,27 +120,6 @@ namespace QuickAudioSwitcher.Core.Services
             catch (Exception ex)
             {
                 Debug.WriteLine($"[SpatialAudioService] RefreshFromRegistry: {ex.Message}");
-            }
-        }
-
-        private void ApplyToRegistry(bool enabled, string formatName, string? deviceId = null)
-        {
-            try
-            {
-                using var key = Registry.CurrentUser.CreateSubKey(SpatialRegistryRoot);
-                if (key != null)
-                {
-                    key.SetValue("Enabled", enabled ? 1 : 0, RegistryValueKind.DWord);
-                    key.SetValue("FormatName", formatName ?? "Windows Sonic for Headphones", RegistryValueKind.String);
-                    if (!string.IsNullOrWhiteSpace(deviceId))
-                    {
-                        key.SetValue("LastDeviceId", deviceId, RegistryValueKind.String);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[SpatialAudioService] ApplyToRegistry: {ex.Message}");
             }
         }
     }

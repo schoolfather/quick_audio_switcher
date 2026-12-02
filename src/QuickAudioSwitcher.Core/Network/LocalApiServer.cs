@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.WebSockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -57,6 +58,13 @@ namespace QuickAudioSwitcher.Core.Network
 
         private string CurrentToken => _settings?.LocalApiToken ?? Token;
 
+        private static string GenerateSecureToken()
+        {
+            byte[] bytes = new byte[32];
+            RandomNumberGenerator.Fill(bytes);
+            return Convert.ToHexString(bytes).ToLowerInvariant();
+        }
+
         public LocalApiServer(
             AppSettings settings,
             IAudioDeviceService? deviceService = null,
@@ -67,6 +75,10 @@ namespace QuickAudioSwitcher.Core.Network
             : this(settings.LocalApiPort, settings.LocalApiToken ?? "", deviceService, sessionService, chatMixEngine, profileManager, licenseService)
         {
             _settings = settings;
+            if (string.IsNullOrWhiteSpace(_settings.LocalApiToken))
+            {
+                _settings.LocalApiToken = Token;
+            }
         }
 
         public LocalApiServer(
@@ -75,7 +87,7 @@ namespace QuickAudioSwitcher.Core.Network
             IChatMixEngine? chatMixEngine = null,
             IProfileManager? profileManager = null,
             ILicenseService? licenseService = null)
-            : this(49152, AppSettings.GenerateApiToken(), deviceService, sessionService, chatMixEngine, profileManager, licenseService)
+            : this(49152, GenerateSecureToken(), deviceService, sessionService, chatMixEngine, profileManager, licenseService)
         {
         }
 
@@ -89,7 +101,7 @@ namespace QuickAudioSwitcher.Core.Network
             ILicenseService? licenseService = null)
         {
             Port = port > 0 ? port : 49152;
-            Token = string.IsNullOrWhiteSpace(token) ? AppSettings.GenerateApiToken() : token;
+            Token = string.IsNullOrWhiteSpace(token) ? GenerateSecureToken() : token.Trim();
             _deviceService = deviceService;
             _sessionService = sessionService;
             _chatMixEngine = chatMixEngine;
@@ -246,25 +258,13 @@ namespace QuickAudioSwitcher.Core.Network
 
             try
             {
-                // Set standard CORS headers for local tools and browser companion widgets
-                response.Headers.Add("Access-Control-Allow-Origin", "*");
-                response.Headers.Add("Access-Control-Allow-Headers", "Authorization, Content-Type");
-                response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-
-                if (string.Equals(request.HttpMethod, "OPTIONS", StringComparison.OrdinalIgnoreCase))
-                {
-                    response.StatusCode = 204;
-                    response.Close();
-                    return;
-                }
-
                 var path = request.Url?.AbsolutePath?.TrimEnd('/') ?? "";
                 if (string.IsNullOrEmpty(path)) path = "/";
 
                 // WebSocket endpoint: /ws
                 if (request.IsWebSocketRequest && path.Equals("/ws", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (!IsAuthorized(request))
+                    if (!IsAuthorized(request, allowQueryToken: true))
                     {
                         response.Headers.Add("WWW-Authenticate", "Bearer realm=\"QuickAudioSwitcher\"");
                         await SendJsonResponseAsync(response, 401, new { error = "Unauthorized. Bearer token required." }).ConfigureAwait(false);
@@ -289,8 +289,8 @@ namespace QuickAudioSwitcher.Core.Network
                     return;
                 }
 
-                // Auth check for all REST endpoints
-                if (!IsAuthorized(request))
+                // Auth check for all REST endpoints (Authorization: Bearer <token> header only)
+                if (!IsAuthorized(request, allowQueryToken: false))
                 {
                     response.Headers.Add("WWW-Authenticate", "Bearer realm=\"QuickAudioSwitcher\"");
                     await SendJsonResponseAsync(response, 401, new { error = "Unauthorized. Bearer token required." }).ConfigureAwait(false);
@@ -360,10 +360,10 @@ namespace QuickAudioSwitcher.Core.Network
             }
         }
 
-        private bool IsAuthorized(HttpListenerRequest request)
+        private bool IsAuthorized(HttpListenerRequest request, bool allowQueryToken = false)
         {
             var expectedToken = CurrentToken;
-            if (string.IsNullOrWhiteSpace(expectedToken)) return true;
+            if (string.IsNullOrWhiteSpace(expectedToken)) return false;
 
             var authHeader = request.Headers["Authorization"];
             if (!string.IsNullOrWhiteSpace(authHeader))
@@ -372,20 +372,30 @@ namespace QuickAudioSwitcher.Core.Network
                 if (trimmed.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
                 {
                     var token = trimmed["Bearer ".Length..].Trim();
-                    if (string.Equals(token, expectedToken, StringComparison.Ordinal))
+                    if (!string.IsNullOrEmpty(token) && ConstantTimeEquals(token, expectedToken))
                     {
                         return true;
                     }
                 }
             }
 
-            var queryToken = request.QueryString["token"];
-            if (!string.IsNullOrWhiteSpace(queryToken) && string.Equals(queryToken, expectedToken, StringComparison.Ordinal))
+            if (allowQueryToken)
             {
-                return true;
+                var queryToken = request.QueryString["token"];
+                if (!string.IsNullOrWhiteSpace(queryToken) && ConstantTimeEquals(queryToken.Trim(), expectedToken))
+                {
+                    return true;
+                }
             }
 
             return false;
+        }
+
+        private static bool ConstantTimeEquals(string provided, string expected)
+        {
+            byte[] providedBytes = Encoding.UTF8.GetBytes(provided);
+            byte[] expectedBytes = Encoding.UTF8.GetBytes(expected);
+            return CryptographicOperations.FixedTimeEquals(providedBytes, expectedBytes);
         }
 
         private async Task HandleGetStatusAsync(HttpListenerResponse response)
@@ -444,23 +454,17 @@ namespace QuickAudioSwitcher.Core.Network
             try
             {
                 var role = req.Role?.ToLowerInvariant() ?? "all";
-                if (role == "communications" || role == "comm")
+                var captureDevices = _deviceService.GetActiveDevices(EDataFlow.eCapture);
+                bool isInput = captureDevices.Any(d => string.Equals(d.Id, req.DeviceId, StringComparison.OrdinalIgnoreCase));
+
+                if (isInput)
                 {
-                    _deviceService.SetDefaultDevice(req.DeviceId, ERole.eCommunications);
-                }
-                else if (role == "console" || role == "game")
-                {
-                    _deviceService.SetDefaultDevice(req.DeviceId, ERole.eConsole);
-                }
-                else if (role == "multimedia" || role == "media")
-                {
-                    _deviceService.SetDefaultDevice(req.DeviceId, ERole.eMultimedia);
+                    DeviceSwitch.SetInput(_deviceService, req.DeviceId);
                 }
                 else
                 {
-                    _deviceService.SetDefaultDevice(req.DeviceId, ERole.eConsole);
-                    _deviceService.SetDefaultDevice(req.DeviceId, ERole.eMultimedia);
-                    _deviceService.SetDefaultDevice(req.DeviceId, ERole.eCommunications);
+                    bool linkComms = role != "multimedia" && role != "media" && role != "console" && role != "game";
+                    DeviceSwitch.SetOutput(_deviceService, req.DeviceId, linkCommunications: linkComms);
                 }
 
                 await SendJsonResponseAsync(response, 200, new DeviceSwitchResponse

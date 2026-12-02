@@ -14,12 +14,17 @@ namespace QuickAudioSwitcher.Core.Services
 {
     public sealed class AudioDeviceService : IAudioDeviceService, IMMNotificationClient
     {
+        public static readonly Guid QasUiEventContext = new("7B4E6D20-9C41-4F7D-8B6A-3E1F2A8C9D01");
+
         private readonly SettingsManager _settingsManager;
         private readonly IDeviceHijackGuard _hijackGuard;
         private readonly IBluetoothBatteryService? _batteryService;
-        private readonly IMMDeviceEnumerator _enumerator;
+        private readonly object _enumeratorLock = new();
+        private IMMDeviceEnumerator? _enumerator;
         private readonly ConcurrentDictionary<string, VolumeCallbackWrapper> _volumeCallbacks = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, IAudioMeterInformation> _endpointMeters = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, int> _peakConsumerCounts = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, AudioFormatInfo?> _formatCache = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, (float Volume, bool IsMuted)> _lastKnownVolume = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, string> _deviceNameCache = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<EDataFlow, IReadOnlyList<AudioDeviceInfo>> _cachedDevices = new();
@@ -27,18 +32,27 @@ namespace QuickAudioSwitcher.Core.Services
         private string? _lastUserPlaybackDeviceId;
         private string? _lastUserCaptureDeviceId;
         private string? _lastUserNonBluetoothCaptureDeviceId;
-        private readonly Channel<Action> _writeChannel = Channel.CreateBounded<Action>(new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest });
+        // Unbounded command channel: writes, switches, and COM disposals are NEVER dropped (H-2).
+        private readonly Channel<Action> _commandChannel = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions { SingleReader = true });
+        // Bounded read channel: speculative reads, meter activation, and format lookups may drop oldest under pressure.
+        private readonly Channel<Action> _readChannel = Channel.CreateBounded<Action>(new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
         private readonly ConcurrentDictionary<string, float> _peakCache = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, float> _stereoBalanceCache = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ManualResetEventSlim _peakActiveSignal = new(false);
+        private int _totalPeakConsumers;
+        private readonly TrailingDebouncer _refreshDebouncer;
         private readonly CancellationTokenSource _globalCts = new();
-        private Task? _bgWriteTask;
+        private readonly object _initLock = new();
+        private Task? _initTask;
+        private Task? _bgCommandTask;
+        private Task? _bgReadTask;
         private Task? _bgPeakTask;
-        private long _lastRefreshQueuedTicks;
         private bool _disposed;
 
         public event EventHandler? DevicesChanged;
         public event EventHandler<(string DeviceId, float Volume, bool IsMuted)>? DeviceVolumeChanged;
         public event EventHandler<(string DeviceId, ERole Role)>? DefaultDeviceChanged;
+        public event EventHandler<(string Operation, string DeviceId, int HResult)>? DeviceOperationFailed;
 
         public AudioDeviceService(SettingsManager? settingsManager = null, IDeviceHijackGuard? hijackGuard = null, IBluetoothBatteryService? batteryService = null)
         {
@@ -47,25 +61,188 @@ namespace QuickAudioSwitcher.Core.Services
             _batteryService = batteryService;
             if (_batteryService != null)
             {
-                _batteryService.BatteryLevelChanged += (s, e) => DevicesChanged?.Invoke(this, EventArgs.Empty);
+                _batteryService.BatteryLevelChanged += OnBatteryLevelChanged;
             }
-            // Bind IMMDeviceEnumerator to MTA thread pool to eliminate UI STA marshaling deadlocks (COM-01)
-            _enumerator = Task.Run(() => (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject()).GetAwaiter().GetResult();
-            _enumerator.RegisterEndpointNotificationCallback(this);
 
-            // Volume-change callbacks must be registered from the MTA.
-            Task.Run(InitializeDefaultDeviceTrackers).GetAwaiter().GetResult();
+            _refreshDebouncer = new TrailingDebouncer(EnqueueRefreshWork, quietPeriodMs: 150, maxLatencyMs: 400);
+            _bgCommandTask = Task.Run(BackgroundCommandLoop);
+            _bgReadTask = Task.Run(BackgroundReadLoop);
+            _bgPeakTask = Task.Run(BackgroundPeakLoop);
 
-            // Pre-populate device cache so first STA reads are not empty
+            // Start async MTA initialization immediately without blocking the caller/UI thread (H-2).
+            _ = InitializeAsync();
+        }
+
+        private void OnBatteryLevelChanged(object? sender, (string DeviceName, int BatteryPercent) e) => RaiseDevicesChanged();
+
+        public Task InitializeAsync()
+        {
+            lock (_initLock)
+            {
+                if (_initTask != null) return _initTask;
+                _initTask = Task.Run(InitializeMtaInternal);
+                return _initTask;
+            }
+        }
+
+        private void InitializeMtaInternal()
+        {
+            if (_disposed) return;
             try
             {
-                _cachedDevices[EDataFlow.eRender] = EnumerateActiveDevicesWithWatchdog(EDataFlow.eRender, 1500) ?? Array.Empty<AudioDeviceInfo>();
-                _cachedDevices[EDataFlow.eCapture] = EnumerateActiveDevicesWithWatchdog(EDataFlow.eCapture, 1500) ?? Array.Empty<AudioDeviceInfo>();
-            }
-            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                var enumerator = EnsureEnumerator();
+                if (enumerator == null) return;
 
-            _bgWriteTask = Task.Run(BackgroundWriteLoop);
-            _bgPeakTask = Task.Run(BackgroundPeakLoop);
+                InitializeDefaultDeviceTrackers();
+
+                var renderRes = EnumerateActiveDevicesDirect(EDataFlow.eRender);
+                ApplyEnumerationResult(EDataFlow.eRender, renderRes);
+
+                var captureRes = EnumerateActiveDevicesDirect(EDataFlow.eCapture);
+                ApplyEnumerationResult(EDataFlow.eCapture, captureRes);
+
+                RaiseDevicesChanged();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDeviceService] InitializeMtaInternal failed", ex);
+            }
+        }
+
+        private IMMDeviceEnumerator? EnsureEnumerator()
+        {
+            if (_disposed) return null;
+            lock (_enumeratorLock)
+            {
+                if (_enumerator != null) return _enumerator;
+                try
+                {
+                    var created = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+                    created.RegisterEndpointNotificationCallback(this);
+                    _enumerator = created;
+                    return _enumerator;
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogError("[AudioDeviceService] Failed to create MMDeviceEnumerator", ex);
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>Ref-counted peak monitoring: wakes BackgroundPeakLoop when count > 0 and releases COM meters when count == 0 (C-1/H-2).</summary>
+        public void StartEndpointPeakMonitoring(string deviceId)
+        {
+            if (_disposed || string.IsNullOrEmpty(deviceId)) return;
+            int deviceCount = _peakConsumerCounts.AddOrUpdate(deviceId, 1, (_, c) => c + 1);
+            int total = Interlocked.Increment(ref _totalPeakConsumers);
+            if (total > 0)
+            {
+                _peakActiveSignal.Set();
+            }
+            if (deviceCount == 1 && !_endpointMeters.ContainsKey(deviceId))
+            {
+                _readChannel.Writer.TryWrite(() => EnsureMeterRegistered(deviceId));
+            }
+        }
+
+        public void StopEndpointPeakMonitoring(string deviceId)
+        {
+            if (string.IsNullOrEmpty(deviceId)) return;
+            int remaining = _peakConsumerCounts.AddOrUpdate(deviceId, 0, (_, c) => Math.Max(0, c - 1));
+            if (remaining <= 0)
+            {
+                _peakConsumerCounts.TryRemove(deviceId, out _);
+                _peakCache.TryRemove(deviceId, out _);
+                if (_endpointMeters.TryRemove(deviceId, out var meter))
+                {
+                    _commandChannel.Writer.TryWrite(() => ComHelper.SafeRelease(meter));
+                }
+            }
+
+            if (Interlocked.Decrement(ref _totalPeakConsumers) <= 0)
+            {
+                Interlocked.Exchange(ref _totalPeakConsumers, 0);
+                _peakActiveSignal.Reset();
+            }
+        }
+
+        /// <summary>Lazy read of PKEY_AudioEngine_DeviceFormat (WAVEFORMATEX/EXTENSIBLE) via _readChannel, cached per device (F-3).</summary>
+        public Task<AudioFormatInfo?> GetDeviceFormatAsync(string deviceId, CancellationToken ct = default)
+        {
+            if (_disposed || string.IsNullOrWhiteSpace(deviceId))
+                return Task.FromResult<AudioFormatInfo?>(null);
+
+            if (_formatCache.TryGetValue(deviceId, out var cached))
+                return Task.FromResult(cached);
+
+            var tcs = new TaskCompletionSource<AudioFormatInfo?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var reg = ct.Register(() => tcs.TrySetCanceled(ct));
+
+            _readChannel.Writer.TryWrite(() =>
+            {
+                if (ct.IsCancellationRequested || _disposed)
+                {
+                    tcs.TrySetResult(null);
+                    return;
+                }
+
+                try
+                {
+                    var parsed = ReadDeviceFormatDirect(deviceId);
+                    _formatCache[deviceId] = parsed;
+                    tcs.TrySetResult(parsed);
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogSwallowed(ex);
+                    tcs.TrySetResult(null);
+                }
+            });
+
+            return tcs.Task;
+        }
+
+        private AudioFormatInfo? ReadDeviceFormatDirect(string deviceId)
+        {
+            var enumerator = EnsureEnumerator();
+            if (enumerator == null) return null;
+
+            IMMDevice? device = null;
+            IPropertyStore? store = null;
+            try
+            {
+                if (enumerator.GetDevice(deviceId, out device) != 0 || device == null) return null;
+                if (device.OpenPropertyStore(StorageAccessMode.STGM_READ, out store) != 0 || store == null) return null;
+
+                PROPERTYKEY key = PropertyKeys.PKEY_AudioEngine_DeviceFormat;
+                if (store.GetValue(ref key, out var pv) == 0)
+                {
+                    try
+                    {
+                        byte[]? blob = pv.GetBlob();
+                        if (blob != null)
+                        {
+                            return AudioFormatParser.ParseWaveFormatEx(blob);
+                        }
+                    }
+                    finally
+                    {
+                        Ole32.PropVariantClear(ref pv);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
+            finally
+            {
+                ComHelper.SafeRelease(ref store);
+                ComHelper.SafeRelease(ref device);
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -77,9 +254,9 @@ namespace QuickAudioSwitcher.Core.Services
             if (string.IsNullOrEmpty(deviceId)) return 0f;
             if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
             {
-                if (!_endpointMeters.ContainsKey(deviceId))
+                if (_totalPeakConsumers > 0 && !_endpointMeters.ContainsKey(deviceId))
                 {
-                    _writeChannel.Writer.TryWrite(() => EnsureMeterRegistered(deviceId));
+                    _readChannel.Writer.TryWrite(() => EnsureMeterRegistered(deviceId));
                 }
                 return _peakCache.TryGetValue(deviceId, out var peak) ? peak : 0f;
             }
@@ -92,17 +269,27 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 if (!_endpointMeters.TryGetValue(deviceId, out var meter))
                 {
-                    if (_enumerator.GetDevice(deviceId, out var device) != 0 || device == null) return 0f;
+                    var enumerator = EnsureEnumerator();
+                    if (enumerator == null || enumerator.GetDevice(deviceId, out var device) != 0 || device == null) return 0f;
                     try
                     {
                         Guid iid = typeof(IAudioMeterInformation).GUID;
                         int hr = device.Activate(ref iid, ClsCtx.CLSCTX_ALL, IntPtr.Zero, out object meterObj);
                         if (!AudioHResults.IsSuccess(hr) || meterObj is not IAudioMeterInformation activated) return 0f;
-                        meter = _endpointMeters.GetOrAdd(deviceId, activated);
+                        if (_endpointMeters.TryAdd(deviceId, activated))
+                        {
+                            meter = activated;
+                        }
+                        else
+                        {
+                            // Race loss: release the duplicate COM RCW immediately (H-2)
+                            ComHelper.SafeRelease(activated);
+                            if (!_endpointMeters.TryGetValue(deviceId, out meter)) return 0f;
+                        }
                     }
                     finally
                     {
-                        Marshal.ReleaseComObject(device);
+                        ComHelper.SafeRelease(device);
                     }
                 }
 
@@ -110,7 +297,7 @@ namespace QuickAudioSwitcher.Core.Services
             }
             catch (Exception ex)
             {
-                _endpointMeters.TryRemove(deviceId, out _);
+                if (_endpointMeters.TryRemove(deviceId, out var stale)) ComHelper.SafeRelease(stale);
                 _peakCache.TryRemove(deviceId, out _);
                 DiagnosticLogger.Instance.LogSwallowed(ex);
                 return 0f;
@@ -119,22 +306,26 @@ namespace QuickAudioSwitcher.Core.Services
 
         private void EnsureMeterRegistered(string deviceId)
         {
-            if (string.IsNullOrEmpty(deviceId) || _endpointMeters.ContainsKey(deviceId)) return;
+            if (_disposed || string.IsNullOrEmpty(deviceId) || _endpointMeters.ContainsKey(deviceId)) return;
             try
             {
-                if (_enumerator.GetDevice(deviceId, out var device) != 0 || device == null) return;
+                var enumerator = EnsureEnumerator();
+                if (enumerator == null || enumerator.GetDevice(deviceId, out var device) != 0 || device == null) return;
                 try
                 {
                     Guid iid = typeof(IAudioMeterInformation).GUID;
                     int hr = device.Activate(ref iid, ClsCtx.CLSCTX_ALL, IntPtr.Zero, out object meterObj);
                     if (AudioHResults.IsSuccess(hr) && meterObj is IAudioMeterInformation activated)
                     {
-                        _endpointMeters.GetOrAdd(deviceId, activated);
+                        if (!_endpointMeters.TryAdd(deviceId, activated))
+                        {
+                            ComHelper.SafeRelease(activated);
+                        }
                     }
                 }
                 finally
                 {
-                    Marshal.ReleaseComObject(device);
+                    ComHelper.SafeRelease(device);
                 }
             }
             catch (Exception ex)
@@ -150,9 +341,15 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 try
                 {
-                    await Task.Delay(33, ct).ConfigureAwait(false); // ~30fps
+                    // Sleep with 0% CPU when no UI/service has active peak monitoring (C-1)
+                    _peakActiveSignal.Wait(ct);
+
+                    await Task.Delay(33, ct).ConfigureAwait(false); // ~30fps only while active
+                    if (Volatile.Read(ref _totalPeakConsumers) <= 0) continue;
+
                     foreach (var kvp in _endpointMeters)
                     {
+                        if (ct.IsCancellationRequested) break;
                         try
                         {
                             if (kvp.Value.GetPeakValue(out float peak) == 0)
@@ -161,7 +358,10 @@ namespace QuickAudioSwitcher.Core.Services
                         catch
                         {
                             _peakCache.TryRemove(kvp.Key, out _);
-                            _endpointMeters.TryRemove(kvp.Key, out _);
+                            if (_endpointMeters.TryRemove(kvp.Key, out var stale))
+                            {
+                                ComHelper.SafeRelease(stale);
+                            }
                         }
                     }
                 }
@@ -170,25 +370,42 @@ namespace QuickAudioSwitcher.Core.Services
             }
         }
 
-        private async Task BackgroundWriteLoop()
+        private async Task BackgroundCommandLoop()
         {
             var ct = _globalCts.Token;
             try
             {
-                while (await _writeChannel.Reader.WaitToReadAsync(ct).ConfigureAwait(false))
+                while (await _commandChannel.Reader.WaitToReadAsync(ct).ConfigureAwait(false))
                 {
-                    while (_writeChannel.Reader.TryRead(out var work))
+                    while (_commandChannel.Reader.TryRead(out var work))
                     {
                         if (ct.IsCancellationRequested) return;
                         try
                         {
-                            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                            cts.CancelAfter(3000); // 3s timeout per operation
-                            await Task.Run(work, cts.Token).ConfigureAwait(false);
+                            work();
                         }
-                        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                        catch (OperationCanceledException) { return; }
+                        catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                    }
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+        }
+
+        private async Task BackgroundReadLoop()
+        {
+            var ct = _globalCts.Token;
+            try
+            {
+                while (await _readChannel.Reader.WaitToReadAsync(ct).ConfigureAwait(false))
+                {
+                    while (_readChannel.Reader.TryRead(out var work))
+                    {
+                        if (ct.IsCancellationRequested) return;
+                        try
                         {
-                            DiagnosticLogger.Instance.LogWarning("[AudioDeviceService] Background write timed out (3s)");
+                            work();
                         }
                         catch (OperationCanceledException) { return; }
                         catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
@@ -230,7 +447,9 @@ namespace QuickAudioSwitcher.Core.Services
 
             try
             {
-                int hr = _enumerator.GetDevice(deviceId, out var device);
+                var enumerator = EnsureEnumerator();
+                if (enumerator == null) return;
+                int hr = enumerator.GetDevice(deviceId, out var device);
                 if (AudioHResults.IsSuccess(hr) && device != null)
                 {
                     try
@@ -239,7 +458,7 @@ namespace QuickAudioSwitcher.Core.Services
                     }
                     finally
                     {
-                        Marshal.ReleaseComObject(device);
+                        ComHelper.SafeRelease(device);
                     }
                 }
             }
@@ -250,7 +469,10 @@ namespace QuickAudioSwitcher.Core.Services
         {
             try
             {
-                if (_enumerator.GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eMultimedia, out var renderDev) == 0 && renderDev != null)
+                var enumerator = EnsureEnumerator();
+                if (enumerator == null) return;
+
+                if (enumerator.GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eMultimedia, out var renderDev) == 0 && renderDev != null)
                 {
                     try
                     {
@@ -263,11 +485,11 @@ namespace QuickAudioSwitcher.Core.Services
                     }
                     finally
                     {
-                        Marshal.ReleaseComObject(renderDev);
+                        ComHelper.SafeRelease(renderDev);
                     }
                 }
 
-                if (_enumerator.GetDefaultAudioEndpoint(EDataFlow.eCapture, ERole.eCommunications, out var captureDev) == 0 && captureDev != null)
+                if (enumerator.GetDefaultAudioEndpoint(EDataFlow.eCapture, ERole.eCommunications, out var captureDev) == 0 && captureDev != null)
                 {
                     try
                     {
@@ -287,14 +509,13 @@ namespace QuickAudioSwitcher.Core.Services
                     }
                     finally
                     {
-                        Marshal.ReleaseComObject(captureDev);
+                        ComHelper.SafeRelease(captureDev);
                     }
                 }
             }
             catch (System.Exception swallowedEx9)
             {
                 QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx9);
-                // Audio service might be inactive or no endpoints available
             }
         }
 
@@ -305,185 +526,246 @@ namespace QuickAudioSwitcher.Core.Services
                 QueueBackgroundRefresh();
                 return _cachedDevices.TryGetValue(dataFlow, out var cached) ? cached : Array.Empty<AudioDeviceInfo>();
             }
-            var devices = EnumerateActiveDevicesWithWatchdog(dataFlow, timeoutMs: 1500);
-            if (devices != null && devices.Count > 0)
-            {
-                _cachedDevices[dataFlow] = devices;
-            }
-            return devices ?? (_cachedDevices.TryGetValue(dataFlow, out var fallback) ? fallback : Array.Empty<AudioDeviceInfo>());
+            var res = EnumerateActiveDevicesDirect(dataFlow);
+            ApplyEnumerationResult(dataFlow, res);
+            return _cachedDevices.TryGetValue(dataFlow, out var current) ? current : Array.Empty<AudioDeviceInfo>();
         }
 
         private void QueueBackgroundRefresh()
         {
-            long now = Environment.TickCount64;
-            long last = Interlocked.Read(ref _lastRefreshQueuedTicks);
-            if (now - last < 250) return; // debounce 250ms
-            Interlocked.Exchange(ref _lastRefreshQueuedTicks, now);
-            _writeChannel.Writer.TryWrite(() =>
+            if (_disposed) return;
+            _refreshDebouncer.Trigger();
+        }
+
+        private void EnqueueRefreshWork()
+        {
+            if (_disposed) return;
+            _readChannel.Writer.TryWrite(() =>
             {
+                if (_disposed) return;
                 try
                 {
-                    var renders = EnumerateActiveDevicesWithWatchdog(EDataFlow.eRender, 1500);
-                    if (renders != null && renders.Count > 0) _cachedDevices[EDataFlow.eRender] = renders;
-                    var captures = EnumerateActiveDevicesWithWatchdog(EDataFlow.eCapture, 1500);
-                    if (captures != null && captures.Count > 0) _cachedDevices[EDataFlow.eCapture] = captures;
-                    DevicesChanged?.Invoke(this, EventArgs.Empty);
+                    bool renderChanged = ApplyEnumerationResult(EDataFlow.eRender, EnumerateActiveDevicesDirect(EDataFlow.eRender));
+                    bool captureChanged = ApplyEnumerationResult(EDataFlow.eCapture, EnumerateActiveDevicesDirect(EDataFlow.eCapture));
+                    if (renderChanged || captureChanged)
+                    {
+                        RaiseDevicesChanged();
+                    }
                 }
                 catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
             });
         }
 
-        private IReadOnlyList<AudioDeviceInfo> EnumerateActiveDevicesWithWatchdog(EDataFlow dataFlow, int timeoutMs)
+        /// <summary>
+        /// C-2: Updates cache whenever Succeeded == true (including Count == 0!), preserves cache on COM error,
+        /// and returns true only when the device ID set or default flags actually changed.
+        /// </summary>
+        public bool ApplyEnumerationResult(EDataFlow flow, DeviceEnumResult result)
         {
+            if (!result.Succeeded) return false;
+
+            _cachedDevices.TryGetValue(flow, out var previous);
+            _cachedDevices[flow] = result.Devices;
+
+            if (previous == null) return true;
+            if (previous.Count != result.Devices.Count) return true;
+
+            var prevMap = previous.ToDictionary(d => d.Id, StringComparer.OrdinalIgnoreCase);
+            foreach (var d in result.Devices)
+            {
+                if (!prevMap.TryGetValue(d.Id, out var old)) return true;
+                if (old.IsDefaultConsole != d.IsDefaultConsole ||
+                    old.IsDefaultCommunications != d.IsDefaultCommunications ||
+                    old.IsHidden != d.IsHidden ||
+                    !string.Equals(old.DisplayName, d.DisplayName, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private DeviceEnumResult EnumerateActiveDevicesDirect(EDataFlow dataFlow)
+        {
+            var result = new List<AudioDeviceInfo>();
+            var enumerator = EnsureEnumerator();
+            if (enumerator == null)
+            {
+                return new DeviceEnumResult(Array.Empty<AudioDeviceInfo>(), false, AudioHResults.E_FAIL);
+            }
+
             try
             {
-                // Execute directly without synchronous Task.Wait(1500) to eliminate UI thread hangs (COM-01)
-                return EnumerateActiveDevicesDirect(dataFlow);
+                int hr = enumerator.EnumAudioEndpoints(dataFlow, DeviceState.Active, out var collection);
+                if (!AudioHResults.IsSuccess(hr) || collection == null)
+                {
+                    return new DeviceEnumResult(Array.Empty<AudioDeviceInfo>(), false, hr);
+                }
+
+                string? defaultConsoleId = GetDefaultDeviceId(dataFlow, ERole.eConsole);
+                string? defaultCommsId = GetDefaultDeviceId(dataFlow, ERole.eCommunications);
+                var settings = _settingsManager.CurrentSettings;
+
+                try
+                {
+                    hr = collection.GetCount(out uint count);
+                    if (!AudioHResults.IsSuccess(hr))
+                    {
+                        return new DeviceEnumResult(Array.Empty<AudioDeviceInfo>(), false, hr);
+                    }
+
+                    var rawList = new List<(string Id, string Name, EDataFlow Flow, DeviceState State, bool IsDefConsole, bool IsDefComms, float Volume, bool IsMuted, bool IsBluetooth, string? InstanceId, string? InterfaceName, string? DeviceDesc)>();
+
+                    for (uint i = 0; i < count; i++)
+                    {
+                        hr = collection.Item(i, out var device);
+                        if (!AudioHResults.IsSuccess(hr) || device == null) continue;
+
+                        try
+                        {
+                            if (device.GetId(out string devId) != 0 || string.IsNullOrEmpty(devId))
+                                continue;
+
+                            EnsureVolumeCallbackRegistered(device, devId);
+
+                            device.GetState(out var state);
+                            string friendlyName = ExtractDeviceFriendlyName(device, devId);
+
+                            string? instanceId = null;
+                            string? enumeratorName = null;
+                            string? interfaceName = null;
+                            string? deviceDesc = null;
+                            try
+                            {
+                                if (device.OpenPropertyStore(StorageAccessMode.STGM_READ, out var store) == 0 && store != null)
+                                {
+                                    try
+                                    {
+                                        PROPERTYKEY instanceKey = PropertyKeys.PKEY_Device_InstanceId;
+                                        if (store.GetValue(ref instanceKey, out var pvInstance) == 0)
+                                        {
+                                            try { instanceId = pvInstance.GetString(); }
+                                            finally { Ole32.PropVariantClear(ref pvInstance); }
+                                        }
+
+                                        PROPERTYKEY enumKey = PropertyKeys.PKEY_Device_EnumeratorName;
+                                        if (store.GetValue(ref enumKey, out var pvEnum) == 0)
+                                        {
+                                            try { enumeratorName = pvEnum.GetString(); }
+                                            finally { Ole32.PropVariantClear(ref pvEnum); }
+                                        }
+
+                                        PROPERTYKEY ifaceKey = PropertyKeys.PKEY_DeviceInterface_FriendlyName;
+                                        if (store.GetValue(ref ifaceKey, out var pvIface) == 0)
+                                        {
+                                            try { interfaceName = pvIface.GetString(); }
+                                            finally { Ole32.PropVariantClear(ref pvIface); }
+                                        }
+
+                                        PROPERTYKEY descKey = PropertyKeys.PKEY_Device_DeviceDesc;
+                                        if (store.GetValue(ref descKey, out var pvDesc) == 0)
+                                        {
+                                            try { deviceDesc = pvDesc.GetString(); }
+                                            finally { Ole32.PropVariantClear(ref pvDesc); }
+                                        }
+                                    }
+                                    finally
+                                    {
+                                        ComHelper.SafeRelease(store);
+                                    }
+                                }
+                            }
+                            catch (System.Exception swallowedEx2) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx2); }
+
+                            bool isBluetooth = _hijackGuard.IsBluetoothDevice(devId, friendlyName, instanceId, enumeratorName);
+
+                            GetDeviceVolumeAndMute(devId, device, out float masterVolume, out bool isMuted);
+
+                            bool isConsole = string.Equals(devId, defaultConsoleId, StringComparison.OrdinalIgnoreCase);
+                            bool isComms = string.Equals(devId, defaultCommsId, StringComparison.OrdinalIgnoreCase);
+
+                            rawList.Add((devId, friendlyName, dataFlow, state, isConsole, isComms, masterVolume, isMuted, isBluetooth, instanceId, interfaceName, deviceDesc));
+                        }
+                        finally
+                        {
+                            ComHelper.SafeRelease(device);
+                        }
+                    }
+
+                    // H-9: Apply CustomAlias FIRST, then disambiguate duplicate display names with (1)/(2).
+                    var baseLabels = new List<(string BaseLabel, DeviceMetadata? Meta, (string Id, string Name, EDataFlow Flow, DeviceState State, bool IsDefConsole, bool IsDefComms, float Volume, bool IsMuted, bool IsBluetooth, string? InstanceId, string? InterfaceName, string? DeviceDesc) Item)>(rawList.Count);
+                    foreach (var item in rawList)
+                    {
+                        settings.Devices.DeviceMetadata.TryGetValue(item.Id, out var meta);
+                        string baseLabel = !string.IsNullOrWhiteSpace(meta?.CustomAlias) ? meta!.CustomAlias : item.Name;
+                        baseLabels.Add((baseLabel, meta, item));
+                    }
+
+                    var labelCounts = baseLabels.GroupBy(x => x.BaseLabel, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+                    var labelTracker = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+                    foreach (var entry in baseLabels)
+                    {
+                        var item = entry.Item;
+                        var meta = entry.Meta;
+                        bool isHidden = settings.Devices.HiddenDeviceIds.Contains(item.Id);
+
+                        string displayName;
+                        if (labelCounts.TryGetValue(entry.BaseLabel, out int cnt) && cnt > 1)
+                        {
+                            int currentIdx = labelTracker.GetValueOrDefault(entry.BaseLabel, 0) + 1;
+                            labelTracker[entry.BaseLabel] = currentIdx;
+                            displayName = $"{entry.BaseLabel} ({currentIdx})";
+                        }
+                        else
+                        {
+                            displayName = entry.BaseLabel;
+                        }
+
+                        string customIcon = !string.IsNullOrWhiteSpace(meta?.CustomIcon)
+                            ? meta.CustomIcon
+                            : (item.Flow == EDataFlow.eCapture ? "Microphone" : "Speaker");
+
+                        int? batteryLevel = item.IsBluetooth ? _batteryService?.GetCachedBatteryLevel(item.Name) : null;
+
+                        result.Add(new AudioDeviceInfo(
+                            Id: item.Id,
+                            Name: item.Name,
+                            DisplayName: displayName,
+                            DataFlow: item.Flow,
+                            State: item.State,
+                            IsDefaultConsole: item.IsDefConsole,
+                            IsDefaultCommunications: item.IsDefComms,
+                            MasterVolume: item.Volume,
+                            IsMuted: item.IsMuted,
+                            IsHidden: isHidden,
+                            CustomAlias: meta?.CustomAlias,
+                            CustomIcon: customIcon,
+                            IsBluetooth: item.IsBluetooth,
+                            InstanceId: item.InstanceId,
+                            BatteryLevelPercent: batteryLevel,
+                            InterfaceName: item.InterfaceName,
+                            DeviceDescription: item.DeviceDesc
+                        ));
+                    }
+                }
+                finally
+                {
+                    ComHelper.SafeRelease(collection);
+                }
+
+                return new DeviceEnumResult(result, true, AudioHResults.S_OK);
+            }
+            catch (COMException comEx)
+            {
+                DiagnosticLogger.Instance.LogError($"AudioDeviceService: EnumerateActiveDevices COM error (hr=0x{comEx.HResult:X8}) for {dataFlow}", comEx);
+                return new DeviceEnumResult(Array.Empty<AudioDeviceInfo>(), false, comEx.HResult);
             }
             catch (Exception ex)
             {
                 DiagnosticLogger.Instance.LogError($"AudioDeviceService: EnumerateActiveDevices error for {dataFlow}", ex);
-                return _cachedDevices.TryGetValue(dataFlow, out var cached) ? cached : Array.Empty<AudioDeviceInfo>();
+                return new DeviceEnumResult(Array.Empty<AudioDeviceInfo>(), false, ex.HResult);
             }
-        }
-
-        private IReadOnlyList<AudioDeviceInfo> EnumerateActiveDevicesDirect(EDataFlow dataFlow)
-        {
-            var result = new List<AudioDeviceInfo>();
-
-            int hr = _enumerator.EnumAudioEndpoints(dataFlow, DeviceState.Active, out var collection);
-            if (!AudioHResults.IsSuccess(hr) || collection == null)
-            {
-                return result;
-            }
-
-            string? defaultConsoleId = GetDefaultDeviceId(dataFlow, ERole.eConsole);
-            string? defaultCommsId = GetDefaultDeviceId(dataFlow, ERole.eCommunications);
-            var settings = _settingsManager.CurrentSettings;
-
-            try
-            {
-                hr = collection.GetCount(out uint count);
-                if (!AudioHResults.IsSuccess(hr)) return result;
-
-                var rawList = new List<(string Id, string Name, EDataFlow Flow, DeviceState State, bool IsDefConsole, bool IsDefComms, float Volume, bool IsMuted, bool IsBluetooth, string? InstanceId)>();
-
-                for (uint i = 0; i < count; i++)
-                {
-                    hr = collection.Item(i, out var device);
-                    if (!AudioHResults.IsSuccess(hr) || device == null) continue;
-
-                    try
-                    {
-                        if (device.GetId(out string devId) != 0 || string.IsNullOrEmpty(devId))
-                            continue;
-
-                        EnsureVolumeCallbackRegistered(device, devId);
-
-                        device.GetState(out var state);
-                        string friendlyName = ExtractDeviceFriendlyName(device, devId);
-
-                        string? instanceId = null;
-                        string? enumeratorName = null;
-                        try
-                        {
-                            if (device.OpenPropertyStore(StorageAccessMode.STGM_READ, out var store) == 0 && store != null)
-                            {
-                                try
-                                {
-                                    PROPERTYKEY instanceKey = PropertyKeys.PKEY_Device_InstanceId;
-                                    if (store.GetValue(ref instanceKey, out var pvInstance) == 0)
-                                    {
-                                        try { instanceId = pvInstance.GetString(); }
-                                        finally { Ole32.PropVariantClear(ref pvInstance); }
-                                    }
-
-                                    PROPERTYKEY enumKey = PropertyKeys.PKEY_Device_EnumeratorName;
-                                    if (store.GetValue(ref enumKey, out var pvEnum) == 0)
-                                    {
-                                        try { enumeratorName = pvEnum.GetString(); }
-                                        finally { Ole32.PropVariantClear(ref pvEnum); }
-                                    }
-                                }
-                                finally
-                                {
-                                    Marshal.ReleaseComObject(store);
-                                }
-                            }
-                        }
-                        catch (System.Exception swallowedEx2) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx2); }
-
-                        bool isBluetooth = _hijackGuard.IsBluetoothDevice(devId, friendlyName, instanceId, enumeratorName);
-
-                        GetDeviceVolumeAndMute(devId, device, out float masterVolume, out bool isMuted);
-
-                        bool isConsole = string.Equals(devId, defaultConsoleId, StringComparison.OrdinalIgnoreCase);
-                        bool isComms = string.Equals(devId, defaultCommsId, StringComparison.OrdinalIgnoreCase);
-
-                        rawList.Add((devId, friendlyName, dataFlow, state, isConsole, isComms, masterVolume, isMuted, isBluetooth, instanceId));
-                    }
-                    finally
-                    {
-                        Marshal.ReleaseComObject(device);
-                    }
-                }
-
-                // Disambiguate duplicate friendly names (EC-10)
-                var nameCounts = rawList.GroupBy(x => x.Name).ToDictionary(g => g.Key, g => g.Count());
-                var nameTracker = new Dictionary<string, int>();
-
-                foreach (var item in rawList)
-                {
-                    bool isHidden = settings.Devices.HiddenDeviceIds.Contains(item.Id);
-                    settings.Devices.DeviceMetadata.TryGetValue(item.Id, out var meta);
-
-                    string displayName;
-                    if (!string.IsNullOrWhiteSpace(meta?.CustomAlias))
-                    {
-                        displayName = meta.CustomAlias;
-                    }
-                    else if (nameCounts.TryGetValue(item.Name, out int cnt) && cnt > 1)
-                    {
-                        int currentIdx = nameTracker.GetValueOrDefault(item.Name, 0) + 1;
-                        nameTracker[item.Name] = currentIdx;
-                        displayName = $"{item.Name} ({currentIdx})";
-                    }
-                    else
-                    {
-                        displayName = item.Name;
-                    }
-
-                    string customIcon = !string.IsNullOrWhiteSpace(meta?.CustomIcon)
-                        ? meta.CustomIcon
-                        : (item.Flow == EDataFlow.eCapture ? "Microphone" : "Speaker");
-
-                    int? batteryLevel = item.IsBluetooth ? _batteryService?.GetCachedBatteryLevel(item.Name) : null;
-
-                    result.Add(new AudioDeviceInfo(
-                        Id: item.Id,
-                        Name: item.Name,
-                        DisplayName: displayName,
-                        DataFlow: item.Flow,
-                        State: item.State,
-                        IsDefaultConsole: item.IsDefConsole,
-                        IsDefaultCommunications: item.IsDefComms,
-                        MasterVolume: item.Volume,
-                        IsMuted: item.IsMuted,
-                        IsHidden: isHidden,
-                        CustomAlias: meta?.CustomAlias,
-                        CustomIcon: customIcon,
-                        IsBluetooth: item.IsBluetooth,
-                        InstanceId: item.InstanceId,
-                        BatteryLevelPercent: batteryLevel
-                    ));
-                }
-            }
-            finally
-            {
-                Marshal.ReleaseComObject(collection);
-            }
-
-            return result;
         }
 
         public AudioDeviceInfo? GetDefaultDevice(EDataFlow dataFlow, ERole role = ERole.eMultimedia)
@@ -508,7 +790,10 @@ namespace QuickAudioSwitcher.Core.Services
 
         private string? GetDefaultDeviceId(EDataFlow dataFlow, ERole role)
         {
-            int hr = _enumerator.GetDefaultAudioEndpoint(dataFlow, role, out var dev);
+            var enumerator = EnsureEnumerator();
+            if (enumerator == null) return null;
+
+            int hr = enumerator.GetDefaultAudioEndpoint(dataFlow, role, out var dev);
             if (!AudioHResults.IsSuccess(hr) || dev == null) return null;
 
             try
@@ -521,11 +806,10 @@ namespace QuickAudioSwitcher.Core.Services
             catch (System.Exception swallowedEx10)
             {
                 QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx10);
-                // Endpoint could be missing or invalidated
             }
             finally
             {
-                Marshal.ReleaseComObject(dev);
+                ComHelper.SafeRelease(dev);
             }
             return null;
         }
@@ -534,35 +818,126 @@ namespace QuickAudioSwitcher.Core.Services
 
         public DateTime LastDefaultSetByAppUtc => new(System.Threading.Interlocked.Read(ref _lastDefaultSetTicks), DateTimeKind.Utc);
 
-        public void SetDefaultDevice(string deviceId, ERole role = ERole.eMultimedia)
+        /// <summary>
+        /// H-3 &amp; H-10: Atomically switches default device roles on a single PolicyConfigClient with snapshot rollback.
+        /// Fires DefaultDeviceChanged/DevicesChanged ONLY after COM succeeds; fires DeviceOperationFailed on failure.
+        /// </summary>
+        public Task<DeviceSwitchResult> SetDefaultDeviceRolesAsync(string deviceId, EDataFlow flow, bool linkCommunications = true)
+        {
+            if (string.IsNullOrWhiteSpace(deviceId))
+                return Task.FromResult(new DeviceSwitchResult(false, null, AudioHResults.E_INVALIDARG, false));
+
+            if (_disposed)
+                return Task.FromResult(new DeviceSwitchResult(false, null, AudioHResults.E_FAIL, false));
+
+            var tcs = new TaskCompletionSource<DeviceSwitchResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _commandChannel.Writer.TryWrite(() =>
+            {
+                var result = ExecuteAtomicRoleSwitch(deviceId, flow, linkCommunications);
+                tcs.TrySetResult(result);
+            });
+            return tcs.Task;
+        }
+
+        private DeviceSwitchResult ExecuteAtomicRoleSwitch(string deviceId, EDataFlow flow, bool linkCommunications)
         {
             Interlocked.Exchange(ref _lastDefaultSetTicks, DateTime.UtcNow.Ticks);
-            if (string.IsNullOrWhiteSpace(deviceId))
-                throw new ArgumentException("Device ID cannot be null or empty.", nameof(deviceId));
 
-            // Update preferred tracking
-            if (IsRenderDevice(deviceId))
+            var targetRoles = flow == EDataFlow.eRender
+                ? (linkCommunications
+                    ? new[] { ERole.eConsole, ERole.eMultimedia, ERole.eCommunications }
+                    : new[] { ERole.eConsole, ERole.eMultimedia })
+                : new[] { ERole.eCommunications, ERole.eConsole };
+
+            var previousIds = new Dictionary<ERole, string?>();
+            foreach (var r in targetRoles)
+            {
+                previousIds[r] = GetDefaultDeviceId(flow, r);
+            }
+
+            IPolicyConfig? policyConfig = null;
+            var appliedRoles = new List<ERole>();
+            try
+            {
+                var client = new PolicyConfigClient();
+                policyConfig = client as IPolicyConfig;
+                if (policyConfig == null)
+                {
+                    RaiseDeviceOperationFailed("SetDefaultDevice", deviceId, AudioHResults.E_NOINTERFACE);
+                    return new DeviceSwitchResult(false, targetRoles[0], AudioHResults.E_NOINTERFACE, false);
+                }
+
+                foreach (var r in targetRoles)
+                {
+                    int hr = policyConfig.SetDefaultEndpoint(deviceId, r);
+                    if (hr < 0)
+                    {
+                        DiagnosticLogger.Instance.LogWarning($"[AudioDeviceService] SetDefaultEndpoint({r}) failed 0x{hr:X8} for {deviceId}; rolling back {appliedRoles.Count} role(s).");
+                        bool rolledBack = true;
+                        for (int i = appliedRoles.Count - 1; i >= 0; i--)
+                        {
+                            var prevRole = appliedRoles[i];
+                            if (previousIds.TryGetValue(prevRole, out var prevId) && !string.IsNullOrEmpty(prevId))
+                            {
+                                int rbHr = policyConfig.SetDefaultEndpoint(prevId, prevRole);
+                                if (rbHr < 0) rolledBack = false;
+                            }
+                        }
+                        RaiseDeviceOperationFailed("SetDefaultDevice", deviceId, hr);
+                        return new DeviceSwitchResult(false, r, hr, rolledBack && appliedRoles.Count > 0);
+                    }
+                    appliedRoles.Add(r);
+                }
+            }
+            catch (COMException comEx)
+            {
+                DiagnosticLogger.Instance.LogError($"[AudioDeviceService] Atomic role switch COM error (hr=0x{comEx.HResult:X8})", comEx);
+                RaiseDeviceOperationFailed("SetDefaultDevice", deviceId, comEx.HResult);
+                return new DeviceSwitchResult(false, null, comEx.HResult, false);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDeviceService] Atomic role switch error", ex);
+                RaiseDeviceOperationFailed("SetDefaultDevice", deviceId, ex.HResult);
+                return new DeviceSwitchResult(false, null, ex.HResult, false);
+            }
+            finally
+            {
+                ComHelper.SafeRelease(ref policyConfig);
+            }
+
+            // Update preferred tracking & fire events ONLY after COM succeeded (H-3/H-10)
+            if (flow == EDataFlow.eRender)
             {
                 lock (_deviceTrackerLock) { _lastUserPlaybackDeviceId = deviceId; }
             }
             else
             {
+                string friendly = GetFriendlyName(deviceId);
                 lock (_deviceTrackerLock)
                 {
                     _lastUserCaptureDeviceId = deviceId;
-                    if (!_hijackGuard.IsBluetoothDevice(deviceId, GetFriendlyName(deviceId)))
+                    if (!_hijackGuard.IsBluetoothDevice(deviceId, friendly))
                     {
                         _lastUserNonBluetoothCaptureDeviceId = deviceId;
                     }
                 }
             }
 
-            DefaultDeviceChanged?.Invoke(this, (deviceId, role));
-            DevicesChanged?.Invoke(this, EventArgs.Empty);
+            RaiseDefaultDeviceChanged(deviceId, targetRoles[0]);
+            QueueBackgroundRefresh();
+            return new DeviceSwitchResult(true, null, AudioHResults.S_OK, false);
+        }
+
+        public void SetDefaultDevice(string deviceId, ERole role = ERole.eMultimedia)
+        {
+            Interlocked.Exchange(ref _lastDefaultSetTicks, DateTime.UtcNow.Ticks);
+            if (string.IsNullOrWhiteSpace(deviceId))
+                throw new ArgumentException("Device ID cannot be null or empty.", nameof(deviceId));
 
             if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
             {
-                _writeChannel.Writer.TryWrite(() => SetDefaultDeviceInternal(deviceId, role));
+                _commandChannel.Writer.TryWrite(() => SetDefaultDeviceInternal(deviceId, role));
                 return;
             }
 
@@ -578,36 +953,61 @@ namespace QuickAudioSwitcher.Core.Services
 
                 try
                 {
+                    int hr;
                     if (role == ERole.eMultimedia)
                     {
-                        int hrConsole = policyConfig.SetDefaultEndpoint(deviceId, ERole.eConsole);
-                        if (hrConsole < 0)
+                        hr = policyConfig.SetDefaultEndpoint(deviceId, ERole.eConsole);
+                        if (hr < 0)
                         {
-                            Debug.WriteLine($"[AudioDeviceService] SetDefaultEndpoint (eConsole) failed: 0x{hrConsole:X8}");
+                            RaiseDeviceOperationFailed("SetDefaultDevice", deviceId, hr);
+                            return;
                         }
-                        int hrMulti = policyConfig.SetDefaultEndpoint(deviceId, ERole.eMultimedia);
-                        if (hrMulti < 0)
+                        hr = policyConfig.SetDefaultEndpoint(deviceId, ERole.eMultimedia);
+                        if (hr < 0)
                         {
-                            Debug.WriteLine($"[AudioDeviceService] SetDefaultEndpoint (eMultimedia) failed: 0x{hrMulti:X8}");
+                            RaiseDeviceOperationFailed("SetDefaultDevice", deviceId, hr);
+                            return;
                         }
                     }
                     else
                     {
-                        int hr = policyConfig.SetDefaultEndpoint(deviceId, role);
+                        hr = policyConfig.SetDefaultEndpoint(deviceId, role);
                         if (hr < 0)
                         {
-                            Debug.WriteLine($"[AudioDeviceService] SetDefaultEndpoint ({role}) failed: 0x{hr:X8}");
+                            RaiseDeviceOperationFailed("SetDefaultDevice", deviceId, hr);
+                            return;
                         }
                     }
+
+                    if (IsRenderDevice(deviceId))
+                    {
+                        lock (_deviceTrackerLock) { _lastUserPlaybackDeviceId = deviceId; }
+                    }
+                    else
+                    {
+                        string friendly = GetFriendlyName(deviceId);
+                        lock (_deviceTrackerLock)
+                        {
+                            _lastUserCaptureDeviceId = deviceId;
+                            if (!_hijackGuard.IsBluetoothDevice(deviceId, friendly))
+                            {
+                                _lastUserNonBluetoothCaptureDeviceId = deviceId;
+                            }
+                        }
+                    }
+
+                    RaiseDefaultDeviceChanged(deviceId, role);
+                    QueueBackgroundRefresh();
                 }
                 finally
                 {
-                    Marshal.ReleaseComObject(policyConfig);
+                    ComHelper.SafeRelease(policyConfig);
                 }
             }
             catch (Exception ex)
             {
                 DiagnosticLogger.Instance.LogSwallowed(ex);
+                RaiseDeviceOperationFailed("SetDefaultDevice", deviceId, ex.HResult);
             }
         }
 
@@ -634,14 +1034,19 @@ namespace QuickAudioSwitcher.Core.Services
                 if (clamped > 0.0001f && isMuted) isMuted = false;
             }
             _lastKnownVolume[deviceId] = (clamped, isMuted);
-            DeviceVolumeChanged?.Invoke(this, (deviceId, clamped, isMuted));
+            RaiseDeviceVolumeChanged(deviceId, clamped, isMuted);
 
-            _writeChannel.Writer.TryWrite(() =>
+            _commandChannel.Writer.TryWrite(() =>
             {
-                ExecuteOnEndpointVolume(deviceId, (epVol) =>
+                ExecuteOnEndpointVolume(deviceId, "SetMasterVolume", (epVol) =>
                 {
-                    Guid eventContext = Guid.Empty;
-                    epVol.SetMasterVolumeLevelScalar(clamped, ref eventContext);
+                    Guid eventContext = QasUiEventContext;
+                    int hr = epVol.SetMasterVolumeLevelScalar(clamped, ref eventContext);
+                    if (hr < 0)
+                    {
+                        RaiseDeviceOperationFailed("SetMasterVolume", deviceId, hr);
+                        return;
+                    }
                     if (clamped > 0.0001f)
                     {
                         if (epVol.GetMute(out bool wasMuted) == 0 && wasMuted)
@@ -662,7 +1067,7 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 if (!_stereoBalanceCache.ContainsKey(deviceId))
                 {
-                    _writeChannel.Writer.TryWrite(() => ReadStereoBalanceDirect(deviceId));
+                    _readChannel.Writer.TryWrite(() => ReadStereoBalanceDirect(deviceId));
                 }
                 return _stereoBalanceCache.TryGetValue(deviceId, out var cached) ? cached : 0f;
             }
@@ -675,7 +1080,7 @@ namespace QuickAudioSwitcher.Core.Services
             float balance = _stereoBalanceCache.TryGetValue(deviceId, out var cached) ? cached : 0f;
             try
             {
-                ExecuteOnEndpointVolume(deviceId, (epVol) =>
+                ExecuteOnEndpointVolume(deviceId, "GetStereoBalance", (epVol) =>
                 {
                     if (epVol.GetChannelCount(out uint channelCount) != 0 || channelCount < 2) return;
                     if (epVol.GetChannelVolumeLevelScalar(0, out float left) != 0) return;
@@ -702,9 +1107,9 @@ namespace QuickAudioSwitcher.Core.Services
             float clamped = float.IsNaN(balance) ? 0f : Math.Clamp(balance, -1f, 1f);
             _stereoBalanceCache[deviceId] = clamped;
 
-            _writeChannel.Writer.TryWrite(() =>
+            _commandChannel.Writer.TryWrite(() =>
             {
-                ExecuteOnEndpointVolume(deviceId, (epVol) =>
+                ExecuteOnEndpointVolume(deviceId, "SetStereoBalance", (epVol) =>
                 {
                     if (epVol.GetChannelCount(out uint channelCount) != 0 || channelCount < 2) return;
 
@@ -721,7 +1126,7 @@ namespace QuickAudioSwitcher.Core.Services
                     float leftScalar = Math.Clamp(master * (clamped <= 0f ? 1f : 1f - clamped), 0f, 1f);
                     float rightScalar = Math.Clamp(master * (clamped >= 0f ? 1f : 1f + clamped), 0f, 1f);
 
-                    Guid eventContext = Guid.Empty;
+                    Guid eventContext = QasUiEventContext;
                     epVol.SetChannelVolumeLevelScalar(0, leftScalar, ref eventContext);
                     epVol.SetChannelVolumeLevelScalar(1, rightScalar, ref eventContext);
                 });
@@ -737,14 +1142,19 @@ namespace QuickAudioSwitcher.Core.Services
                 vol = last.Volume;
             }
             _lastKnownVolume[deviceId] = (vol, isMuted);
-            DeviceVolumeChanged?.Invoke(this, (deviceId, vol, isMuted));
+            RaiseDeviceVolumeChanged(deviceId, vol, isMuted);
 
-            _writeChannel.Writer.TryWrite(() =>
+            _commandChannel.Writer.TryWrite(() =>
             {
-                ExecuteOnEndpointVolume(deviceId, (epVol) =>
+                ExecuteOnEndpointVolume(deviceId, "SetMasterMute", (epVol) =>
                 {
-                    Guid eventContext = Guid.Empty;
-                    epVol.SetMute(isMuted, ref eventContext);
+                    Guid eventContext = QasUiEventContext;
+                    int hr = epVol.SetMute(isMuted, ref eventContext);
+                    if (hr < 0)
+                    {
+                        RaiseDeviceOperationFailed("SetMasterMute", deviceId, hr);
+                        return;
+                    }
                     epVol.GetMasterVolumeLevelScalar(out float actualVol);
                     _lastKnownVolume[deviceId] = (actualVol, isMuted);
                 });
@@ -762,14 +1172,19 @@ namespace QuickAudioSwitcher.Core.Services
                 vol = last.Volume;
             }
             _lastKnownVolume[deviceId] = (vol, newMute);
-            DeviceVolumeChanged?.Invoke(this, (deviceId, vol, newMute));
+            RaiseDeviceVolumeChanged(deviceId, vol, newMute);
 
-            _writeChannel.Writer.TryWrite(() =>
+            _commandChannel.Writer.TryWrite(() =>
             {
-                ExecuteOnEndpointVolume(deviceId, (epVol) =>
+                ExecuteOnEndpointVolume(deviceId, "ToggleMasterMute", (epVol) =>
                 {
                     Guid eventContext = Guid.Empty;
-                    epVol.SetMute(newMute, ref eventContext);
+                    int hr = epVol.SetMute(newMute, ref eventContext);
+                    if (hr < 0)
+                    {
+                        RaiseDeviceOperationFailed("ToggleMasterMute", deviceId, hr);
+                        return;
+                    }
                     epVol.GetMasterVolumeLevelScalar(out float actualVol);
                     _lastKnownVolume[deviceId] = (actualVol, newMute);
                 });
@@ -823,10 +1238,8 @@ namespace QuickAudioSwitcher.Core.Services
             DevicesChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        private void ExecuteOnEndpointVolume(string deviceId, Action<IAudioEndpointVolume> action)
+        private void ExecuteOnEndpointVolume(string deviceId, string operation, Action<IAudioEndpointVolume> action)
         {
-            // Fast path: the endpoint volume object we already hold for change notifications (no Activate per call;
-            // slider drags write many times per second).
             if (_volumeCallbacks.TryGetValue(deviceId, out var wrapper) && wrapper.EndpointVolume is { } cachedEp)
             {
                 try
@@ -837,19 +1250,28 @@ namespace QuickAudioSwitcher.Core.Services
                 catch (COMException ex) when (AudioHResults.IsDeviceInvalidated(ex))
                 {
                     if (_volumeCallbacks.TryRemove(deviceId, out var stale)) stale.Dispose();
-                    DevicesChanged?.Invoke(this, EventArgs.Empty);
+                    RaiseDeviceOperationFailed(operation, deviceId, ex.HResult);
+                    RaiseDevicesChanged();
                     return;
                 }
                 catch (InvalidComObjectException)
                 {
-                    _volumeCallbacks.TryRemove(deviceId, out _); // fall through to a fresh Activate
+                    _volumeCallbacks.TryRemove(deviceId, out _);
                 }
             }
 
-            int hr = _enumerator.GetDevice(deviceId, out var device);
+            var enumerator = EnsureEnumerator();
+            if (enumerator == null)
+            {
+                RaiseDeviceOperationFailed(operation, deviceId, AudioHResults.E_FAIL);
+                return;
+            }
+
+            int hr = enumerator.GetDevice(deviceId, out var device);
             if (!AudioHResults.IsSuccess(hr) || device == null)
             {
-                DevicesChanged?.Invoke(this, EventArgs.Empty);
+                RaiseDeviceOperationFailed(operation, deviceId, hr);
+                RaiseDevicesChanged();
                 return;
             }
 
@@ -859,8 +1281,8 @@ namespace QuickAudioSwitcher.Core.Services
                 hr = device.Activate(ref iid, ClsCtx.CLSCTX_ALL, IntPtr.Zero, out object epVolObj);
                 if (!AudioHResults.IsSuccess(hr) || epVolObj == null)
                 {
-                    // Transient (endpoint busy): do NOT raise DevicesChanged — that rebuilt the whole flyout mid-drag.
                     DiagnosticLogger.Instance.LogWarning($"[AudioDeviceService] Activate(IAudioEndpointVolume) failed 0x{hr:X8} for {deviceId}");
+                    RaiseDeviceOperationFailed(operation, deviceId, hr);
                     return;
                 }
 
@@ -871,17 +1293,17 @@ namespace QuickAudioSwitcher.Core.Services
                 }
                 finally
                 {
-                    Marshal.ReleaseComObject(epVolObj);
+                    ComHelper.SafeRelease(epVolObj);
                 }
             }
             catch (COMException ex) when (AudioHResults.IsDeviceInvalidated(ex))
             {
-                // EC-6: Hot-unplug recovery
-                DevicesChanged?.Invoke(this, EventArgs.Empty);
+                RaiseDeviceOperationFailed(operation, deviceId, ex.HResult);
+                RaiseDevicesChanged();
             }
             finally
             {
-                Marshal.ReleaseComObject(device);
+                ComHelper.SafeRelease(device);
             }
         }
 
@@ -947,12 +1369,32 @@ namespace QuickAudioSwitcher.Core.Services
 
         private string GetFriendlyName(string deviceId)
         {
+            if (string.IsNullOrEmpty(deviceId))
+                return string.Empty;
+
             if (_deviceNameCache.TryGetValue(deviceId, out var cached))
                 return cached;
 
+            // Never perform synchronous COM on the UI STA thread.
+            if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
+            {
+                foreach (var list in _cachedDevices.Values)
+                {
+                    var match = list.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
+                    if (match != null && !string.IsNullOrWhiteSpace(match.Name))
+                    {
+                        _deviceNameCache[deviceId] = match.Name;
+                        return match.Name;
+                    }
+                }
+                _readChannel.Writer.TryWrite(() => GetFriendlyName(deviceId));
+                return deviceId;
+            }
+
             try
             {
-                if (_enumerator.GetDevice(deviceId, out var dev) == 0 && dev != null)
+                var enumerator = EnsureEnumerator();
+                if (enumerator != null && enumerator.GetDevice(deviceId, out var dev) == 0 && dev != null)
                 {
                     try
                     {
@@ -960,13 +1402,61 @@ namespace QuickAudioSwitcher.Core.Services
                     }
                     finally
                     {
-                        Marshal.ReleaseComObject(dev);
+                        ComHelper.SafeRelease(dev);
                     }
                 }
             }
             catch (System.Exception swallowedEx4) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx4); }
 
             return deviceId;
+        }
+
+        private void RaiseDeviceOperationFailed(string operation, string deviceId, int hresult)
+        {
+            try
+            {
+                DeviceOperationFailed?.Invoke(this, (operation, deviceId, hresult));
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDeviceService] DeviceOperationFailed subscriber error", ex);
+            }
+        }
+
+        private void RaiseDevicesChanged()
+        {
+            try
+            {
+                DevicesChanged?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDeviceService] DevicesChanged subscriber error", ex);
+            }
+        }
+
+        private void RaiseDefaultDeviceChanged(string deviceId, ERole role)
+        {
+            try
+            {
+                DefaultDeviceChanged?.Invoke(this, (deviceId, role));
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDeviceService] DefaultDeviceChanged subscriber error", ex);
+            }
+        }
+
+        private void RaiseDeviceVolumeChanged(string deviceId, float volume, bool isMuted)
+        {
+            try
+            {
+                DeviceVolumeChanged?.Invoke(this, (deviceId, volume, isMuted));
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDeviceService] DeviceVolumeChanged subscriber error", ex);
+            }
         }
 
         /// <summary>
@@ -1045,155 +1535,246 @@ namespace QuickAudioSwitcher.Core.Services
 
         public int OnDeviceStateChanged(string pwstrDeviceId, DeviceState dwNewState)
         {
-            if (dwNewState != DeviceState.Active)
+            try
             {
-                // Fix COM-03: Clean up and unregister volume callback on device unplug
-                if (_volumeCallbacks.TryRemove(pwstrDeviceId, out var wrapper))
+                if (_disposed || string.IsNullOrEmpty(pwstrDeviceId))
+                    return AudioHResults.S_OK;
+
+                if (dwNewState != DeviceState.Active)
                 {
-                    wrapper?.Dispose();
+                    if (_volumeCallbacks.TryRemove(pwstrDeviceId, out var wrapper) && wrapper != null)
+                    {
+                        _commandChannel.Writer.TryWrite(wrapper.Dispose);
+                    }
+                    if (_endpointMeters.TryRemove(pwstrDeviceId, out var meter) && meter != null)
+                    {
+                        _commandChannel.Writer.TryWrite(() => ComHelper.SafeRelease(meter));
+                    }
+                    _deviceNameCache.TryRemove(pwstrDeviceId, out _);
+                    _lastKnownVolume.TryRemove(pwstrDeviceId, out _);
+                    _formatCache.TryRemove(pwstrDeviceId, out _);
+                    _peakCache.TryRemove(pwstrDeviceId, out _);
+                    _stereoBalanceCache.TryRemove(pwstrDeviceId, out _);
                 }
-                _deviceNameCache.TryRemove(pwstrDeviceId, out _);
-                _endpointMeters.TryRemove(pwstrDeviceId, out _);
-                _peakCache.TryRemove(pwstrDeviceId, out _);
-                _stereoBalanceCache.TryRemove(pwstrDeviceId, out _);
+                QueueBackgroundRefresh();
             }
-            QueueBackgroundRefresh();
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDeviceService] OnDeviceStateChanged error", ex);
+            }
             return AudioHResults.S_OK;
         }
 
         public int OnDeviceAdded(string pwstrDeviceId)
         {
-            EnsureVolumeCallbackRegistered(pwstrDeviceId);
-            GetFriendlyName(pwstrDeviceId);
-            QueueBackgroundRefresh();
+            try
+            {
+                if (_disposed || string.IsNullOrEmpty(pwstrDeviceId))
+                    return AudioHResults.S_OK;
+
+                _commandChannel.Writer.TryWrite(() =>
+                {
+                    if (_disposed) return;
+                    EnsureVolumeCallbackRegistered(pwstrDeviceId);
+                    GetFriendlyName(pwstrDeviceId);
+                    QueueBackgroundRefresh();
+                });
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDeviceService] OnDeviceAdded error", ex);
+            }
             return AudioHResults.S_OK;
         }
 
         public int OnDeviceRemoved(string pwstrDeviceId)
         {
-            if (_volumeCallbacks.TryRemove(pwstrDeviceId, out var wrapper))
+            try
             {
-                wrapper?.Dispose();
+                if (_disposed || string.IsNullOrEmpty(pwstrDeviceId))
+                    return AudioHResults.S_OK;
+
+                if (_volumeCallbacks.TryRemove(pwstrDeviceId, out var wrapper) && wrapper != null)
+                {
+                    _commandChannel.Writer.TryWrite(wrapper.Dispose);
+                }
+                if (_endpointMeters.TryRemove(pwstrDeviceId, out var meter) && meter != null)
+                {
+                    _commandChannel.Writer.TryWrite(() => ComHelper.SafeRelease(meter));
+                }
+                _deviceNameCache.TryRemove(pwstrDeviceId, out _);
+                _lastKnownVolume.TryRemove(pwstrDeviceId, out _);
+                _formatCache.TryRemove(pwstrDeviceId, out _);
+                _peakCache.TryRemove(pwstrDeviceId, out _);
+                _stereoBalanceCache.TryRemove(pwstrDeviceId, out _);
+                QueueBackgroundRefresh();
             }
-            _deviceNameCache.TryRemove(pwstrDeviceId, out _);
-            _endpointMeters.TryRemove(pwstrDeviceId, out _);
-            _peakCache.TryRemove(pwstrDeviceId, out _);
-            _stereoBalanceCache.TryRemove(pwstrDeviceId, out _);
-            QueueBackgroundRefresh();
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDeviceService] OnDeviceRemoved error", ex);
+            }
             return AudioHResults.S_OK;
         }
 
         public int OnDefaultDeviceChanged(EDataFlow flow, ERole role, string pwstrDefaultDeviceId)
         {
-            string? expectedId;
-            lock (_deviceTrackerLock)
+            try
             {
-                expectedId = flow == EDataFlow.eRender ? _lastUserPlaybackDeviceId : _lastUserCaptureDeviceId;
-            }
+                if (_disposed)
+                    return AudioHResults.S_OK;
 
-            // Fix F-07: Bluetooth HFP capture mitigation
-            if (flow == EDataFlow.eCapture)
+                // Offload all COM work, hijack checks, and event fan-out off the WASAPI RPC callback thread.
+                _commandChannel.Writer.TryWrite(() => HandleDefaultDeviceChangedBackground(flow, role, pwstrDefaultDeviceId));
+            }
+            catch (Exception ex)
             {
-                // User override respect: if the default change was intentionally initiated by the user, do not mitigate
-                if (!string.IsNullOrEmpty(expectedId) &&
-                    string.Equals(pwstrDefaultDeviceId, expectedId, StringComparison.OrdinalIgnoreCase))
+                DiagnosticLogger.Instance.LogError("[AudioDeviceService] OnDefaultDeviceChanged error", ex);
+            }
+            return AudioHResults.S_OK;
+        }
+
+        private void HandleDefaultDeviceChangedBackground(EDataFlow flow, ERole role, string? pwstrDefaultDeviceId)
+        {
+            try
+            {
+                if (_disposed) return;
+
+                if (string.IsNullOrEmpty(pwstrDefaultDeviceId))
                 {
-                    lock (_deviceTrackerLock)
+                    QueueBackgroundRefresh();
+                    RaiseDevicesChanged();
+                    return;
+                }
+
+                string? expectedId;
+                lock (_deviceTrackerLock)
+                {
+                    expectedId = flow == EDataFlow.eRender ? _lastUserPlaybackDeviceId : _lastUserCaptureDeviceId;
+                }
+
+                // Fix F-07: Bluetooth HFP capture mitigation
+                if (flow == EDataFlow.eCapture)
+                {
+                    // User override respect: if the default change was intentionally initiated by the user, do not mitigate
+                    if (!string.IsNullOrEmpty(expectedId) &&
+                        string.Equals(pwstrDefaultDeviceId, expectedId, StringComparison.OrdinalIgnoreCase))
                     {
-                        _lastUserCaptureDeviceId = pwstrDefaultDeviceId;
-                        if (!_hijackGuard.IsBluetoothDevice(pwstrDefaultDeviceId, GetFriendlyName(pwstrDefaultDeviceId)))
+                        string friendly = GetFriendlyName(pwstrDefaultDeviceId);
+                        lock (_deviceTrackerLock)
+                        {
+                            _lastUserCaptureDeviceId = pwstrDefaultDeviceId;
+                            if (!_hijackGuard.IsBluetoothDevice(pwstrDefaultDeviceId, friendly))
+                            {
+                                _lastUserNonBluetoothCaptureDeviceId = pwstrDefaultDeviceId;
+                            }
+                        }
+                        RaiseDefaultDeviceChanged(pwstrDefaultDeviceId, role);
+                        QueueBackgroundRefresh();
+                        RaiseDevicesChanged();
+                        return;
+                    }
+
+                    string devName = GetFriendlyName(pwstrDefaultDeviceId);
+                    if (_hijackGuard.IsBluetoothDevice(pwstrDefaultDeviceId, devName))
+                    {
+                        var settings = _settingsManager.CurrentSettings;
+                        if (settings.General.EnableBluetoothHfpMitigation)
+                        {
+                            var activeCaptures = GetActiveDevices(EDataFlow.eCapture);
+                            string? preferredId = _hijackGuard.ResolvePreferredCaptureDevice(
+                                settings.General.PreferredCaptureDeviceId,
+                                _lastUserNonBluetoothCaptureDeviceId,
+                                activeCaptures);
+
+                            if (!string.IsNullOrEmpty(preferredId) &&
+                                !string.Equals(preferredId, pwstrDefaultDeviceId, StringComparison.OrdinalIgnoreCase))
+                            {
+                                Task.Run(() =>
+                                {
+                                    try
+                                    {
+                                        _hijackGuard.MitigateBluetoothHfp(
+                                            flow,
+                                            pwstrDefaultDeviceId,
+                                            devName,
+                                            preferredId,
+                                            (id, r) => SetDefaultDevice(id, r));
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        DiagnosticLogger.Instance.LogError("[AudioDeviceService] BT HFP mitigation error", ex);
+                                    }
+                                });
+                                return;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        lock (_deviceTrackerLock)
                         {
                             _lastUserNonBluetoothCaptureDeviceId = pwstrDefaultDeviceId;
                         }
                     }
-                    DefaultDeviceChanged?.Invoke(this, (pwstrDefaultDeviceId, role));
-                    QueueBackgroundRefresh();
-                    DevicesChanged?.Invoke(this, EventArgs.Empty);
-                    return AudioHResults.S_OK;
                 }
 
-                string devName = GetFriendlyName(pwstrDefaultDeviceId);
-                if (_hijackGuard.IsBluetoothDevice(pwstrDefaultDeviceId, devName))
-                {
-                    var settings = _settingsManager.CurrentSettings;
-                    if (settings.General.EnableBluetoothHfpMitigation)
-                    {
-                        var activeCaptures = GetActiveDevices(EDataFlow.eCapture);
-                        string? preferredId = _hijackGuard.ResolvePreferredCaptureDevice(
-                            settings.General.PreferredCaptureDeviceId,
-                            _lastUserNonBluetoothCaptureDeviceId,
-                            activeCaptures);
+                // Fix F-08 & COM-02: Device Hijack Guard (DualSense, Xbox, HDMI/DP, blocked list, legacy metadata)
+                bool handled = _hijackGuard.HandleDefaultDeviceChanged(
+                    flow,
+                    role,
+                    pwstrDefaultDeviceId,
+                    expectedId,
+                    (id, r) => Task.Run(() => SetDefaultDevice(id, r)));
 
-                        if (!string.IsNullOrEmpty(preferredId) &&
-                            !string.Equals(preferredId, pwstrDefaultDeviceId, StringComparison.OrdinalIgnoreCase))
+                if (handled)
+                {
+                    return;
+                }
+
+                string? captureName = flow == EDataFlow.eCapture ? GetFriendlyName(pwstrDefaultDeviceId) : null;
+                lock (_deviceTrackerLock)
+                {
+                    if (flow == EDataFlow.eRender)
+                    {
+                        _lastUserPlaybackDeviceId = pwstrDefaultDeviceId;
+                    }
+                    else if (flow == EDataFlow.eCapture)
+                    {
+                        _lastUserCaptureDeviceId = pwstrDefaultDeviceId;
+                        if (!_hijackGuard.IsBluetoothDevice(pwstrDefaultDeviceId, captureName ?? pwstrDefaultDeviceId))
                         {
-                            Task.Run(() =>
-                            {
-                                try
-                                {
-                                    _hijackGuard.MitigateBluetoothHfp(
-                                        flow,
-                                        pwstrDefaultDeviceId,
-                                        devName,
-                                        preferredId,
-                                        (id, r) => SetDefaultDevice(id, r));
-                                }
-                                catch (Exception ex)
-                                {
-                                    System.Diagnostics.Debug.WriteLine($"[AudioDeviceService] BT HFP mitigation error: {ex.Message}");
-                                }
-                            });
-                            return AudioHResults.S_OK;
+                            _lastUserNonBluetoothCaptureDeviceId = pwstrDefaultDeviceId;
                         }
                     }
                 }
-                else
-                {
-                    lock (_deviceTrackerLock)
-                    {
-                        _lastUserNonBluetoothCaptureDeviceId = pwstrDefaultDeviceId;
-                    }
-                }
+
+                RaiseDefaultDeviceChanged(pwstrDefaultDeviceId, role);
+                QueueBackgroundRefresh();
+                RaiseDevicesChanged();
             }
-
-            // Fix F-08 & COM-02: Device Hijack Guard (DualSense, Xbox, HDMI/DP, blocked list, legacy metadata)
-            // Revert action is offloaded to MTA thread pool to eliminate blocking Windows audio RPC callback
-            bool handled = _hijackGuard.HandleDefaultDeviceChanged(
-                flow,
-                role,
-                pwstrDefaultDeviceId,
-                expectedId,
-                (id, r) => Task.Run(() => SetDefaultDevice(id, r)));
-
-            if (handled)
+            catch (Exception ex)
             {
-                return AudioHResults.S_OK;
+                DiagnosticLogger.Instance.LogError("[AudioDeviceService] HandleDefaultDeviceChangedBackground error", ex);
             }
-
-            lock (_deviceTrackerLock)
-            {
-                if (flow == EDataFlow.eRender)
-                {
-                    _lastUserPlaybackDeviceId = pwstrDefaultDeviceId;
-                }
-                else if (flow == EDataFlow.eCapture)
-                {
-                    _lastUserCaptureDeviceId = pwstrDefaultDeviceId;
-                    if (!_hijackGuard.IsBluetoothDevice(pwstrDefaultDeviceId, GetFriendlyName(pwstrDefaultDeviceId)))
-                    {
-                        _lastUserNonBluetoothCaptureDeviceId = pwstrDefaultDeviceId;
-                    }
-                }
-            }
-
-            DefaultDeviceChanged?.Invoke(this, (pwstrDefaultDeviceId, role));
-            QueueBackgroundRefresh();
-            DevicesChanged?.Invoke(this, EventArgs.Empty);
-            return AudioHResults.S_OK;
         }
 
         public int OnPropertyValueChanged(string pwstrDeviceId, PROPERTYKEY key)
         {
+            try
+            {
+                if (_disposed || string.IsNullOrEmpty(pwstrDeviceId)) return AudioHResults.S_OK;
+
+                // F-3: Invalidate cached audio format when Windows changes the device's mix format.
+                if (key.fmtid == PropertyKeys.PKEY_AudioEngine_DeviceFormat.fmtid &&
+                    key.pid == PropertyKeys.PKEY_AudioEngine_DeviceFormat.pid)
+                {
+                    _formatCache.TryRemove(pwstrDeviceId, out _);
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDeviceService] OnPropertyValueChanged error", ex);
+            }
             return AudioHResults.S_OK;
         }
 
@@ -1201,15 +1782,15 @@ namespace QuickAudioSwitcher.Core.Services
 
         /// <summary>
         /// After sleep, a Remote Desktop switch or an audio service restart the old subscriptions may be dead and the cached
-        /// list stale: drop them all, subscribe again and read the devices afresh. Never trusts the previous state.
-        /// Non-blocking on STA: enqueues work to background worker.
+        /// list stale: drop them all, recreate MMDeviceEnumerator on RPC/service failure with backoff, and read afresh.
+        /// Non-blocking on STA: enqueues work to _commandChannel.
         /// </summary>
         public void Rescan()
         {
             if (_disposed) return;
             if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
             {
-                _writeChannel.Writer.TryWrite(RescanInternal);
+                _commandChannel.Writer.TryWrite(RescanInternal);
                 return;
             }
             RescanInternal();
@@ -1222,27 +1803,87 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 foreach (var wrapper in _volumeCallbacks.Values) wrapper.Dispose();
                 _volumeCallbacks.Clear();
+                foreach (var meter in _endpointMeters.Values) ComHelper.SafeRelease(meter);
                 _endpointMeters.Clear();
                 _peakCache.Clear();
                 _stereoBalanceCache.Clear();
                 _deviceNameCache.Clear();
+                _formatCache.Clear();
 
-                try { _enumerator.UnregisterEndpointNotificationCallback(this); }
-                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                _enumerator.RegisterEndpointNotificationCallback(this);
+                bool reconnected = false;
+                int[] backoffs = [250, 500, 1000];
+                for (int attempt = 0; attempt <= backoffs.Length; attempt++)
+                {
+                    if (_disposed) return;
+                    try
+                    {
+                        var enumerator = EnsureEnumerator();
+                        if (enumerator != null)
+                        {
+                            try { enumerator.UnregisterEndpointNotificationCallback(this); }
+                            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
 
-                InitializeDefaultDeviceTrackers();
-                var renders = EnumerateActiveDevicesWithWatchdog(EDataFlow.eRender, 1500);
-                if (renders != null && renders.Count > 0) _cachedDevices[EDataFlow.eRender] = renders;
-                var captures = EnumerateActiveDevicesWithWatchdog(EDataFlow.eCapture, 1500);
-                if (captures != null && captures.Count > 0) _cachedDevices[EDataFlow.eCapture] = captures;
-                DiagnosticLogger.Instance.LogInfo("[AudioDeviceService] Rescan done");
+                            int regHr = enumerator.RegisterEndpointNotificationCallback(this);
+                            if (regHr == AudioHResults.RPC_E_DISCONNECTED ||
+                                regHr == AudioHResults.AUDCLNT_E_SERVICE_NOT_RUNNING ||
+                                regHr == AudioHResults.RPC_S_SERVER_UNAVAILABLE ||
+                                regHr == AudioHResults.RPC_E_SERVER_DIED)
+                            {
+                                RecreateEnumeratorLocked();
+                                if (attempt < backoffs.Length) { Thread.Sleep(backoffs[attempt]); continue; }
+                            }
+                        }
+
+                        InitializeDefaultDeviceTrackers();
+                        var renderRes = EnumerateActiveDevicesDirect(EDataFlow.eRender);
+                        var captureRes = EnumerateActiveDevicesDirect(EDataFlow.eCapture);
+
+                        if ((!renderRes.Succeeded && IsAudioServiceRestartHr(renderRes.HResult)) ||
+                            (!captureRes.Succeeded && IsAudioServiceRestartHr(captureRes.HResult)))
+                        {
+                            RecreateEnumeratorLocked();
+                            if (attempt < backoffs.Length) { Thread.Sleep(backoffs[attempt]); continue; }
+                        }
+
+                        ApplyEnumerationResult(EDataFlow.eRender, renderRes);
+                        ApplyEnumerationResult(EDataFlow.eCapture, captureRes);
+                        reconnected = true;
+                        break;
+                    }
+                    catch (COMException comEx) when (IsAudioServiceRestartHr(comEx.HResult) && attempt < backoffs.Length)
+                    {
+                        DiagnosticLogger.Instance.LogWarning($"[AudioDeviceService] Rescan COM disconnect (hr=0x{comEx.HResult:X8}), recreating enumerator (attempt {attempt + 1})");
+                        RecreateEnumeratorLocked();
+                        Thread.Sleep(backoffs[attempt]);
+                    }
+                }
+
+                DiagnosticLogger.Instance.LogInfo($"[AudioDeviceService] Rescan done (reconnected={reconnected})");
             }
             catch (Exception ex)
             {
                 DiagnosticLogger.Instance.LogError("[AudioDeviceService] Rescan failed", ex);
             }
-            DevicesChanged?.Invoke(this, EventArgs.Empty);
+            RaiseDevicesChanged();
+        }
+
+        private static bool IsAudioServiceRestartHr(int hr) =>
+            hr == AudioHResults.RPC_E_DISCONNECTED ||
+            hr == AudioHResults.AUDCLNT_E_SERVICE_NOT_RUNNING ||
+            hr == AudioHResults.RPC_S_SERVER_UNAVAILABLE ||
+            hr == AudioHResults.RPC_E_SERVER_DIED;
+
+        private void RecreateEnumeratorLocked()
+        {
+            lock (_enumeratorLock)
+            {
+                if (_enumerator != null)
+                {
+                    try { _enumerator.UnregisterEndpointNotificationCallback(this); } catch { }
+                    ComHelper.SafeRelease(ref _enumerator);
+                }
+            }
+            EnsureEnumerator();
         }
 
         public void Dispose()
@@ -1250,36 +1891,56 @@ namespace QuickAudioSwitcher.Core.Services
             if (_disposed) return;
             _disposed = true;
 
+            if (_batteryService != null)
+            {
+                _batteryService.BatteryLevelChanged -= OnBatteryLevelChanged;
+            }
+
+            _refreshDebouncer.Dispose();
+
             try
             {
                 _globalCts.Cancel();
+                _peakActiveSignal.Set(); // wake BackgroundPeakLoop so it observes cancellation
                 _globalCts.Dispose();
             }
             catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
 
-            _writeChannel.Writer.TryComplete();
+            _commandChannel.Writer.TryComplete();
+            _readChannel.Writer.TryComplete();
 
             if (_hijackGuard is IDisposable disposable)
             {
                 disposable.Dispose();
             }
 
-            try
+            lock (_enumeratorLock)
             {
-                _enumerator.UnregisterEndpointNotificationCallback(this);
+                if (_enumerator != null)
+                {
+                    try { _enumerator.UnregisterEndpointNotificationCallback(this); }
+                    catch (System.Exception swallowedEx5) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx5); }
+                    ComHelper.SafeRelease(ref _enumerator);
+                }
             }
-            catch (System.Exception swallowedEx5) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx5); }
 
             foreach (var wrapper in _volumeCallbacks.Values)
             {
                 wrapper.Dispose();
             }
             _volumeCallbacks.Clear();
+
+            foreach (var meter in _endpointMeters.Values)
+            {
+                ComHelper.SafeRelease(meter);
+            }
             _endpointMeters.Clear();
+            _peakConsumerCounts.Clear();
             _peakCache.Clear();
             _stereoBalanceCache.Clear();
-
-            Marshal.ReleaseComObject(_enumerator);
+            _formatCache.Clear();
+            _lastKnownVolume.Clear();
+            _peakActiveSignal.Dispose();
         }
 
         private sealed class VolumeCallbackWrapper : IAudioEndpointVolumeCallback, IDisposable
@@ -1302,13 +1963,19 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 try
                 {
+                    if (_disposed || _service._disposed) return AudioHResults.S_OK;
                     var notification = AudioVolumeNotificationParser.Parse(pNotify);
-                    _service.DeviceVolumeChanged?.Invoke(_service, (_deviceId, notification.MasterVolume, notification.IsMuted));
+                    _service._lastKnownVolume[_deviceId] = (notification.MasterVolume, notification.IsMuted);
+                    // Ignore self-originated notifications carrying QasUiEventContext to prevent slider bounce-back;
+                    // optimistic UI + RaiseDeviceVolumeChanged already ran when SetMasterVolume/SetMasterMute was called.
+                    if (notification.EventContext != QasUiEventContext)
+                    {
+                        Task.Run(() => _service.RaiseDeviceVolumeChanged(_deviceId, notification.MasterVolume, notification.IsMuted));
+                    }
                 }
                 catch (System.Exception swallowedEx12)
                 {
-                    QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx12);
-                    // Ignore parse errors on corrupt notification payloads
+                    QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogError("[AudioDeviceService] VolumeCallbackWrapper.OnNotify error", swallowedEx12);
                 }
                 return AudioHResults.S_OK;
             }

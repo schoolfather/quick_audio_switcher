@@ -52,13 +52,13 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.AreEqual("Ctrl + Alt + Q", recorder.DisplayString);
             Assert.IsFalse(recorder.HasConflict);
 
-            // Test HotkeyHelper key normalization & modifier extraction
-            string? normalized = HotkeyHelper.NormalizeKey(Key.Q, Key.None);
+            // Test HotkeyHelper key normalization & modifier extraction (Win32 VK based)
+            string? normalized = HotkeyHelper.NormalizeVirtualKey(KeyInterop.VirtualKeyFromKey(Key.Q));
             Assert.AreEqual("Q", normalized);
-            string? normalizedAlt = HotkeyHelper.NormalizeKey(Key.System, Key.M);
+            string? normalizedAlt = HotkeyHelper.NormalizeVirtualKey(KeyInterop.VirtualKeyFromKey(Key.M));
             Assert.AreEqual("M", normalizedAlt);
 
-            var mods = HotkeyHelper.ExtractModifiers(ModifierKeys.Control | ModifierKeys.Alt);
+            var mods = HotkeyHelper.ExtractModifiers(ctrl: true, alt: true, shift: false, win: false);
             Assert.AreEqual(2, mods.Count);
             Assert.IsTrue(mods.Contains("Ctrl"));
             Assert.IsTrue(mods.Contains("Alt"));
@@ -361,7 +361,7 @@ namespace QuickAudioSwitcher.Tests.Suites
                 devSvc.AddDevice(devC);
 
                 var profMgr = new ProfileManager(settingsMgr, devSvc);
-                var p1 = new AudioProfile { Id = "prof_work", Name = "Work Meeting", DefaultRenderDeviceId = "{r1}", DefaultCaptureDeviceId = "{c1}" };
+                var p1 = new AudioProfile { Id = "prof_work", Name = "Work Meeting", RenderDeviceId = "{r1}", CaptureDeviceId = "{c1}" };
                 profMgr.AddProfile(p1);
 
                 var ruleEng = new AutoSwitchRuleEngine(profMgr, settingsMgr);

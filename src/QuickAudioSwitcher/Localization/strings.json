@@ -1904,12 +1904,20 @@
   "vi": "Viên nghỉ"
  },
  "Settings_IslandEdgeNotchTitle": {
-  "en": "Bloom Edge Notch style",
-  "vi": "Kiểu tai thỏ bám sát mép trên (Bloom Notch)"
+  "en": "Edge notch style",
+  "vi": "Kiểu tai thỏ bám sát mép trên"
  },
  "Settings_IslandEdgeNotchText": {
   "en": "Dock the island flush against the top screen edge with flared corners instead of a floating pill.",
   "vi": "Gắn Island sát mép trên màn hình với góc bo loe thay vì viên nổi."
+ },
+ "Settings_IslandMinimalTitle": {
+  "en": "Minimal black style",
+  "vi": "Kiểu tối giản (đen tuyền)"
+ },
+ "Settings_IslandMinimalText": {
+  "en": "Solid black shell with white sound bars and a bold clock, no glass tint.",
+  "vi": "Vỏ đen tuyền, vạch sóng trắng và đồng hồ đậm, không phủ kính màu."
  },
  "Settings_IslandRestText": {
   "en": "Keep a small pill with the current device and volume at the top of the screen when nothing else is shown.",
@@ -2352,8 +2360,8 @@
   "vi": "Notch cạnh màn hình (Side Edge)"
  },
  "Settings_SideEdgeNotchText": {
-  "en": "Dock a vertical Bloom Edge Notch along the left or right edge of your screen for quick audio and media control.",
-  "vi": "Ghim thanh Bloom Edge Notch dọc theo cạnh trái hoặc phải màn hình để điều khiển âm thanh và nhạc nhanh."
+  "en": "Dock a vertical edge notch along the left or right edge of your screen for quick audio and media control.",
+  "vi": "Ghim thanh tai thỏ dọc theo cạnh trái hoặc phải màn hình để điều khiển âm thanh và nhạc nhanh."
  },
  "Settings_SideEdgeLeft": {
   "en": "Left edge",
@@ -2399,17 +2407,17 @@
   "en": "Quick Audio Switcher is crafted by an indie developer. Your support keeps new features and updates coming!",
   "vi": "Quick Audio Switcher được phát triển độc lập bởi MTD Studio. Sự ủng hộ của bạn là động lực để app ngày càng hoàn thiện hơn!"
  },
- "Support_PayPalBtn": {
-  "en": "Buy me a coffee via PayPal",
-  "vi": "Ủng hộ một ly cà phê qua PayPal"
- },
  "Support_RateBtn": {
-  "en": "Rate 5★ on Microsoft Store",
-  "vi": "Đánh giá 5★ trên Microsoft Store"
+  "en": "Rate on Microsoft Store",
+  "vi": "Đánh giá trên Microsoft Store"
+ },
+ "Support_UpgradeProBtn": {
+  "en": "Upgrade to Pro",
+  "vi": "Nâng cấp lên Pro"
  },
  "Support_Disclaimer": {
-  "en": "Optional voluntary tip to support indie development. Donations do not unlock Pro features — Pro licenses are purchased securely through Microsoft Store.",
-  "vi": "Khoản ủng hộ hoàn toàn tự nguyện nhằm khích lệ nhà phát triển độc lập, không mở khóa tính năng Pro. Bản quyền Pro được mua an toàn qua Microsoft Store."
+  "en": "Every rating on Microsoft Store helps indie development. Pro unlocks all advanced features with a one-time Microsoft Store purchase.",
+  "vi": "Mỗi lượt đánh giá trên Microsoft Store đều giúp nhà phát triển độc lập. Bản Pro mở khóa toàn bộ tính năng nâng cao qua giao dịch một lần trên Microsoft Store."
  },
  "Onboarding_IslandTipAltTitle": {
   "en": "Hold Alt to click through browser tabs",
@@ -2548,8 +2556,8 @@
   "vi": "Trải nghiệm trọn bộ tính năng Pro gồm Dynamic Island Pro, 4 Giao diện Nổi, Call Autopilot & Định tuyến từng app — hoàn toàn miễn phí."
  },
  "Onboarding_IslandTitle": {
-  "en": "Meet Bloom Dynamic Island",
-  "vi": "Khám phá Bloom Dynamic Island"
+  "en": "Meet the Dynamic Island",
+  "vi": "Khám phá Dynamic Island"
  },
  "Onboarding_IslandText": {
   "en": "Rest your cursor on the top pill (160ms) to reveal live media controls, audio visualizer, Command Center, Calendar & Pomodoro.",
