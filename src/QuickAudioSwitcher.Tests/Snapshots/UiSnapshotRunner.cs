@@ -126,6 +126,12 @@ namespace QuickAudioSwitcher.Tests.Snapshots
                 ["island-rest-minimal"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); }, style: "minimal"),
                 ["island-compact-minimal"] = () => CreateIsland(null, playing: true, style: "minimal"),
                 ["island-panel-minimal"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, style: "minimal"),
+                ["island-controls-minimal"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, playing: true, style: "minimal", tab: "Controls"),
+                ["island-controls"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, playing: true, style: "glass", tab: "Controls"),
+                ["island-calendar-minimal"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, playing: true, style: "minimal", tab: "Calendar"),
+                ["island-calendar"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, playing: true, style: "glass", tab: "Calendar"),
+                ["island-music-minimal"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, playing: true, style: "minimal", tab: "Media"),
+                ["island-music"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, playing: true, style: "glass", tab: "Media"),
                 ["island-rest"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); }),
                 ["island-peek"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPeek(); }),
                 ["island-panel"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }),
@@ -286,11 +292,12 @@ namespace QuickAudioSwitcher.Tests.Snapshots
             return ms.ToArray();
         }
 
-        private static Window CreateIsland(Action<DynamicIslandWindow>? show, bool playing = false, string? micApp = null, string style = "glass")
+        private static Window CreateIsland(Action<DynamicIslandWindow>? show, bool playing = false, string? micApp = null, string style = "glass", string tab = "Devices")
         {
             var settings = new AppSettings();
             settings.DynamicIsland.Enabled = true;
             settings.DynamicIsland.VisualStyle = style;
+            settings.DynamicIsland.DefaultExpandedTab = tab;
             var nowPlaying = new Mocks.MockNowPlayingService();
             // Set before the window exists so no queued change notification can override the state we pose below.
             if (playing)

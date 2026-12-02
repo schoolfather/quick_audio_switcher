@@ -827,7 +827,10 @@ namespace QuickAudioSwitcher.Views
 
         private void ApplyAccentTheme(bool notify = true)
         {
-            Color color = IslandThemeEngine.ResolveAccentColor(_settings.DynamicIsland.AccentTheme, _artImage);
+            Color themeColor = IslandThemeEngine.ResolveAccentColor(_settings.DynamicIsland.AccentTheme, _artImage);
+            // Minimal style is monochrome: everything that follows the accent (fills, active states, today cell,
+            // tab lens, play button) turns white. Other windows still get the real theme colour (see notify below).
+            Color color = IsMinimalStyle ? MinimalAccentColor : themeColor;
             _accentColor = color;
             _accentBrush = IslandThemeEngine.CreateFrozenBrush(color);
             _accentBgSoft = FrozenAlpha(color, 0x28);
@@ -872,8 +875,8 @@ namespace QuickAudioSwitcher.Views
             if (PeekOutput?.IsMuted != true)
             {
                 RestFill.Background = _accentBrush;
-                NotchVolFill.Background = _accentBrush;
-                NotchMediaVolFill.Background = _accentBrush;
+                NotchVolFill.Background = InBarSliderFill;
+                NotchMediaVolFill.Background = InBarSliderFill;
                 AudioCompactVolFill.Background = _accentBrush;
                 AudioCompactMeterFill.Background = _accentBgSoft;
             }
@@ -907,7 +910,7 @@ namespace QuickAudioSwitcher.Views
 
             if (notify)
             {
-                AccentColorChanged?.Invoke(color);
+                AccentColorChanged?.Invoke(themeColor);
             }
         }
 
@@ -1017,6 +1020,9 @@ namespace QuickAudioSwitcher.Views
 
             if (PeekOutput?.IsMuted != true) RestFill.Background = RestVolumeBrush;
             RestIcon.Foreground = minimal ? MinimalInk : (Brush)FindResource("IslandText");
+
+            // Expanded panel: flat monochrome cards instead of frosted glass (see DynamicIslandWindow.Style.cs).
+            ApplyMinimalSurfaces(minimal);
         }
 
         private void ApplyNotchStyle()

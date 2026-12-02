@@ -639,6 +639,7 @@ namespace QuickAudioSwitcher.Views
 
         private void SwitchNotchTab(NotchTab tab, bool morph = true)
         {
+            ScheduleMinimalRefresh();
             // Direction of travel, so the new tab glides in from the side it sits on (like a macOS segmented control).
             int fromIdx = Array.IndexOf(ToolPanels, _activeTab);
             int toIdx = Array.IndexOf(ToolPanels, tab);
@@ -1021,6 +1022,7 @@ namespace QuickAudioSwitcher.Views
 
         private void UpdateCommandCenterUi()
         {
+            ScheduleMinimalRefresh();
             CcMainContent.Visibility = (!_wifiSubOpen && !_btSubOpen && !_powerSubOpen && !_appMixerOpen && !_audioStudioSubOpen && !_notifSubOpen) ? Visibility.Visible : Visibility.Collapsed;
             WifiSubPanel.Visibility = _wifiSubOpen ? Visibility.Visible : Visibility.Collapsed;
             BluetoothSubPanel.Visibility = _btSubOpen ? Visibility.Visible : Visibility.Collapsed;
@@ -2807,6 +2809,7 @@ namespace QuickAudioSwitcher.Views
 
         private void BuildCalendarGrid()
         {
+            ScheduleMinimalRefresh();
             CalendarMonthLabel.Text = _calendarMonth.ToString("MMMM yyyy");
             CalendarDayHeadersGrid.Children.Clear();
             CalendarDaysGrid.Children.Clear();
@@ -3110,6 +3113,7 @@ namespace QuickAudioSwitcher.Views
 
         private void UpdatePomodoroUi()
         {
+            ScheduleMinimalRefresh();
             int displaySecs = (_timerRunning || _timerRemainingSeconds > 0 || _timerFinished)
                 ? _timerRemainingSeconds
                 : _timerDurationSeconds;
@@ -3384,6 +3388,7 @@ namespace QuickAudioSwitcher.Views
 
         private void ApplyMediaLayout()
         {
+            ScheduleMinimalRefresh();
             bool compact = IsCompactMediaLayout;
             bool isWidescreen = !compact && _artImage != null && _artImage.PixelWidth > _artImage.PixelHeight * 1.35;
             double artH = compact ? 50 : (isWidescreen ? 61 : 68);
@@ -3610,7 +3615,7 @@ namespace QuickAudioSwitcher.Views
                     ? Red
                     : pctInt > 80
                         ? Orange
-                        : _accentBrush;
+                        : InBarSliderFill;
             var volSym = muted || clamped <= 0.001 ? SymbolRegular.SpeakerMute24 : SymbolRegular.Speaker224;
             var volFg = muted ? Red : (Brush)FindResource("IslandText");
 
@@ -3685,7 +3690,7 @@ namespace QuickAudioSwitcher.Views
 
             double ratio = match.IsMuted ? 0 : Math.Clamp(match.Volume, 0f, 1f);
             NotchMediaAppVolPercent.Text = match.IsMuted ? "0%" : $"{(int)Math.Round(ratio * 100)}%";
-            NotchMediaAppVolFill.Background = match.IsMuted ? Frozen("#FF8A8A8A") : _accentBrush;
+            NotchMediaAppVolFill.Background = match.IsMuted ? Frozen("#FF8A8A8A") : InBarSliderFill;
             if (NotchMediaAppVolTrack.ActualWidth > 0)
             {
                 NotchMediaAppVolFill.Width = ratio * NotchMediaAppVolTrack.ActualWidth;
@@ -3697,7 +3702,7 @@ namespace QuickAudioSwitcher.Views
             if (_sessions == null || string.IsNullOrEmpty(_mediaAppSessionKey) || NotchMediaAppVolHit.ActualWidth <= 0) return;
             double ratio = Math.Clamp(e.GetPosition(NotchMediaAppVolHit).X / NotchMediaAppVolHit.ActualWidth, 0, 1);
             NotchMediaAppVolPercent.Text = $"{(int)Math.Round(ratio * 100)}%";
-            NotchMediaAppVolFill.Background = _accentBrush;
+            NotchMediaAppVolFill.Background = InBarSliderFill;
             NotchMediaAppVolFill.Width = ratio * NotchMediaAppVolHit.ActualWidth;
             _sessions.SetSessionVolume(_mediaAppSessionKey, (float)ratio);
         }
@@ -3824,6 +3829,7 @@ namespace QuickAudioSwitcher.Views
 
         private void BuildMixerTab()
         {
+            ScheduleMinimalRefresh();
             MixerTilesPanel.Children.Clear();
             _mixerTiles.Clear();
 
@@ -4608,6 +4614,7 @@ namespace QuickAudioSwitcher.Views
 
         private void BuildAudioCompactUi()
         {
+            ScheduleMinimalRefresh();
             var output = PeekOutput;
             AudioCompactDeviceName.Text = ShortOutputName(output?.Name);
             AudioCompactDeviceName.ToolTip = output?.DisplayName ?? output?.Name ?? AudioCompactDeviceName.Text;
@@ -4781,6 +4788,7 @@ namespace QuickAudioSwitcher.Views
 
         private void BuildPanel()
         {
+            ScheduleMinimalRefresh();
             BuildProfilesBar();
             if (_devices == null) return;
             string? keepId = _panelIndex >= 0 && _panelIndex < _panelRows.Count ? (_panelRows[_panelIndex].Tag as PanelRow)?.Id : null;
