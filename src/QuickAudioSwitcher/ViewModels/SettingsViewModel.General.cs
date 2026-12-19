@@ -83,6 +83,10 @@ namespace QuickAudioSwitcher.ViewModels
                 IsExecuting = true;
                 await _executeAsync(parameter);
             }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AsyncRelayCommand] Command execution failed", ex);
+            }
             finally
             {
                 IsExecuting = false;
@@ -270,6 +274,7 @@ namespace QuickAudioSwitcher.ViewModels
         private bool _startWithWindows;
         private bool _startMinimized;
         private string _theme;
+        private string _liquidGlassStyle = "Clear";
         private string _language = Loc.English;
         private string _osdPosition = "TopCenter";
         private bool _osdEnabled;
@@ -283,7 +288,8 @@ namespace QuickAudioSwitcher.ViewModels
         private bool _pauseGlowOnBatterySaver;
 
         public IReadOnlyList<string> AvailableThemes { get; } = ["System", "Dark", "Light"];
-        public IReadOnlyList<string> AvailableLanguages { get; } = [Loc.English, Loc.Vietnamese, Loc.System];
+        public IReadOnlyList<string> AvailableLiquidGlassStyles { get; } = ["Clear", "Tinted"];
+        public IReadOnlyList<string> AvailableLanguages { get; } = [Loc.English, Loc.Vietnamese, Loc.German, Loc.PortugueseBrazil, Loc.System];
         public IReadOnlyList<string> AvailableOsdPositions { get; } = ["TopCenter", "TopLeft", "TopRight", "BottomCenter", "BottomRight"];
         public IReadOnlyList<int> AvailableHours { get; } = Enumerable.Range(0, 24).ToList();
 
@@ -394,6 +400,27 @@ namespace QuickAudioSwitcher.ViewModels
             }
         }
 
+        public string LiquidGlassStyle
+        {
+            get => _liquidGlassStyle;
+            set
+            {
+                string normalized = string.Equals(value, "Tinted", StringComparison.OrdinalIgnoreCase)
+                    ? "Tinted"
+                    : "Clear";
+                if (SetProperty(ref _liquidGlassStyle, normalized))
+                {
+                    _settings.General.LiquidGlassStyle = normalized;
+                    QuickAudioSwitcher.Services.ThemeManager.ApplyLiquidGlassStyle(normalized);
+                    string name = normalized == "Tinted"
+                        ? Loc.Get("Settings_LiquidGlassTinted")
+                        : Loc.Get("Settings_LiquidGlassClear");
+                    _showStatus?.Invoke(Loc.Format("SettingsVm_ThemeApplied", name));
+                    _onChangedCallback();
+                }
+            }
+        }
+
         public string Language
         {
             get => _language;
@@ -412,6 +439,8 @@ namespace QuickAudioSwitcher.ViewModels
                             {
                                 Loc.English => Loc.Get("Lang_English"),
                                 Loc.Vietnamese => Loc.Get("Lang_Vietnamese"),
+                                Loc.German => Loc.Get("Lang_German"),
+                                Loc.PortugueseBrazil => Loc.Get("Lang_PortugueseBr"),
                                 _ => Loc.Get("Lang_System"),
                             };
                             _showStatus?.Invoke(Loc.Format("SettingsVm_LanguageApplied", langName));
@@ -424,6 +453,8 @@ namespace QuickAudioSwitcher.ViewModels
                         {
                             Loc.English => Loc.Get("Lang_English"),
                             Loc.Vietnamese => Loc.Get("Lang_Vietnamese"),
+                            Loc.German => Loc.Get("Lang_German"),
+                            Loc.PortugueseBrazil => Loc.Get("Lang_PortugueseBr"),
                             _ => Loc.Get("Lang_System"),
                         };
                         _showStatus?.Invoke(Loc.Format("SettingsVm_LanguageApplied", langName));
@@ -739,6 +770,184 @@ namespace QuickAudioSwitcher.ViewModels
             }
         }
 
+        private bool _presentationPrivacyEnabled;
+        public bool PresentationPrivacyEnabled
+        {
+            get => _presentationPrivacyEnabled;
+            set
+            {
+                if (SetProperty(ref _presentationPrivacyEnabled, value))
+                {
+                    _settings.General.PresentationPrivacyMode = value ? "NeutralPill" : "Off";
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        private bool _trayScrollVolumeEnabled;
+        public bool TrayScrollVolumeEnabled
+        {
+            get => _trayScrollVolumeEnabled;
+            set
+            {
+                if (SetProperty(ref _trayScrollVolumeEnabled, value))
+                {
+                    _settings.General.TrayScrollVolumeEnabled = value;
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        private bool _playDeviceSwitchChime;
+        public bool PlayDeviceSwitchChime
+        {
+            get => _playDeviceSwitchChime;
+            set
+            {
+                if (SetProperty(ref _playDeviceSwitchChime, value))
+                {
+                    _settings.General.PlayDeviceSwitchChime = value;
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        private bool _persistentMicMuteBanner;
+        public bool PersistentMicMuteBanner
+        {
+            get => _persistentMicMuteBanner;
+            set
+            {
+                if (SetProperty(ref _persistentMicMuteBanner, value))
+                {
+                    _settings.General.PersistentMicMuteBanner = value;
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        private bool _showAlbumArtVisualizer = true;
+        public bool ShowAlbumArtVisualizer
+        {
+            get => _showAlbumArtVisualizer;
+            set
+            {
+                if (SetProperty(ref _showAlbumArtVisualizer, value))
+                {
+                    (_settings.SoundLab ??= new SoundLabSettings()).ShowAlbumArtVisualizer = value;
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        private bool _showSyncedLyrics = true;
+        public bool ShowSyncedLyrics
+        {
+            get => _showSyncedLyrics;
+            set
+            {
+                if (SetProperty(ref _showSyncedLyrics, value))
+                {
+                    (_settings.SoundLab ??= new SoundLabSettings()).ShowSyncedLyrics = value;
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        private bool _floatingLyricsPillEnabled;
+        public bool FloatingLyricsPillEnabled
+        {
+            get => _floatingLyricsPillEnabled;
+            set
+            {
+                if (SetProperty(ref _floatingLyricsPillEnabled, value))
+                {
+                    (_settings.SoundLab ??= new SoundLabSettings()).FloatingLyricsPillEnabled = value;
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        private bool _floatingLyricsClickThrough;
+        public bool FloatingLyricsClickThrough
+        {
+            get => _floatingLyricsClickThrough;
+            set
+            {
+                if (SetProperty(ref _floatingLyricsClickThrough, value))
+                {
+                    (_settings.SoundLab ??= new SoundLabSettings()).FloatingLyricsClickThrough = value;
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        private bool _enableUiSounds = true;
+        public bool EnableUiSounds
+        {
+            get => _enableUiSounds;
+            set
+            {
+                if (SetProperty(ref _enableUiSounds, value))
+                {
+                    _settings.General.EnableUiSounds = value;
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        private string _edgeVisualizerPosition = "Bottom";
+        public string EdgeVisualizerPosition
+        {
+            get => _edgeVisualizerPosition;
+            set
+            {
+                string normalized = string.Equals(value, "Top", StringComparison.OrdinalIgnoreCase)
+                    ? "Top"
+                    : "Bottom";
+                if (SetProperty(ref _edgeVisualizerPosition, normalized))
+                {
+                    (_settings.DeskVisuals ??= new DeskVisualsSettings()).EdgeVisualizerPosition = normalized;
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        public ICommand ResetMiniPillPositionCommand { get; }
+
+        public ObservableCollection<string> HiddenMixerApps { get; } = [];
+        public bool HasHiddenMixerApps => HiddenMixerApps.Count > 0;
+        public string HiddenMixerAppsCountText => Loc.Format("Settings_HiddenMixerAppsCountFormat", HiddenMixerApps.Count);
+        public ICommand UnhideMixerAppCommand { get; }
+        public ICommand UnhideAllMixerAppsCommand { get; }
+
+        public void UnhideMixerApp(string? processKey)
+        {
+            if (string.IsNullOrWhiteSpace(processKey)) return;
+            var match = HiddenMixerApps.FirstOrDefault(x => string.Equals(x, processKey, StringComparison.OrdinalIgnoreCase));
+            if (match != null)
+            {
+                HiddenMixerApps.Remove(match);
+            }
+            _settings.General.HiddenMixerApps?.RemoveAll(x => string.Equals(x, processKey, StringComparison.OrdinalIgnoreCase));
+            OnPropertyChanged(nameof(HasHiddenMixerApps));
+            OnPropertyChanged(nameof(HiddenMixerAppsCountText));
+            _onChangedCallback();
+        }
+
+        public void UnhideAllMixerApps()
+        {
+            if (HiddenMixerApps.Count == 0 && (_settings.General.HiddenMixerApps == null || _settings.General.HiddenMixerApps.Count == 0))
+            {
+                return;
+            }
+            HiddenMixerApps.Clear();
+            _settings.General.HiddenMixerApps?.Clear();
+            OnPropertyChanged(nameof(HasHiddenMixerApps));
+            OnPropertyChanged(nameof(HiddenMixerAppsCountText));
+            _onChangedCallback();
+        }
+
         public GeneralTabViewModel(AppSettings settings, IStartupService startupService, Action onChangedCallback, Action<string>? showStatus = null)
         {
             _settings = settings;
@@ -751,10 +960,23 @@ namespace QuickAudioSwitcher.ViewModels
                 try { Process.Start(new ProcessStartInfo("ms-settings:startupapps") { UseShellExecute = true }); }
                 catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
             });
+            UnhideMixerAppCommand = new RelayCommand(p => UnhideMixerApp(p as string));
+            UnhideAllMixerAppsCommand = new RelayCommand(UnhideAllMixerApps);
+            ResetMiniPillPositionCommand = new RelayCommand(() =>
+            {
+                var dv = _settings.DeskVisuals ??= new DeskVisualsSettings();
+                dv.MiniPillLeft = null;
+                dv.MiniPillTop = null;
+                _onChangedCallback();
+                _showStatus?.Invoke(Loc.Get("SettingsVm_Saved"));
+            });
 
             _startWithWindows = _startupService.IsStartWithWindowsEnabled();
             _startMinimized = settings.General.StartMinimized;
             _theme = string.IsNullOrWhiteSpace(settings.General.Theme) ? "System" : settings.General.Theme;
+            _liquidGlassStyle = string.Equals(settings.General.LiquidGlassStyle, "Tinted", StringComparison.OrdinalIgnoreCase)
+                ? "Tinted"
+                : "Clear";
             _language = string.IsNullOrWhiteSpace(settings.General.Language) ? Loc.English : settings.General.Language;
             _osdPosition = string.IsNullOrWhiteSpace(settings.Osd.Position) ? "TopCenter" : settings.Osd.Position;
             _osdEnabled = settings.Osd.Enabled;
@@ -777,6 +999,30 @@ namespace QuickAudioSwitcher.ViewModels
             _safeVolumeCapPercent = Math.Clamp(sv.CapPercent, 10, 80);
             _safeVolumeNightModeEnabled = sv.NightModeEnabled;
             _alwaysShowAudioFormat = settings.General.AlwaysShowAudioFormat;
+            _presentationPrivacyEnabled = !string.Equals(settings.General.PresentationPrivacyMode, "Off", StringComparison.OrdinalIgnoreCase);
+            _trayScrollVolumeEnabled = settings.General.TrayScrollVolumeEnabled;
+            _playDeviceSwitchChime = settings.General.PlayDeviceSwitchChime;
+            _persistentMicMuteBanner = settings.General.PersistentMicMuteBanner;
+            var sl = settings.SoundLab ?? new SoundLabSettings();
+            _showAlbumArtVisualizer = sl.ShowAlbumArtVisualizer;
+            _showSyncedLyrics = sl.ShowSyncedLyrics;
+            _floatingLyricsPillEnabled = sl.FloatingLyricsPillEnabled;
+            _floatingLyricsClickThrough = sl.FloatingLyricsClickThrough;
+            _enableUiSounds = settings.General.EnableUiSounds;
+            var dv = settings.DeskVisuals ?? new DeskVisualsSettings();
+            _edgeVisualizerPosition = string.Equals(dv.EdgeVisualizerPosition, "Top", StringComparison.OrdinalIgnoreCase)
+                ? "Top"
+                : "Bottom";
+
+            if (settings.General.HiddenMixerApps != null)
+            {
+                foreach (var app in settings.General.HiddenMixerApps
+                    .Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    HiddenMixerApps.Add(app);
+                }
+            }
         }
 
         public void ApplyToModel(AppSettings settings)
@@ -784,6 +1030,7 @@ namespace QuickAudioSwitcher.ViewModels
             settings.General.StartWithWindows = StartWithWindows;
             settings.General.StartMinimized = StartMinimized;
             settings.General.Theme = Theme;
+            settings.General.LiquidGlassStyle = LiquidGlassStyle;
             settings.General.Language = Language;
             settings.Osd.Position = OsdPosition;
             settings.General.VolumeStepPercent = VolumeStepPercent;
@@ -795,6 +1042,19 @@ namespace QuickAudioSwitcher.ViewModels
             settings.General.IsFlyoutCompactMode = IsFlyoutCompactMode;
             settings.General.EnableSpatialAudioToggle = EnableSpatialAudioToggle;
             settings.General.AlwaysShowAudioFormat = AlwaysShowAudioFormat;
+            settings.General.PresentationPrivacyMode = PresentationPrivacyEnabled ? "NeutralPill" : "Off";
+            settings.General.TrayScrollVolumeEnabled = TrayScrollVolumeEnabled;
+            settings.General.PlayDeviceSwitchChime = PlayDeviceSwitchChime;
+            settings.General.PersistentMicMuteBanner = PersistentMicMuteBanner;
+            settings.SoundLab ??= new SoundLabSettings();
+            settings.SoundLab.ShowAlbumArtVisualizer = ShowAlbumArtVisualizer;
+            settings.SoundLab.ShowSyncedLyrics = ShowSyncedLyrics;
+            settings.SoundLab.FloatingLyricsPillEnabled = FloatingLyricsPillEnabled;
+            settings.SoundLab.FloatingLyricsClickThrough = FloatingLyricsClickThrough;
+            settings.General.EnableUiSounds = EnableUiSounds;
+            settings.DeskVisuals ??= new DeskVisualsSettings();
+            settings.DeskVisuals.EdgeVisualizerPosition = EdgeVisualizerPosition;
+            settings.General.HiddenMixerApps = HiddenMixerApps.ToList();
             settings.General.NightMode.Enabled = NightModeEnabled;
             settings.General.NightMode.StartHour = NightModeStartHour;
             settings.General.NightMode.EndHour = NightModeEndHour;

@@ -623,15 +623,15 @@ namespace QuickAudioSwitcher.Tests.Suites
                 vm.HotkeysTab.FlyoutRecorder.PressModifier("Alt");
                 vm.HotkeysTab.FlyoutRecorder.PressKey("Space");
 
-                // Tab 2: Devices
-                vm.CurrentTab = SettingsTab.Devices;
+                // Tab 2: Audio & Routing
+                vm.CurrentTab = SettingsTab.AudioRouting;
                 vm.DevicesTab.GlobalPreventAutoHijack = true;
                 var devItem = vm.DevicesTab.RenderDevices.First(d => d.Id == "{r_headset}");
                 devItem.CustomAlias = "Gaming Cans";
                 devItem.CustomIcon = "Headset";
 
-                // Tab 3: Profiles & Rules
-                vm.CurrentTab = SettingsTab.ProfilesAndRules;
+                // Tab 3: Automation
+                vm.CurrentTab = SettingsTab.Automation;
                 vm.ProfilesAndRulesTab.AddProfileCommand.Execute(null);
                 vm.ProfilesAndRulesTab.ProfileEditor.Name = "Competitive Gaming";
                 vm.ProfilesAndRulesTab.ProfileEditor.RenderDeviceId = "{r_headset}";

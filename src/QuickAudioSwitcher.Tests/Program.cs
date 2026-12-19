@@ -161,6 +161,7 @@ namespace QuickAudioSwitcher.Tests
             var suites = new List<ITestSuite>
             {
                 new AudioMathTests(),
+                new GlassFoundationTests(),
                 new SettingsIntegrityTests(),
                 new LocalizationTests(),
                 new PhaseFourFeatureTests(),
@@ -192,7 +193,6 @@ namespace QuickAudioSwitcher.Tests
                 new ChallengerPhase3Milestone1StressTests(),
                 new ChallengerPhase3Milestone1_2StressTests(),
                 new PttServiceTests(),
-                new MicPillViewModelTests(),
                 new DuckingEngineTests(),
                 new ChallengerPhase3Milestone2StressTests(),
                 new ChallengerPhase3Milestone2_2StressTests(),
@@ -210,10 +210,12 @@ namespace QuickAudioSwitcher.Tests
                 new V2FeatureTests(),
                 new CrashGuardAndAntiHangTests(),
                 new ChatMixEngineTests(),
-                new LocalApiServerTests(),
                 new V34UiTests(),
                 new AudioFirstGrowthTests(),
-                new V35RegressionTests()
+                new V35RegressionTests(),
+                new V4Milestone1Tests(),
+                new V4Milestone2Tests(),
+                new SoundBarV5Tests()
             };
 
             var runner = new TestRunner();

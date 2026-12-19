@@ -173,44 +173,63 @@ namespace QuickAudioSwitcher.Tests.Suites
 
         private void Test_StoreLicenseService_AutoTrialOnFirstLaunch()
         {
-            // New installs use the Soft Pro paywall (3 free uses per ProFeature) instead of auto-starting a 3-day full trial.
+            // v5.4.0.0: DefaultOpenBetaAllFree is false; brand-new installs auto-start a 7-day full Pro trial,
+            // returning Beta users auto-start a 14-day Pro Thank-You trial, and both are immune to legacy FreeProEndsUtc.
+            Assert.IsFalse(StoreLicenseService.DefaultOpenBetaAllFree, "DefaultOpenBetaAllFree must be false in v5.4.0.0");
+
+            // 1. Brand-new install -> 7-day Pro Trial
             string freshDir = Path.Combine(Path.GetTempPath(), "qas_lic_auto_" + Guid.NewGuid().ToString("N"));
             var freshMgr = new SettingsManager(freshDir);
-            var svc = new StoreLicenseService(settingsManager: freshMgr);
+            try
+            {
+                var svc = new StoreLicenseService(settingsManager: freshMgr, openBetaAllFree: false);
+                Assert.IsTrue(svc.IsTrialStarted, "New installs must auto-start the v5.4.0.0 7-day Pro trial");
+                Assert.IsTrue(svc.IsTrialActive, "New install 7-day trial must be active immediately");
+                Assert.IsFalse(svc.IsReturningBetaTrial, "Fresh install must not be flagged as returning Beta trial");
+                Assert.IsTrue(svc.IsPro, "Active 7-day trial must grant Pro");
+                Assert.AreEqual(LicenseStatus.TrialActive, svc.CurrentStatus, "Status must be TrialActive during 7-day trial");
+                Assert.AreEqual(FreeProProgram.NewInstallTrialDays, svc.DaysRemainingInTrial, "Fresh install must receive 7 days");
+                Assert.AreEqual(FreeProProgram.NewInstallTrialDays, svc.TrialDaysRemaining, "TrialDaysRemaining must match");
+                Assert.IsTrue(svc.HasFeatureAccess(ProFeature.SoundscapeStudio));
+                Assert.AreEqual(ILicenseService.MaxFreeUsesPerFeature, svc.GetRemainingFreeUses(ProFeature.PerAppMixer));
+            }
+            finally { try { Directory.Delete(freshDir, true); } catch { } }
 
-            Assert.IsFalse(svc.IsTrialStarted, "New installs must not auto-start the 3-day full Pro trial");
-            Assert.IsFalse(svc.IsTrialActive, "New installs must not have an active full Pro trial");
-            Assert.IsFalse(svc.IsPro, "New installs start on Free tier with soft Pro feature tries");
-            Assert.AreEqual(LicenseStatus.Free, svc.CurrentStatus, "Status must be Free on fresh install");
-            Assert.AreEqual(ILicenseService.MaxFreeUsesPerFeature, svc.GetRemainingFreeUses(ProFeature.PerAppMixer));
+            // 2. Returning Beta user with expired legacy FreeProEndsUtc -> 14-day Pro Thank-You Trial (immune to legacy cutoff)
+            string betaDir = Path.Combine(Path.GetTempPath(), "qas_lic_beta_" + Guid.NewGuid().ToString("N"));
+            var betaMgr = new SettingsManager(betaDir);
+            try
+            {
+                betaMgr.CurrentSettings.General.HasCompletedOnboarding = true;
+                betaMgr.CurrentSettings.License.FreeProEndsUtc = DateTime.UtcNow.AddDays(-30);
 
-            // Existing users with an active 3-day trial keep their active trial intact.
-            string activeDir = Path.Combine(Path.GetTempPath(), "qas_lic_act_" + Guid.NewGuid().ToString("N"));
-            var activeMgr = new SettingsManager(activeDir);
-            activeMgr.CurrentSettings.License.IsTrialStarted = true;
-            activeMgr.CurrentSettings.License.TrialStartDateUtc = DateTime.UtcNow.AddDays(-1);
-            activeMgr.CurrentSettings.License.TrialDurationDays = 3;
+                var betaSvc = new StoreLicenseService(settingsManager: betaMgr, openBetaAllFree: false);
+                Assert.IsTrue(betaSvc.IsTrialStarted, "Returning Beta user must auto-start 14-day Thank-You trial");
+                Assert.IsTrue(betaSvc.IsTrialActive, "Legacy FreeProEndsUtc must never truncate v5.4.0.0 trial");
+                Assert.IsTrue(betaSvc.IsReturningBetaTrial, "Returning Beta user must be flagged IsReturningBetaTrial == true");
+                Assert.IsTrue(betaSvc.IsPro, "Returning Beta Thank-You trial must grant Pro");
+                Assert.AreEqual(FreeProProgram.ReturningBetaTrialDays, betaSvc.DaysRemainingInTrial, "Returning Beta user must receive 14 days");
+            }
+            finally { try { Directory.Delete(betaDir, true); } catch { } }
 
-            var activeSvc = new StoreLicenseService(settingsManager: activeMgr);
-            Assert.IsTrue(activeSvc.IsTrialStarted, "Existing active trial must remain started");
-            Assert.IsTrue(activeSvc.IsTrialActive, "Existing active trial must remain active");
-            Assert.IsTrue(activeSvc.IsPro, "Existing active trial must still grant Pro");
-            Assert.AreEqual(LicenseStatus.TrialActive, activeSvc.CurrentStatus, "Status must be TrialActive for existing trial");
-
-            // Expired 3-day trial (started 4 days ago) must end cleanly and not re-activate
+            // 3. Expired v5.4.0.0 trial (started 15 days ago, 14-day duration) -> reverts cleanly to Free
             string expiredDir = Path.Combine(Path.GetTempPath(), "qas_lic_exp_" + Guid.NewGuid().ToString("N"));
             var expiredMgr = new SettingsManager(expiredDir);
-            expiredMgr.CurrentSettings.License.IsTrialStarted = true;
-            expiredMgr.CurrentSettings.License.TrialStartDateUtc = DateTime.UtcNow.AddDays(-4);
-            expiredMgr.CurrentSettings.License.TrialDurationDays = 3;
-            expiredMgr.CurrentSettings.License.FreeProEndsUtc = DateTime.UtcNow.AddDays(3);
+            try
+            {
+                expiredMgr.CurrentSettings.License.V540TrialStartUtcTicks = DateTime.UtcNow.AddDays(-15).Ticks;
+                expiredMgr.CurrentSettings.License.V540TrialDays = 14;
+                expiredMgr.CurrentSettings.License.FreeProEndsUtc = DateTime.UtcNow.AddDays(3);
 
-            var expiredSvc = new StoreLicenseService(settingsManager: expiredMgr);
-            Assert.IsTrue(expiredSvc.IsTrialStarted, "Expired trial must stay marked as started");
-            Assert.IsFalse(expiredSvc.IsTrialActive, "Trial started 4 days ago must no longer be active");
-            Assert.IsTrue(expiredSvc.IsTrialExpired, "Trial started 4 days ago must be expired after 3 days");
-            Assert.IsFalse(expiredSvc.IsPro, "Expired 3-day trial must not grant Pro");
-            Assert.AreEqual(0, expiredSvc.DaysRemainingInTrial, "Expired trial must have 0 days remaining");
+                var expiredSvc = new StoreLicenseService(settingsManager: expiredMgr, openBetaAllFree: false);
+                Assert.IsTrue(expiredSvc.IsTrialStarted, "Expired trial must stay marked as started");
+                Assert.IsFalse(expiredSvc.IsTrialActive, "Trial started 15 days ago must no longer be active");
+                Assert.IsTrue(expiredSvc.IsTrialExpired, "Trial started 15 days ago must be expired after 14 days");
+                Assert.IsFalse(expiredSvc.IsPro, "Expired v5.4.0.0 trial must not grant Pro");
+                Assert.IsFalse(expiredSvc.HasFeatureAccess(ProFeature.AudioScenesAndSoundboard));
+                Assert.AreEqual(0, expiredSvc.DaysRemainingInTrial, "Expired trial must have 0 days remaining");
+            }
+            finally { try { Directory.Delete(expiredDir, true); } catch { } }
         }
     }
 }

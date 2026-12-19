@@ -178,7 +178,7 @@ namespace QuickAudioSwitcher.Core.Services
         public bool ActivateProfile(string profileId)
         {
             if (string.IsNullOrWhiteSpace(profileId)) return false;
-            if (_licenseService != null && !_licenseService.IsPro) return false;
+            // v4 Entitlement: Manual profile activation is Free (automated rules remain Pro in AutoSwitchRuleEngine).
 
             if (!_activationSemaphore.Wait(3000))
             {

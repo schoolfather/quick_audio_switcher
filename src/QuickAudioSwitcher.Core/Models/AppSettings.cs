@@ -42,6 +42,7 @@ namespace QuickAudioSwitcher.Core.Models
         public int SchemaVersion { get; set; } = QuickAudioSwitcher.Core.Services.SettingsMigrator.CurrentSchema;
         public GeneralSettings General { get; set; } = new();
         public OsdSettings Osd { get; set; } = new();
+        public UiSoundSettings UiSounds { get; set; } = new();
         public DynamicIslandSettings DynamicIsland { get; set; } = new();
         public DevicesSettings Devices { get; set; } = new();
         public HotkeysSettings Hotkeys { get; set; } = new();
@@ -51,6 +52,43 @@ namespace QuickAudioSwitcher.Core.Models
         public SmartDuckingSettings SmartDucking { get; set; } = new();
         public SafeVolumeSettings SafeVolume { get; set; } = new();
         public LicenseSettings License { get; set; } = new();
+        public VisualMigrationState VisualMigration { get; set; } = new();
+        public ChatMixSettings ChatMix { get; set; } = new();
+        public DesktopStudioSettings DesktopStudio { get; set; } = new();
+        public SoundLabSettings SoundLab { get; set; } = new();
+        public SoundscapeSettings Soundscape { get; set; } = new();
+        public SleepTimerSettings SleepTimer { get; set; } = new();
+        public HearingSafetySettings HearingSafety { get; set; } = new();
+        public List<AudioSceneItem> AudioScenes { get; set; } = CreateDefaultAudioScenes();
+        public List<SoundboardPadItem> SoundboardPads { get; set; } = CreateDefaultSoundboardPads();
+        private double _soundboardMasterVolume = 0.8;
+        public double SoundboardMasterVolume
+        {
+            get => _soundboardMasterVolume;
+            set => _soundboardMasterVolume = double.IsNaN(value) ? 0.8 : Math.Clamp(value, 0.0, 1.0);
+        }
+        public DeskVisualsSettings DeskVisuals { get; set; } = new();
+        public LocalFunnelMetricsData LocalMetrics { get; set; } = new();
+
+        public static List<AudioSceneItem> CreateDefaultAudioScenes() =>
+        [
+            new AudioSceneItem { Id = "scene_deep_work", Name = "Deep Work", Icon = "BrainCircuit", SoundMode = "Off", MicLockEnabled = false },
+            new AudioSceneItem { Id = "scene_on_air", Name = "On-Air Stream", Icon = "MicOn", SoundMode = "PodcastVoice", MicLockEnabled = true },
+            new AudioSceneItem { Id = "scene_fps_gaming", Name = "FPS Gaming", Icon = "Games", SoundMode = "FpsGaming", MicLockEnabled = false },
+            new AudioSceneItem { Id = "scene_meeting", Name = "Meeting", Icon = "Video", SoundMode = "PodcastVoice", MicLockEnabled = true }
+        ];
+
+        public static List<SoundboardPadItem> CreateDefaultSoundboardPads() =>
+        [
+            new SoundboardPadItem { Id = "pad_1", Name = "Pad 1", Volume = 0.85 },
+            new SoundboardPadItem { Id = "pad_2", Name = "Pad 2", Volume = 0.85 },
+            new SoundboardPadItem { Id = "pad_3", Name = "Pad 3", Volume = 0.85 },
+            new SoundboardPadItem { Id = "pad_4", Name = "Pad 4", Volume = 0.85 },
+            new SoundboardPadItem { Id = "pad_5", Name = "Pad 5", Volume = 0.85 },
+            new SoundboardPadItem { Id = "pad_6", Name = "Pad 6", Volume = 0.85 },
+            new SoundboardPadItem { Id = "pad_7", Name = "Pad 7", Volume = 0.85 },
+            new SoundboardPadItem { Id = "pad_8", Name = "Pad 8", Volume = 0.85 }
+        ];
         public bool IsLocalApiEnabled { get; set; } = false;
         public int LocalApiPort { get; set; } = 49152;
 
@@ -123,6 +161,10 @@ namespace QuickAudioSwitcher.Core.Models
         public DateTime? FirstRunUtc { get; set; } = null;
         /// <summary>Soft Pro paywall: tracks free trial uses consumed per ProFeature name.</summary>
         public Dictionary<string, int> ProFeatureFreeUsesUsed { get; set; } = [];
+        /// <summary>v5.4.0.0 versioned trial start timestamp (UTC ticks).</summary>
+        public long? V540TrialStartUtcTicks { get; set; } = null;
+        /// <summary>v5.4.0.0 versioned trial length in days (14 for returning beta users, 7 for new installs).</summary>
+        public int V540TrialDays { get; set; } = 0;
     }
 
     public class SmartDuckingSettings
@@ -184,6 +226,8 @@ namespace QuickAudioSwitcher.Core.Models
     {
         /// <summary>First-run welcome (language, theme, key shortcuts, autostart) has been shown.</summary>
         public bool HasCompletedOnboarding { get; set; } = false;
+        /// <summary>Interactive 4-step Flyout tour guide has been completed or dismissed.</summary>
+        public bool HasCompletedFlyoutTour { get; set; } = false;
         public bool StartWithWindows { get; set; } = true;
         public bool StartMinimized { get; set; } = true;
         public bool AutoCheckUpdates { get; set; } = true;
@@ -219,6 +263,42 @@ namespace QuickAudioSwitcher.Core.Models
         public bool SessionCleanExit { get; set; } = true;
         /// <summary>Pro (F-3): always show audio format badge (e.g. 24-bit · 48 kHz · 2ch) on Flyout rows.</summary>
         public bool AlwaysShowAudioFormat { get; set; } = false;
+        /// <summary>v4 Glass preset: "GraphiteMint" (default, Free), "SequoiaDark" (Free), "SequoiaLight" (Free), "TahoeLiquidGlass" (Pro).</summary>
+        public string GlassPreset { get; set; } = "GraphiteMint";
+        /// <summary>v5.2.0: macOS 26 Tahoe Liquid Glass material style: "Clear" | "Tinted".</summary>
+        public string LiquidGlassStyle { get; set; } = "Clear";
+        /// <summary>v4 Reduce Motion override: "System" | "On" | "Off".</summary>
+        public string ReduceMotionOverride { get; set; } = "System";
+        /// <summary>v4 Reduce Transparency override: "System" | "On" | "Off".</summary>
+        public string ReduceTransparencyOverride { get; set; } = "System";
+        /// <summary>v4 Popup open mode: "Compact" | "Full" | "RememberLast".</summary>
+        public string PopupOpenMode { get; set; } = "RememberLast";
+        /// <summary>v4 Presentation privacy mode: "Off" | "NeutralPill" | "HideAllOverlays".</summary>
+        public string PresentationPrivacyMode { get; set; } = "Off";
+        /// <summary>v4 QAS-owned window caption controls: "RightWindowsDefault" | "LeftMacDots".</summary>
+        public string QasWindowControlsPlacement { get; set; } = "RightWindowsDefault";
+        private List<string> _hiddenMixerApps = [];
+        /// <summary>v5.0.1: Process names / group keys hidden from the Flyout Per-App Mixer (case-insensitive).</summary>
+        public List<string> HiddenMixerApps
+        {
+            get => _hiddenMixerApps;
+            set => _hiddenMixerApps = value ?? [];
+        }
+        private List<string> _pinnedMixerApps = [];
+        /// <summary>v5.2.3: Process names / group keys pinned to the top of the Flyout Per-App Mixer (case-insensitive).</summary>
+        public List<string> PinnedMixerApps
+        {
+            get => _pinnedMixerApps;
+            set => _pinnedMixerApps = value ?? [];
+        }
+        /// <summary>v5.0.1: Play a subtle audio chime when switching the default output device.</summary>
+        public bool PlayDeviceSwitchChime { get; set; } = true;
+        /// <summary>v5.0.1: Keep the Mic-Mute OSD pill visible until unmuted or dismissed.</summary>
+        public bool PersistentMicMuteBanner { get; set; } = false;
+        /// <summary>v5.0.1: Adjust master volume by scrolling the mouse wheel over the SoundBar tray icon.</summary>
+        public bool TrayScrollVolumeEnabled { get; set; } = true;
+        /// <summary>v5.4.0: Enable subtle UI feedback sounds (clicks, chimes, confirmations).</summary>
+        public bool EnableUiSounds { get; set; } = true;
         public NightModeSettings NightMode { get; set; } = new();
     }
 
@@ -241,6 +321,24 @@ namespace QuickAudioSwitcher.Core.Models
             }
             return currentHour >= StartHour && currentHour < EndHour;
         }
+    }
+
+    /// <summary>Sounds the Dynamic Island plays when buttons are pressed (separate from Pomodoro chime &amp; Speaker Test).</summary>
+    public class UiSoundSettings
+    {
+        public bool Enabled { get; set; } = false;
+        public bool PomodoroChimeEnabled { get; set; } = true;
+        private int _volume = 40;
+        /// <summary>0-100; perceptual curve is applied when playing.</summary>
+        public int Volume
+        {
+            get => _volume;
+            set => _volume = Math.Clamp(value, 0, 100);
+        }
+        /// <summary>Stay silent while OBS is streaming or recording, so clicks never reach the stream.</summary>
+        public bool MuteWhenStreaming { get; set; } = true;
+        /// <summary>Stay silent during calls (a communications-role audio session is active).</summary>
+        public bool MuteInCalls { get; set; } = true;
     }
 
     public class OsdSettings
@@ -293,9 +391,9 @@ namespace QuickAudioSwitcher.Core.Models
         /// <summary>"Primary" or "Cursor" (the screen the pointer is on when the island appears).</summary>
         public string ScreenMode { get; set; } = "Primary";
         /// <summary>Gap between the top of the work area and the island, in DIPs.</summary>
-        public double TopOffsetDip { get; set; } = 6;
-        /// <summary>Use the edge notch style (top-edge flared contour) instead of a floating pill.</summary>
-        public bool UseEdgeNotchStyle { get; set; } = true;
+        public double TopOffsetDip { get; set; } = 8;
+        /// <summary>Use the edge notch style (top-edge flared contour) instead of a floating glass card.</summary>
+        public bool UseEdgeNotchStyle { get; set; } = false;
         /// <summary>Look of the island shell: "glass" (smoked glass with accent tint) or "minimal" (solid black, white bars, bold clock).</summary>
         public string VisualStyle { get; set; } = "glass";
         /// <summary>Default expanded tab ("Devices" / Audio, "Controls", "Calendar", "Media").</summary>
@@ -310,8 +408,16 @@ namespace QuickAudioSwitcher.Core.Models
         public bool AmbienceGlowEnabled { get; set; } = true;
         /// <summary>Start the monthly calendar grid on Monday instead of Sunday.</summary>
         public bool CalendarMondayFirst { get; set; } = true;
-        /// <summary>Quick 1-line day notes stored on the Dynamic Island calendar, keyed by yyyy-MM-dd.</summary>
+        /// <summary>Quick 1-line day notes stored on the Dynamic Island calendar, keyed by yyyy-MM-dd (migrated to CalendarTasks in v5).</summary>
         public Dictionary<string, string> CalendarNotes { get; set; } = [];
+        /// <summary>v4 structured calendar tasks displayed in Week/Month views and linkable to Pomodoro.</summary>
+        public List<CalendarTaskItem> CalendarTasks { get; set; } = [];
+        /// <summary>v4 wake-safe Pomodoro session state (stores EndTimeUtc so Sleep/Wake recalculates accurately).</summary>
+        public PomodoroSessionState Pomodoro { get; set; } = new();
+        /// <summary>v4 single selector for floating indicator mode: "Island" | "ClassicOsd" | "Off".</summary>
+        public string FloatingMode { get; set; } = "Island";
+        /// <summary>v4 explicit monitor device name when ScreenMode == "Selected".</summary>
+        public string? SelectedMonitorDeviceName { get; set; } = null;
         /// <summary>Pro Surface: dock a vertical Bloom Edge Notch along the left or right screen edge.</summary>
         public bool SideEdgeNotchEnabled { get; set; } = false;
         /// <summary>Which vertical screen edge the Side Edge Notch docks to ("Left" or "Right").</summary>
@@ -337,8 +443,8 @@ namespace QuickAudioSwitcher.Core.Models
         public bool RoundedScreenCornersEnabled { get; set; } = false;
         /// <summary>Open the expanded Dynamic Island panel automatically after hovering on the pill (160ms dwell).</summary>
         public bool OpenOnHover { get; set; } = true;
-        /// <summary>Dynamic Island &amp; Pro Surfaces accent theme key ("ObsidianBlue", "AdaptiveAlbum", "CyberpunkNeon", "EmeraldMatrix", "SunsetGold").</summary>
-        public string AccentTheme { get; set; } = "ObsidianBlue";
+        /// <summary>Dynamic Island &amp; Pro Surfaces accent theme key ("GraphiteMint", "ObsidianBlue", "AdaptiveAlbum", "CyberpunkNeon", "EmeraldMatrix", "SunsetGold").</summary>
+        public string AccentTheme { get; set; } = "GraphiteMint";
         /// <summary>One-time hint shown on Audio tab Compact view telling the user they can click Audio again to expand.</summary>
         public bool AudioTabDetailHintShown { get; set; } = false;
         /// <summary>Remember whether the Audio tab was last expanded to the full device list.</summary>
@@ -435,20 +541,37 @@ namespace QuickAudioSwitcher.Core.Models
     public class HotkeysSettings
     {
         public HotkeyBinding OpenFlyout { get; set; } = new(["Win", "Alt"], "V", true);
+        /// <summary>v4 dedicated hotkey to open Dynamic Island independently from the right-corner popup.</summary>
+        public HotkeyBinding OpenIsland { get; set; } = new([], "", false);
         public HotkeyBinding CycleOutputDevices { get; set; } = new(["Ctrl", "Alt"], "Q", true);
-        public HotkeyBinding CycleInputDevices { get; set; } = new(["Ctrl", "Alt"], "W", true);
+        /// <summary>v4 scope for CycleOutputDevices: "All" | "Favorites".</summary>
+        public string CycleOutputScope { get; set; } = "All";
+        /// <summary>v4 secondary binding preserved when upgrading users who had separate All and Favorites keys.</summary>
+        public HotkeyBinding CycleFavoriteOutputDevices { get; set; } = new([], "", false);
+        public HotkeyBinding CycleInputDevices { get; set; } = new(["Ctrl", "Alt"], "W", false);
         public HotkeyBinding ToggleGlobalMicMute { get; set; } = new(["Alt"], "M", true);
+        /// <summary>v4 explicit hotkey for toggling system master mute.</summary>
+        public HotkeyBinding ToggleMasterMute { get; set; } = new([], "", false);
         /// <summary>Flip between the current and the previously used playback device ("Alt+Tab for audio").</summary>
-        public HotkeyBinding SwapPreviousPlayback { get; set; } = new(["Ctrl", "Alt"], "D", true);
+        public HotkeyBinding SwapPreviousPlayback { get; set; } = new(["Ctrl", "Alt"], "D", false);
         /// <summary>Pro: mute every app except the one in front; press again to restore.</summary>
-        public HotkeyBinding FocusMode { get; set; } = new(["Ctrl", "Alt"], "F", true);
-        /// <summary>Pro: type-to-switch command palette.</summary>
-        public HotkeyBinding CommandPalette { get; set; } = new(["Ctrl", "Alt"], "P", true);
+        public HotkeyBinding FocusMode { get; set; } = new(["Ctrl", "Alt"], "F", false);
+        /// <summary>Type-to-switch Spotlight command palette.</summary>
+        public HotkeyBinding CommandPalette { get; set; } = new(["Ctrl", "Alt"], "P", false);
         /// <summary>Pro: hold to show the radial wheel at the pointer, release to choose.</summary>
-        public HotkeyBinding RadialWheel { get; set; } = new(["Ctrl", "Alt"], "R", true);
-        /// <summary>Pro: switch to the next favourite playback device and announce it on the island.</summary>
+        public HotkeyBinding RadialWheel { get; set; } = new(["Ctrl", "Alt"], "R", false);
+        /// <summary>Legacy/Pro: game chat priority toggle.</summary>
         public HotkeyBinding GameChatPriority { get; set; } = new(["Ctrl", "Alt"], "G", false);
-        public HotkeyBinding IslandQuickSwitch { get; set; } = new(["Ctrl", "Alt"], "A", true);
+        public HotkeyBinding IslandQuickSwitch { get; set; } = new(["Ctrl", "Alt"], "A", false);
+        /// <summary>v4 optional media/timer hotkeys (unbound by default).</summary>
+        public HotkeyBinding TogglePomodoro { get; set; } = new([], "", false);
+        public HotkeyBinding ToggleSelectedMedia { get; set; } = new([], "", false);
+        /// <summary>v5.0.1 (Pro): Cycle the routed output device of the current foreground application.</summary>
+        public HotkeyBinding? CycleForegroundAppOutput { get; set; } = null;
+        /// <summary>v5.2.3: Toggle Soft Focus (15% duck for other apps) on the current foreground application.</summary>
+        public HotkeyBinding FocusActiveApp { get; set; } = new([], "", false);
+        /// <summary>v4 temporary global hotkey suspension toggle (recoverable via mouse from Tray menu).</summary>
+        public bool GlobalHotkeysSuspended { get; set; } = false;
         public PushToTalkSettings PushToTalk { get; set; } = new();
         public FocusedAppVolumeScrollSettings FocusedAppVolumeScroll { get; set; } = new();
         public HotkeyBinding FocusedAppMute { get; set; } = new(["Ctrl", "Alt"], "M", true);
@@ -470,7 +593,9 @@ namespace QuickAudioSwitcher.Core.Models
     {
         public bool Enabled { get; set; } = false;
         public string TriggerKey { get; set; } = "Capital";
-        public string Mode { get; set; } = "RawInput";
+        /// <summary>Mode: "Off" | "CoughMute" | "PushToTalk" (legacy "RawInput" maps to PushToTalk when Enabled).</summary>
+        public string Mode { get; set; } = "Off";
+        public HotkeyBinding HoldKey { get; set; } = new([], "", false);
         public bool SuppressKey { get; set; } = true;
         public bool PlayChime { get; set; } = true;
     }
@@ -666,4 +791,301 @@ namespace QuickAudioSwitcher.Core.Models
     }
 
     public record AppMemoryEntry(int LastVolumePercent, string PreferredRenderDeviceId);
+
+    /// <summary>v4 3B Upgrade snapshot so "Revert UI" restores the pre-v4 visual configuration across restarts.</summary>
+    public class VisualMigrationState
+    {
+        public bool HasAppliedV4GlassOnce { get; set; } = false;
+        public bool HasAppliedV4FloatingGlass { get; set; } = false;
+        public bool RevertedToClassic { get; set; } = false;
+        public PreV4VisualSnapshot? PreV4Snapshot { get; set; } = null;
+    }
+
+    public record PreV4VisualSnapshot(
+        string Theme,
+        string VisualStyle,
+        bool IslandEnabled,
+        bool ClassicOsdEnabled,
+        bool UseEdgeNotchStyle,
+        string AccentTheme,
+        bool IsFlyoutCompactMode);
+
+    public record CalendarTaskItem(
+        string Id,
+        string DateIso,
+        string Title,
+        string? StartTimeHm = null,
+        int? FocusMinutes = null,
+        bool IsCompleted = false);
+
+    public class PomodoroSessionState
+    {
+        public int DurationSeconds { get; set; } = 25 * 60;
+        public int PausedRemainingSeconds { get; set; } = 0;
+        public DateTime? EndTimeUtc { get; set; } = null;
+        public bool IsRunning { get; set; } = false;
+        public bool IsBreak { get; set; } = false;
+        public int CompletedCycles { get; set; } = 0;
+        public string? ActiveTaskId { get; set; } = null;
+        public string? ActiveTaskTitle { get; set; } = null;
+        public bool MuteChime { get; set; } = false;
+    }
+
+    public class ChatMixSettings
+    {
+        public string? SelectedGameSessionKey { get; set; } = null;
+        public string? SelectedVoiceSessionKey { get; set; } = null;
+        public List<GameChatMixRule> PerGameProfiles { get; set; } = [];
+    }
+
+    public record GameChatMixRule(
+        string Id,
+        string GameProcessName,
+        string VoiceProcessName,
+        float Balance,
+        string? OutputDeviceId = null,
+        string? InputDeviceId = null,
+        bool RevertOnExit = true);
+
+    public class DesktopStudioSettings
+    {
+        public bool MacGlassDockEnabled { get; set; } = false;
+        public string DockEdge { get; set; } = "Bottom"; // Bottom | Left | Right
+        public bool DockSmartHide { get; set; } = true;
+        public bool DockMagnificationEnabled { get; set; } = true;
+        public double DockOpacity { get; set; } = 0.85;
+        public List<string> PinnedDockApps { get; set; } = [];
+        public bool MacTopMenuBarEnabled { get; set; } = false;
+        public bool TopMenuBarReserveAppBar { get; set; } = true;
+        public bool TopMenuBarAutoHide { get; set; } = false;
+        /// <summary>Desktop Studio monitor target mode: "Primary" | "Cursor" | "Specific".</summary>
+        public string MonitorMode { get; set; } = "Primary";
+        public string? TargetMonitorDeviceName { get; set; } = null;
+    }
+
+    /// <summary>Strictly local, privacy-preserving funnel counters (never sent over the network).</summary>
+    public class LocalFunnelMetricsData
+    {
+        public int DeviceSwitchesCompleted { get; set; } = 0;
+        public int PreMeetingChecksOpened { get; set; } = 0;
+        public int PreMeetingChecksCompleted { get; set; } = 0;
+        public int ChatMixAdjustments { get; set; } = 0;
+        public int ProPreviewsStarted { get; set; } = 0;
+        public DateTime? FirstActivatedUtc { get; set; } = null;
+        public DateTime? LastActiveDayUtc { get; set; } = null;
+    }
+
+    /// <summary>v5.1.1 SoundLab, Bluetooth Stereo Guard, Mic Sidetone, Public Safe Mode, Visualizer &amp; Synced Lyrics settings.</summary>
+    public class SoundLabSettings
+    {
+        private int _nightModeCeilingPercent = 65;
+        private int _micSidetoneVolumePercent = 50;
+        private int _micNoiseGatePercent = 15;
+        private int _callDuckingTargetPercent = 15;
+        private List<string> _trustedHomeWifiSsids = [];
+        private Dictionary<string, string> _perHeadphoneFallbackMicMap = new(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, int> _perHeadphoneConnectVolumeMap = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Active Sound Mode preset: "Off" | "Music" | "FpsGaming" | "PodcastVoice" | "NightMode".</summary>
+        public string ActiveSoundMode { get; set; } = "Off";
+
+        public int NightModeCeilingPercent
+        {
+            get => _nightModeCeilingPercent;
+            set => _nightModeCeilingPercent = Math.Clamp(value, 20, 95);
+        }
+
+        public bool BluetoothStereoGuardEnabled { get; set; } = true;
+        public string? PreferredFallbackMicId { get; set; } = null;
+
+        /// <summary>v5.2.2: Show macOS/iPhone Liquid Glass connection card when Bluetooth headphones connect.</summary>
+        public bool ShowBluetoothConnectPopup { get; set; } = true;
+
+        /// <summary>v5.2.2: Remembered fallback microphone ID per Bluetooth render device ID.</summary>
+        public Dictionary<string, string> PerHeadphoneFallbackMicMap
+        {
+            get => _perHeadphoneFallbackMicMap;
+            set => _perHeadphoneFallbackMicMap = value == null
+                ? new(StringComparer.OrdinalIgnoreCase)
+                : new(value, StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>v5.2.2: Remembered connect volume percentage (1..100) per Bluetooth render device ID.</summary>
+        public Dictionary<string, int> PerHeadphoneConnectVolumeMap
+        {
+            get => _perHeadphoneConnectVolumeMap;
+            set => _perHeadphoneConnectVolumeMap = value == null
+                ? new(StringComparer.OrdinalIgnoreCase)
+                : new(value, StringComparer.OrdinalIgnoreCase);
+        }
+
+        public bool MicSidetoneEnabled { get; set; } = false;
+
+        public int MicSidetoneVolumePercent
+        {
+            get => _micSidetoneVolumePercent;
+            set => _micSidetoneVolumePercent = Math.Clamp(value, 0, 100);
+        }
+
+        public int MicNoiseGatePercent
+        {
+            get => _micNoiseGatePercent;
+            set => _micNoiseGatePercent = Math.Clamp(value, 0, 80);
+        }
+
+        public bool PublicSafeModeEnabled { get; set; } = false;
+
+        public List<string> TrustedHomeWifiSsids
+        {
+            get => _trustedHomeWifiSsids;
+            set => _trustedHomeWifiSsids = value ?? [];
+        }
+
+        public bool PublicSafeLockOnMonitorUnplug { get; set; } = true;
+
+        public int CallDuckingTargetPercent
+        {
+            get => _callDuckingTargetPercent;
+            set => _callDuckingTargetPercent = Math.Clamp(value, 0, 100);
+        }
+
+        public bool ShowAlbumArtVisualizer { get; set; } = true;
+        public bool ShowSyncedLyrics { get; set; } = true;
+        public bool FloatingLyricsPillEnabled { get; set; } = false;
+        public bool FloatingLyricsClickThrough { get; set; } = false;
+        public double? FloatingLyricsLeft { get; set; } = null;
+        public double? FloatingLyricsTop { get; set; } = null;
+    }
+
+    public class SoundscapeComboItem
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public double RainVolume { get; set; }
+        public double BrownVolume { get; set; }
+        public double PinkVolume { get; set; }
+        public double WarmWindVolume { get; set; }
+        public double CafeVolume { get; set; }
+        public double Gamma40HzVolume { get; set; }
+        public bool EnableOscillation { get; set; }
+    }
+
+    /// <summary>v5.4.0 Ambient Focus Soundscape synthesizer settings (Rain &amp; Brown Free; Pink/Wind/Cafe/Gamma40Hz/Oscillation/Combos/Headline Pro).</summary>
+    public class SoundscapeSettings
+    {
+        private double _masterVolume = 0.65;
+        private double _rainVolume;
+        private double _brownVolume;
+        private double _pinkVolume;
+        private double _warmWindVolume;
+        private double _cafeVolume;
+        private double _gamma40HzVolume;
+        private List<SoundscapeComboItem> _favoriteCombos = [];
+
+        public bool Enabled { get; set; } = false;
+        public double MasterVolume { get => _masterVolume; set => _masterVolume = Clamp01(value, 0.65); }
+        public double RainVolume { get => _rainVolume; set => _rainVolume = Clamp01(value, 0.0); }
+        public double BrownVolume { get => _brownVolume; set => _brownVolume = Clamp01(value, 0.0); }
+        public double PinkVolume { get => _pinkVolume; set => _pinkVolume = Clamp01(value, 0.0); }
+        public double WarmWindVolume { get => _warmWindVolume; set => _warmWindVolume = Clamp01(value, 0.0); }
+        public double CafeVolume { get => _cafeVolume; set => _cafeVolume = Clamp01(value, 0.0); }
+        public double Gamma40HzVolume { get => _gamma40HzVolume; set => _gamma40HzVolume = Clamp01(value, 0.0); }
+        public bool EnableOscillation { get; set; } = false;
+        public bool PauseDuringCalls { get; set; } = true;
+        public string TaskHeadline { get; set; } = "";
+
+        public List<SoundscapeComboItem> FavoriteCombos
+        {
+            get => _favoriteCombos;
+            set => _favoriteCombos = value ?? [];
+        }
+
+        private static double Clamp01(double value, double fallback) =>
+            double.IsNaN(value) || double.IsInfinity(value) ? fallback : Math.Clamp(value, 0.0, 1.0);
+    }
+
+    /// <summary>v5.4.0 Sleep / Pomodoro countdown timer settings.</summary>
+    public class SleepTimerSettings
+    {
+        private int _durationMinutes = 25;
+        private int _fadeOutSeconds = 30;
+
+        public int DurationMinutes
+        {
+            get => _durationMinutes;
+            set => _durationMinutes = Math.Clamp(value, 1, 240);
+        }
+
+        public int FadeOutSeconds
+        {
+            get => _fadeOutSeconds;
+            set => _fadeOutSeconds = Math.Clamp(value, 0, 120);
+        }
+
+        public bool PauseMediaOnFinish { get; set; } = true;
+    }
+
+    /// <summary>v5.4.0 Hearing Safety Max Volume Cap (Free) and Preferred Output Device Priority Order (Pro).</summary>
+    public class HearingSafetySettings
+    {
+        private int _maxVolumeCapPercent = 85;
+        private List<string> _preferredOutputDeviceIds = [];
+
+        public bool EnableMaxVolumeCap { get; set; } = false;
+
+        public int MaxVolumeCapPercent
+        {
+            get => _maxVolumeCapPercent;
+            set => _maxVolumeCapPercent = Math.Clamp(value, 50, 95);
+        }
+
+        public List<string> PreferredOutputDeviceIds
+        {
+            get => _preferredOutputDeviceIds;
+            set => _preferredOutputDeviceIds = value ?? [];
+        }
+    }
+
+    /// <summary>v5.4.0 1-Click Audio Scene preset item (Pro).</summary>
+    public class AudioSceneItem
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Icon { get; set; } = "Speaker";
+        public string? OutputDeviceId { get; set; } = null;
+        public string? InputDeviceId { get; set; } = null;
+        public string SoundMode { get; set; } = "Off";
+        public string? SoundscapeComboId { get; set; } = null;
+        public bool? MicLockEnabled { get; set; } = null;
+        public HotkeyBinding? Hotkey { get; set; } = null;
+    }
+
+    /// <summary>v5.4.0 Mini Streamer Soundboard pad item (Pro).</summary>
+    public class SoundboardPadItem
+    {
+        private double _volume = 0.85;
+
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string FilePath { get; set; } = "";
+
+        public double Volume
+        {
+            get => _volume;
+            set => _volume = double.IsNaN(value) || double.IsInfinity(value) ? 0.85 : Math.Clamp(value, 0.0, 1.0);
+        }
+
+        public HotkeyBinding? Hotkey { get; set; } = null;
+    }
+
+    /// <summary>v5.4.0 Desk Visuals settings (Mini Now Playing Pill &amp; Edge Visualizer, Pro).</summary>
+    public class DeskVisualsSettings
+    {
+        public bool EnableMiniNowPlayingPill { get; set; } = false;
+        public double? MiniPillLeft { get; set; } = null;
+        public double? MiniPillTop { get; set; } = null;
+        public bool EnableEdgeVisualizer { get; set; } = false;
+        /// <summary>"Bottom" | "Top"</summary>
+        public string EdgeVisualizerPosition { get; set; } = "Bottom";
+    }
 }

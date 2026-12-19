@@ -1,0 +1,44 @@
+<Window x:Class="QuickAudioSwitcher.Views.EdgeVisualizerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SoundBar Edge Visualizer"
+        Height="34"
+        Width="800"
+        ResizeMode="NoResize"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Focusable="False"
+        IsHitTestVisible="False">
+
+    <!-- Full-width click-through ultra-slim Liquid Glass edge visualizer -->
+    <Grid x:Name="RootGrid" Opacity="0" IsHitTestVisible="False">
+        <!-- Soft Liquid Glass edge glow band -->
+        <Border x:Name="GlowBand" IsHitTestVisible="False">
+            <Border.Background>
+                <LinearGradientBrush x:Name="GlowBandBrush" StartPoint="0,1" EndPoint="0,0">
+                    <GradientStop x:Name="GlowEdgeStop" Color="#300A84FF" Offset="0.0"/>
+                    <GradientStop Color="#000A84FF" Offset="1.0"/>
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
+
+        <!-- Thin crisp specular accent hairline anchored to the active screen edge -->
+        <Border x:Name="AccentHairline"
+                Height="1.5"
+                VerticalAlignment="Bottom"
+                Opacity="0.65"
+                Background="{DynamicResource MacAccentBrush}"
+                IsHitTestVisible="False"/>
+
+        <!-- GPU-composited ScaleTransform.ScaleY bars populated in code-behind -->
+        <UniformGrid x:Name="BarsHost"
+                     Rows="1"
+                     Margin="8,3,8,2"
+                     VerticalAlignment="Stretch"
+                     IsHitTestVisible="False"/>
+    </Grid>
+</Window>

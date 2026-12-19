@@ -23,11 +23,60 @@ namespace QuickAudioSwitcher.ViewModels
         private bool _hasRoutingError;
         private string? _routingErrorMessage;
         private string? _customRoutedEndpointText;
+        private bool _isPinned;
+        private bool _isFocused;
+        private bool _isRecentlyActive;
 
         public string GroupKey { get; set; } = "";
         public string ProcessName { get; set; } = "";
         public string DisplayName { get; set; } = "";
         public uint ProcessId { get; set; }
+
+        public bool IsRecentlyActive
+        {
+            get => _isRecentlyActive;
+            set
+            {
+                if (SetProperty(ref _isRecentlyActive, value))
+                {
+                    OnPropertyChanged(nameof(ShowRecentSoundBadge));
+                }
+            }
+        }
+
+        public bool ShowRecentSoundBadge => _isRecentlyActive;
+        public string RecentSoundBadgeText => Loc.Get("Flyout_Apps_RecentSoundBadge");
+
+        public bool IsPinned
+        {
+            get => _isPinned;
+            set
+            {
+                if (SetProperty(ref _isPinned, value))
+                {
+                    OnPropertyChanged(nameof(PinTooltip));
+                    OnPropertyChanged(nameof(PinSymbol));
+                }
+            }
+        }
+
+        public string PinTooltip => Loc.Get(IsPinned ? "Flyout_Apps_UnpinTooltip" : "Flyout_Apps_PinTooltip");
+        public Wpf.Ui.Controls.SymbolRegular PinSymbol => Wpf.Ui.Controls.SymbolRegular.Pin24;
+
+        public bool IsFocused
+        {
+            get => _isFocused;
+            set => SetProperty(ref _isFocused, value);
+        }
+
+        public void NotifyLocalizationChanged()
+        {
+            OnPropertyChanged(nameof(VolumePercentText));
+            OnPropertyChanged(nameof(RoutedEndpointText));
+            OnPropertyChanged(nameof(CurrentRouteTooltip));
+            OnPropertyChanged(nameof(PinTooltip));
+            OnPropertyChanged(nameof(RecentSoundBadgeText));
+        }
 
         /// <summary>The application's icon, when it could be read.</summary>
         public System.Windows.Media.ImageSource? Icon { get; set; }
@@ -231,32 +280,77 @@ namespace QuickAudioSwitcher.ViewModels
             _isUpdatingFromService = true;
             try
             {
-                AvailablePlaybackDevices.Clear();
-                RoutingDeviceOption? matched = null;
+                var source = devices as IReadOnlyList<RoutingDeviceOption> ?? devices.ToList();
 
-                foreach (var d in devices)
+                // Diff in place to prevent ComboBox thrashing/closing on live updates.
+                for (int i = AvailablePlaybackDevices.Count - 1; i >= 0; i--)
                 {
-                    AvailablePlaybackDevices.Add(d);
-                    if (matched == null)
+                    var existing = AvailablePlaybackDevices[i];
+                    if (!source.Any(d => RoutingOptionsMatch(d, existing)))
                     {
-                        if (string.IsNullOrEmpty(currentRouteDeviceId) && d.IsSystemDefault)
+                        AvailablePlaybackDevices.RemoveAt(i);
+                    }
+                }
+
+                for (int idx = 0; idx < source.Count; idx++)
+                {
+                    var d = source[idx];
+                    int existingIdx = -1;
+                    for (int j = 0; j < AvailablePlaybackDevices.Count; j++)
+                    {
+                        if (RoutingOptionsMatch(AvailablePlaybackDevices[j], d))
                         {
-                            matched = d;
+                            existingIdx = j;
+                            break;
                         }
-                        else if (!string.IsNullOrEmpty(currentRouteDeviceId) &&
-                                 string.Equals(d.Id, currentRouteDeviceId, StringComparison.OrdinalIgnoreCase))
+                    }
+
+                    if (existingIdx == -1)
+                    {
+                        AvailablePlaybackDevices.Insert(Math.Min(idx, AvailablePlaybackDevices.Count), d);
+                    }
+                    else
+                    {
+                        var existing = AvailablePlaybackDevices[existingIdx];
+                        if (!ReferenceEquals(existing, d) &&
+                            (!string.Equals(existing.DisplayName, d.DisplayName, StringComparison.Ordinal) ||
+                             !string.Equals(existing.Icon, d.Icon, StringComparison.Ordinal)))
                         {
-                            matched = d;
+                            AvailablePlaybackDevices[existingIdx] = d;
+                        }
+                        if (existingIdx != idx && idx < AvailablePlaybackDevices.Count)
+                        {
+                            AvailablePlaybackDevices.Move(existingIdx, idx);
                         }
                     }
                 }
 
-                SelectedPlaybackDevice = matched ?? AvailablePlaybackDevices.FirstOrDefault(x => x.IsSystemDefault) ?? AvailablePlaybackDevices.FirstOrDefault();
+                RoutingDeviceOption? matched = null;
+                if (string.IsNullOrEmpty(currentRouteDeviceId))
+                {
+                    matched = AvailablePlaybackDevices.FirstOrDefault(x => x.IsSystemDefault);
+                }
+                else
+                {
+                    matched = AvailablePlaybackDevices.FirstOrDefault(x =>
+                        string.Equals(x.Id, currentRouteDeviceId, StringComparison.OrdinalIgnoreCase));
+                }
+
+                SelectedPlaybackDevice = matched
+                    ?? AvailablePlaybackDevices.FirstOrDefault(x => x.IsSystemDefault)
+                    ?? AvailablePlaybackDevices.FirstOrDefault();
             }
             finally
             {
                 _isUpdatingFromService = false;
             }
+        }
+
+        private static bool RoutingOptionsMatch(RoutingDeviceOption a, RoutingDeviceOption b)
+        {
+            if (a.IsSystemDefault && b.IsSystemDefault) return true;
+            if (a.IsSystemDefault != b.IsSystemDefault) return false;
+            return string.Equals(a.Id, b.Id, StringComparison.OrdinalIgnoreCase);
         }
 
         public void SyncRoutedEndpoint(string? deviceId)

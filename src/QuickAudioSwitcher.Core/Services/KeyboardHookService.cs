@@ -20,6 +20,7 @@ public sealed class KeyboardHookService : IKeyboardHookService
 
     public event EventHandler<uint>? KeyDown;
     public event EventHandler<uint>? KeyUp;
+    public event EventHandler<(uint VkCode, bool IsDown)>? AnyKeyStateChanged;
 
     public bool IsHookInstalled => _hookHandle != nint.Zero;
     public uint TargetVkCode { get; set; } = Win32Native.VK_CAPITAL;
@@ -87,7 +88,7 @@ public sealed class KeyboardHookService : IKeyboardHookService
             _hookThreadId = Win32Native.GetCurrentThreadId();
             _initTcs?.TrySetResult(true);
 
-            while (Win32Native.GetMessage(out var msg, nint.Zero, 0, 0))
+            while (Win32Native.GetMessage(out var msg, nint.Zero, 0, 0) > 0)
             {
                 Win32Native.TranslateMessage(ref msg);
                 Win32Native.DispatchMessage(ref msg);
@@ -114,41 +115,91 @@ public sealed class KeyboardHookService : IKeyboardHookService
 
     public nint HookCallback(int nCode, nint wParam, nint lParam)
     {
-        if (nCode >= 0 && lParam != nint.Zero)
+        try
         {
-            int msg = (int)wParam;
-            var kbd = Marshal.PtrToStructure<Win32Native.KBDLLHOOKSTRUCT>(lParam);
-
-            if (kbd.vkCode == TargetVkCode)
+            if (nCode >= 0 && lParam != nint.Zero)
             {
-                if (msg == Win32Native.WM_KEYDOWN || msg == Win32Native.WM_SYSKEYDOWN)
-                {
-                    // Typematic repeat suppression:
-                    // CompareExchange returns old value. If old value was 0, this is the first press.
-                    if (Interlocked.CompareExchange(ref _isTargetKeyDown, 1, 0) == 0)
-                    {
-                        KeyDown?.Invoke(this, kbd.vkCode);
-                    }
+                int msg = (int)wParam;
+                var kbd = Marshal.PtrToStructure<Win32Native.KBDLLHOOKSTRUCT>(lParam);
 
-                    // Suppress key event (both initial press and typematic repeats)
-                    if (SuppressTargetKey)
+                bool isDownMsg = msg == Win32Native.WM_KEYDOWN || msg == Win32Native.WM_SYSKEYDOWN;
+                bool isUpMsg = msg == Win32Native.WM_KEYUP || msg == Win32Native.WM_SYSKEYUP;
+
+                if ((isDownMsg || isUpMsg) && AnyKeyStateChanged != null)
+                {
+                    uint anyVk = kbd.vkCode;
+                    bool down = isDownMsg;
+                    if (_hookHandle != nint.Zero)
                     {
-                        return (nint)1;
+                        ThreadPool.QueueUserWorkItem(_ =>
+                        {
+                            try { AnyKeyStateChanged?.Invoke(this, (anyVk, down)); }
+                            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                        });
+                    }
+                    else
+                    {
+                        AnyKeyStateChanged?.Invoke(this, (anyVk, down));
                     }
                 }
-                else if (msg == Win32Native.WM_KEYUP || msg == Win32Native.WM_SYSKEYUP)
-                {
-                    if (Interlocked.CompareExchange(ref _isTargetKeyDown, 0, 1) == 1)
-                    {
-                        KeyUp?.Invoke(this, kbd.vkCode);
-                    }
 
-                    if (SuppressTargetKey)
+                if (kbd.vkCode == TargetVkCode)
+                {
+                    if (isDownMsg)
                     {
-                        return (nint)1;
+                        // Typematic repeat suppression; dispatch off-hook when live OS hook is active so WASAPI/audio calls never hit LowLevelHooksTimeout
+                        if (Interlocked.CompareExchange(ref _isTargetKeyDown, 1, 0) == 0)
+                        {
+                            uint vk = kbd.vkCode;
+                            if (_hookHandle != nint.Zero)
+                            {
+                                ThreadPool.QueueUserWorkItem(_ =>
+                                {
+                                    try { KeyDown?.Invoke(this, vk); }
+                                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                                });
+                            }
+                            else
+                            {
+                                KeyDown?.Invoke(this, vk);
+                            }
+                        }
+
+                        if (SuppressTargetKey)
+                        {
+                            return (nint)1;
+                        }
+                    }
+                    else if (isUpMsg)
+                    {
+                        if (Interlocked.CompareExchange(ref _isTargetKeyDown, 0, 1) == 1)
+                        {
+                            uint vk = kbd.vkCode;
+                            if (_hookHandle != nint.Zero)
+                            {
+                                ThreadPool.QueueUserWorkItem(_ =>
+                                {
+                                    try { KeyUp?.Invoke(this, vk); }
+                                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                                });
+                            }
+                            else
+                            {
+                                KeyUp?.Invoke(this, vk);
+                            }
+                        }
+
+                        if (SuppressTargetKey)
+                        {
+                            return (nint)1;
+                        }
                     }
                 }
             }
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogger.Instance.LogSwallowed(ex);
         }
 
         return Win32Native.CallNextHookEx(_hookHandle, nCode, wParam, lParam);
@@ -156,6 +207,7 @@ public sealed class KeyboardHookService : IKeyboardHookService
 
     public void SimulateKeyEvent(uint vkCode, bool isDown)
     {
+        AnyKeyStateChanged?.Invoke(this, (vkCode, isDown));
         if (vkCode == TargetVkCode)
         {
             if (isDown)

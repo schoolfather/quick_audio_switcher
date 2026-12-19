@@ -19,6 +19,8 @@ namespace QuickAudioSwitcher.Localization
         public const string System = "System";
         public const string English = "en-US";
         public const string Vietnamese = "vi-VN";
+        public const string German = "de-DE";
+        public const string PortugueseBrazil = "pt-BR";
 
         private static readonly ResourceManager Resources =
             new("QuickAudioSwitcher.Localization.Strings", typeof(Loc).Assembly);
@@ -83,22 +85,41 @@ namespace QuickAudioSwitcher.Localization
         public string this[string key] => Get(key);
 
         /// <summary>
-        /// Resolves a language setting ("en-US", "vi-VN", or legacy "System") to a supported culture.
+        /// Resolves a language setting ("en-US", "vi-VN", "de-DE", "pt-BR", or legacy "System") to a supported culture.
         /// Defaults to English ("en-US") when unset or unrecognized; "System" follows Windows display language.
         /// </summary>
         public static CultureInfo Resolve(string? setting)
         {
             if (string.IsNullOrWhiteSpace(setting))
                 return CultureInfo.GetCultureInfo(English);
-            if (string.Equals(setting, Vietnamese, StringComparison.OrdinalIgnoreCase))
+
+            string trimmed = setting.Trim();
+            if (string.Equals(trimmed, Vietnamese, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "vi", StringComparison.OrdinalIgnoreCase))
                 return CultureInfo.GetCultureInfo(Vietnamese);
-            if (string.Equals(setting, English, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(trimmed, German, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "de", StringComparison.OrdinalIgnoreCase))
+                return CultureInfo.GetCultureInfo(German);
+            if (string.Equals(trimmed, PortugueseBrazil, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "pt", StringComparison.OrdinalIgnoreCase))
+                return CultureInfo.GetCultureInfo(PortugueseBrazil);
+            if (string.Equals(trimmed, English, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "en", StringComparison.OrdinalIgnoreCase))
                 return CultureInfo.GetCultureInfo(English);
-            if (string.Equals(setting, System, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(trimmed, System, StringComparison.OrdinalIgnoreCase))
             {
-                var ui = CultureInfo.InstalledUICulture.TwoLetterISOLanguageName == "vi" ||
-                         CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "vi";
-                return CultureInfo.GetCultureInfo(ui ? Vietnamese : English);
+                string installed = CultureInfo.InstalledUICulture.TwoLetterISOLanguageName;
+                string current = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+                if (string.Equals(installed, "vi", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(current, "vi", StringComparison.OrdinalIgnoreCase))
+                    return CultureInfo.GetCultureInfo(Vietnamese);
+                if (string.Equals(installed, "de", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(current, "de", StringComparison.OrdinalIgnoreCase))
+                    return CultureInfo.GetCultureInfo(German);
+                if (string.Equals(installed, "pt", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(current, "pt", StringComparison.OrdinalIgnoreCase))
+                    return CultureInfo.GetCultureInfo(PortugueseBrazil);
+                return CultureInfo.GetCultureInfo(English);
             }
 
             return CultureInfo.GetCultureInfo(English);

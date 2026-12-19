@@ -17,12 +17,15 @@ public class GlobalHotkeyService : IGlobalHotkeyService
     public const int HOTKEY_CYCLE_CAPTURE_ID = 1003;
     public const int HOTKEY_MIC_MUTE_ID = 1004;
     public const int HOTKEY_SWAP_PLAYBACK_ID = 1005;
-    public const int HOTKEY_FOCUS_MODE_ID = 1006;
-    public const int HOTKEY_COMMAND_PALETTE_ID = 1007;
-    public const int HOTKEY_RADIAL_WHEEL_ID = 1008;
-    public const int HOTKEY_ISLAND_SWITCH_ID = 1009;
     public const int HOTKEY_GAME_CHAT_ID = 1010;
+    public const int HOTKEY_MASTER_MUTE_ID = 1012;
+    public const int HOTKEY_CYCLE_FAV_PLAYBACK_ID = 1013;
+    public const int HOTKEY_SELECTED_MEDIA_ID = 1015;
+    public const int HOTKEY_CYCLE_FOREGROUND_OUTPUT_ID = 1016;
+    public const int HOTKEY_FOCUS_ACTIVE_APP_ID = 1017;
     public const int HOTKEY_PROFILE_BASE_ID = 0x4000;
+    public const int HOTKEY_SCENE_BASE_ID = 0x5000;
+    public const int HOTKEY_SOUNDBOARD_BASE_ID = 0x6000;
     private const int HOTKEY_TEST_ID = 0x7FFE;
 
     private const uint WM_APP_REBIND = 0x8001;
@@ -30,43 +33,74 @@ public class GlobalHotkeyService : IGlobalHotkeyService
 
     public const string HOTKEY_NAME_FLYOUT = "OpenFlyout";
     public const string HOTKEY_NAME_CYCLE_PLAYBACK = "CyclePlayback";
+    public const string HOTKEY_NAME_CYCLE_FAV_PLAYBACK = "CycleFavoritePlayback";
     public const string HOTKEY_NAME_CYCLE_CAPTURE = "CycleCapture";
     public const string HOTKEY_NAME_MIC_MUTE = "MicMute";
+    public const string HOTKEY_NAME_MASTER_MUTE = "MasterMute";
     public const string HOTKEY_NAME_SWAP_PLAYBACK = "SwapPlayback";
-    public const string HOTKEY_NAME_FOCUS_MODE = "FocusMode";
-    public const string HOTKEY_NAME_COMMAND_PALETTE = "CommandPalette";
-    public const string HOTKEY_NAME_RADIAL_WHEEL = "RadialWheel";
-    public const string HOTKEY_NAME_ISLAND_SWITCH = "IslandQuickSwitch";
     public const string HOTKEY_NAME_GAME_CHAT = "GameChatPriority";
+    public const string HOTKEY_NAME_SELECTED_MEDIA = "ToggleSelectedMedia";
+    public const string HOTKEY_NAME_CYCLE_FOREGROUND_OUTPUT = "CycleForegroundAppOutput";
+    public const string HOTKEY_NAME_FOCUS_ACTIVE_APP = "FocusActiveApp";
 
     private readonly object _syncLock = new();
     private readonly ConcurrentDictionary<string, bool> _registeredHotkeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, HotkeyStatus> _hotkeyDetails = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<int, string> _profileHotkeyIds = new();
-    private readonly ConcurrentQueue<Action> _pumpWorkQueue = new();
+    private readonly ConcurrentDictionary<int, string> _sceneHotkeyIds = new();
+    private readonly ConcurrentDictionary<int, string> _soundboardHotkeyIds = new();
+    private readonly ConcurrentQueue<(Action Work, Action? OnCancelled)> _pumpWorkQueue = new();
     private readonly ManualResetEventSlim _initSignal = new(false);
 
     private HotkeysSettings _settings;
     private IReadOnlyList<AudioProfile> _profiles = Array.Empty<AudioProfile>();
+    private IReadOnlyList<AudioSceneItem> _scenes = Array.Empty<AudioSceneItem>();
+    private IReadOnlyList<SoundboardPadItem> _soundboardPads = Array.Empty<SoundboardPadItem>();
     private Thread? _messageThread;
     private nint _messageHwnd = nint.Zero;
     private Win32Native.WndProcDelegate? _wndProcDelegate;
     private string? _windowClassName;
     private bool _isExternalHwnd;
     private bool _disposed;
+    private volatile bool _isRecordingSuspended;
+    private volatile bool _isProEntitled = true;
+    private long _lastMicMuteTickMs;
+
+    /// <summary>
+    /// While true (user is recording a new shortcut in Settings), all QAS hotkey execution is suspended
+    /// so pressing e.g. Alt+M during recording never toggles the microphone.
+    /// </summary>
+    public bool IsRecordingSuspended
+    {
+        get => _isRecordingSuspended;
+        set => _isRecordingSuspended = value;
+    }
+
+    /// <summary>
+    /// When false (Free tier), Pro-only commands (GameChatPriority) are NOT
+    /// registered with Windows and do not report false conflicts.
+    /// </summary>
+    public bool IsProEntitled
+    {
+        get => _isProEntitled;
+        set => _isProEntitled = value;
+    }
 
     public event EventHandler? FlyoutShortcutTriggered;
     public event EventHandler? CyclePlaybackShortcutTriggered;
+    public event EventHandler? CycleFavoritePlaybackShortcutTriggered;
     public event EventHandler? CycleCaptureShortcutTriggered;
     public event EventHandler? MicMuteShortcutTriggered;
+    public event EventHandler? MasterMuteShortcutTriggered;
     public event EventHandler? SwapPlaybackShortcutTriggered;
-    public event EventHandler? FocusModeShortcutTriggered;
-    public event EventHandler? CommandPaletteShortcutTriggered;
-    public event EventHandler? RadialWheelShortcutTriggered;
-    public event EventHandler? IslandSwitchShortcutTriggered;
     public event EventHandler? GameChatPriorityShortcutTriggered;
+    public event EventHandler? ToggleSelectedMediaShortcutTriggered;
+    public event EventHandler? CycleForegroundAppOutputShortcutTriggered;
+    public event EventHandler? FocusActiveAppShortcutTriggered;
     public event EventHandler<IReadOnlyList<HotkeyStatus>>? HotkeysRebound;
     public event EventHandler<string>? ProfileHotkeyTriggered;
+    public event EventHandler<string>? SceneHotkeyTriggered;
+    public event EventHandler<string>? SoundboardPadHotkeyTriggered;
 
     public IReadOnlyDictionary<string, bool> RegisteredHotkeys => _registeredHotkeys;
     public IReadOnlyDictionary<string, HotkeyStatus> HotkeyDetails => _hotkeyDetails;
@@ -139,13 +173,14 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         _initSignal.Set();
         RaiseHotkeysRebound();
 
-        while (Win32Native.GetMessage(out var msg, nint.Zero, 0, 0))
+        while (Win32Native.GetMessage(out var msg, nint.Zero, 0, 0) > 0)
         {
             Win32Native.TranslateMessage(ref msg);
             Win32Native.DispatchMessage(ref msg);
         }
 
         UnregisterAllInternal();
+        DrainCancelledPumpWork();
 
         if (_messageHwnd != nint.Zero)
         {
@@ -190,9 +225,9 @@ public class GlobalHotkeyService : IGlobalHotkeyService
 
         if (msg == WM_APP_WORK)
         {
-            while (_pumpWorkQueue.TryDequeue(out var action))
+            while (_pumpWorkQueue.TryDequeue(out var item))
             {
-                try { action(); }
+                try { item.Work(); }
                 catch (Exception ex) { DiagnosticLogger.Instance.LogError("[GlobalHotkeyService] Pump work failed", ex); }
             }
             return nint.Zero;
@@ -230,7 +265,24 @@ public class GlobalHotkeyService : IGlobalHotkeyService
 
     private void DispatchHotkey(int id)
     {
-        if (id >= HOTKEY_PROFILE_BASE_ID && _profileHotkeyIds.TryGetValue(id, out var profileId))
+        if (_isRecordingSuspended || _settings.GlobalHotkeysSuspended)
+            return;
+
+        if (id >= HOTKEY_SOUNDBOARD_BASE_ID && _soundboardHotkeyIds.TryGetValue(id, out var padId))
+        {
+            if (!_isProEntitled) return;
+            Task.Run(() => SoundboardPadHotkeyTriggered?.Invoke(this, padId));
+            return;
+        }
+
+        if (id >= HOTKEY_SCENE_BASE_ID && id < HOTKEY_SOUNDBOARD_BASE_ID && _sceneHotkeyIds.TryGetValue(id, out var sceneId))
+        {
+            if (!_isProEntitled) return;
+            Task.Run(() => SceneHotkeyTriggered?.Invoke(this, sceneId));
+            return;
+        }
+
+        if (id >= HOTKEY_PROFILE_BASE_ID && id < HOTKEY_SCENE_BASE_ID && _profileHotkeyIds.TryGetValue(id, out var profileId))
         {
             Task.Run(() => ProfileHotkeyTriggered?.Invoke(this, profileId));
             return;
@@ -244,29 +296,40 @@ public class GlobalHotkeyService : IGlobalHotkeyService
             case HOTKEY_CYCLE_PLAYBACK_ID:
                 Task.Run(() => CyclePlaybackShortcutTriggered?.Invoke(this, EventArgs.Empty));
                 break;
+            case HOTKEY_CYCLE_FAV_PLAYBACK_ID:
+                Task.Run(() => CycleFavoritePlaybackShortcutTriggered?.Invoke(this, EventArgs.Empty));
+                break;
             case HOTKEY_CYCLE_CAPTURE_ID:
                 Task.Run(() => CycleCaptureShortcutTriggered?.Invoke(this, EventArgs.Empty));
                 break;
             case HOTKEY_MIC_MUTE_ID:
+            {
+                // Hold-key debounce: holding mute key down toggles only once
+                long nowMs = Environment.TickCount64;
+                if (nowMs - Interlocked.Read(ref _lastMicMuteTickMs) < 350) return;
+                Interlocked.Exchange(ref _lastMicMuteTickMs, nowMs);
                 Task.Run(() => MicMuteShortcutTriggered?.Invoke(this, EventArgs.Empty));
+                break;
+            }
+            case HOTKEY_MASTER_MUTE_ID:
+                Task.Run(() => MasterMuteShortcutTriggered?.Invoke(this, EventArgs.Empty));
                 break;
             case HOTKEY_SWAP_PLAYBACK_ID:
                 Task.Run(() => SwapPlaybackShortcutTriggered?.Invoke(this, EventArgs.Empty));
                 break;
-            case HOTKEY_FOCUS_MODE_ID:
-                Task.Run(() => FocusModeShortcutTriggered?.Invoke(this, EventArgs.Empty));
-                break;
-            case HOTKEY_COMMAND_PALETTE_ID:
-                Task.Run(() => CommandPaletteShortcutTriggered?.Invoke(this, EventArgs.Empty));
-                break;
-            case HOTKEY_RADIAL_WHEEL_ID:
-                Task.Run(() => RadialWheelShortcutTriggered?.Invoke(this, EventArgs.Empty));
-                break;
             case HOTKEY_GAME_CHAT_ID:
+                if (!_isProEntitled) return;
                 Task.Run(() => GameChatPriorityShortcutTriggered?.Invoke(this, EventArgs.Empty));
                 break;
-            case HOTKEY_ISLAND_SWITCH_ID:
-                Task.Run(() => IslandSwitchShortcutTriggered?.Invoke(this, EventArgs.Empty));
+            case HOTKEY_SELECTED_MEDIA_ID:
+                Task.Run(() => ToggleSelectedMediaShortcutTriggered?.Invoke(this, EventArgs.Empty));
+                break;
+            case HOTKEY_CYCLE_FOREGROUND_OUTPUT_ID:
+                if (!_isProEntitled) return;
+                Task.Run(() => CycleForegroundAppOutputShortcutTriggered?.Invoke(this, EventArgs.Empty));
+                break;
+            case HOTKEY_FOCUS_ACTIVE_APP_ID:
+                Task.Run(() => FocusActiveAppShortcutTriggered?.Invoke(this, EventArgs.Empty));
                 break;
         }
     }
@@ -287,21 +350,30 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         _hotkeyDetails.Clear();
         _registeredHotkeys.Clear();
         _profileHotkeyIds.Clear();
+        _sceneHotkeyIds.Clear();
+        _soundboardHotkeyIds.Clear();
+
+        if (_settings.GlobalHotkeysSuspended)
+        {
+            return true;
+        }
 
         bool allOk = true;
 
         allOk &= RegisterSingleHotkey(HOTKEY_NAME_FLYOUT, HOTKEY_FLYOUT_ID, _settings.OpenFlyout);
         allOk &= RegisterSingleHotkey(HOTKEY_NAME_CYCLE_PLAYBACK, HOTKEY_CYCLE_PLAYBACK_ID, _settings.CycleOutputDevices);
-        allOk &= RegisterSingleHotkey(HOTKEY_NAME_CYCLE_CAPTURE, HOTKEY_CYCLE_CAPTURE_ID, _settings.CycleInputDevices);
+        RegisterSingleHotkey(HOTKEY_NAME_CYCLE_FAV_PLAYBACK, HOTKEY_CYCLE_FAV_PLAYBACK_ID, _settings.CycleFavoriteOutputDevices);
+        RegisterSingleHotkey(HOTKEY_NAME_CYCLE_CAPTURE, HOTKEY_CYCLE_CAPTURE_ID, _settings.CycleInputDevices);
         allOk &= RegisterSingleHotkey(HOTKEY_NAME_MIC_MUTE, HOTKEY_MIC_MUTE_ID, _settings.ToggleGlobalMicMute);
-
-        // Secondary hotkeys: always record HotkeyStatus even if null/disabled/conflicted
+        RegisterSingleHotkey(HOTKEY_NAME_MASTER_MUTE, HOTKEY_MASTER_MUTE_ID, _settings.ToggleMasterMute);
         RegisterSingleHotkey(HOTKEY_NAME_SWAP_PLAYBACK, HOTKEY_SWAP_PLAYBACK_ID, _settings.SwapPreviousPlayback);
-        RegisterSingleHotkey(HOTKEY_NAME_FOCUS_MODE, HOTKEY_FOCUS_MODE_ID, _settings.FocusMode);
-        RegisterSingleHotkey(HOTKEY_NAME_COMMAND_PALETTE, HOTKEY_COMMAND_PALETTE_ID, _settings.CommandPalette);
-        RegisterSingleHotkey(HOTKEY_NAME_RADIAL_WHEEL, HOTKEY_RADIAL_WHEEL_ID, _settings.RadialWheel);
-        RegisterSingleHotkey(HOTKEY_NAME_ISLAND_SWITCH, HOTKEY_ISLAND_SWITCH_ID, _settings.IslandQuickSwitch);
-        RegisterSingleHotkey(HOTKEY_NAME_GAME_CHAT, HOTKEY_GAME_CHAT_ID, _settings.GameChatPriority);
+        if (_isProEntitled)
+        {
+            RegisterSingleHotkey(HOTKEY_NAME_GAME_CHAT, HOTKEY_GAME_CHAT_ID, _settings.GameChatPriority);
+            RegisterSingleHotkey(HOTKEY_NAME_CYCLE_FOREGROUND_OUTPUT, HOTKEY_CYCLE_FOREGROUND_OUTPUT_ID, _settings.CycleForegroundAppOutput);
+        }
+        RegisterSingleHotkey(HOTKEY_NAME_SELECTED_MEDIA, HOTKEY_SELECTED_MEDIA_ID, _settings.ToggleSelectedMedia);
+        RegisterSingleHotkey(HOTKEY_NAME_FOCUS_ACTIVE_APP, HOTKEY_FOCUS_ACTIVE_APP_ID, _settings.FocusActiveApp);
 
         // AudioProfile hotkeys (ID range 0x4000+)
         int nextProfileId = HOTKEY_PROFILE_BASE_ID;
@@ -309,10 +381,42 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         {
             if (profile?.Hotkey == null || string.IsNullOrWhiteSpace(profile.Hotkey.Key)) continue;
             int id = nextProfileId++;
+            if (id >= HOTKEY_SCENE_BASE_ID) break;
             string name = $"Profile:{profile.Id}";
             if (RegisterSingleHotkey(name, id, profile.Hotkey))
             {
                 _profileHotkeyIds[id] = profile.Id;
+            }
+        }
+
+        if (_isProEntitled)
+        {
+            // AudioScene hotkeys (ID range 0x5000+)
+            int nextSceneId = HOTKEY_SCENE_BASE_ID;
+            foreach (var scene in _scenes)
+            {
+                if (scene?.Hotkey == null || string.IsNullOrWhiteSpace(scene.Hotkey.Key)) continue;
+                int id = nextSceneId++;
+                if (id >= HOTKEY_SOUNDBOARD_BASE_ID) break;
+                string name = $"Scene:{scene.Id}";
+                if (RegisterSingleHotkey(name, id, scene.Hotkey))
+                {
+                    _sceneHotkeyIds[id] = scene.Id;
+                }
+            }
+
+            // Soundboard pad hotkeys (ID range 0x6000+)
+            int nextPadId = HOTKEY_SOUNDBOARD_BASE_ID;
+            foreach (var pad in _soundboardPads)
+            {
+                if (pad?.Hotkey == null || string.IsNullOrWhiteSpace(pad.Hotkey.Key)) continue;
+                int id = nextPadId++;
+                if (id >= HOTKEY_TEST_ID) break;
+                string name = $"Soundboard:{pad.Id}";
+                if (RegisterSingleHotkey(name, id, pad.Hotkey))
+                {
+                    _soundboardHotkeyIds[id] = pad.Id;
+                }
             }
         }
 
@@ -375,14 +479,15 @@ public class GlobalHotkeyService : IGlobalHotkeyService
 
         Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_FLYOUT_ID);
         Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_CYCLE_PLAYBACK_ID);
+        Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_CYCLE_FAV_PLAYBACK_ID);
         Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_CYCLE_CAPTURE_ID);
         Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_MIC_MUTE_ID);
+        Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_MASTER_MUTE_ID);
         Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_SWAP_PLAYBACK_ID);
-        Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_FOCUS_MODE_ID);
-        Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_COMMAND_PALETTE_ID);
-        Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_RADIAL_WHEEL_ID);
-        Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_ISLAND_SWITCH_ID);
         Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_GAME_CHAT_ID);
+        Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_SELECTED_MEDIA_ID);
+        Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_CYCLE_FOREGROUND_OUTPUT_ID);
+        Win32Native.UnregisterHotKey(_messageHwnd, HOTKEY_FOCUS_ACTIVE_APP_ID);
 
         foreach (int profileHotkeyId in _profileHotkeyIds.Keys)
         {
@@ -390,15 +495,33 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         }
         _profileHotkeyIds.Clear();
 
+        foreach (int sceneHotkeyId in _sceneHotkeyIds.Keys)
+        {
+            Win32Native.UnregisterHotKey(_messageHwnd, sceneHotkeyId);
+        }
+        _sceneHotkeyIds.Clear();
+
+        foreach (int padHotkeyId in _soundboardHotkeyIds.Keys)
+        {
+            Win32Native.UnregisterHotKey(_messageHwnd, padHotkeyId);
+        }
+        _soundboardHotkeyIds.Clear();
+
         foreach (var key in _registeredHotkeys.Keys)
         {
             _registeredHotkeys[key] = false;
         }
     }
 
-    public void Rebind(HotkeysSettings settings) => Rebind(settings, null);
+    public void Rebind(HotkeysSettings settings) => Rebind(settings, null, null, null);
 
-    public void Rebind(HotkeysSettings settings, IReadOnlyList<AudioProfile>? profiles)
+    public void Rebind(HotkeysSettings settings, IReadOnlyList<AudioProfile>? profiles) => Rebind(settings, profiles, null, null);
+
+    public void Rebind(
+        HotkeysSettings settings,
+        IReadOnlyList<AudioProfile>? profiles,
+        IReadOnlyList<AudioSceneItem>? scenes,
+        IReadOnlyList<SoundboardPadItem>? soundboardPads)
     {
         nint hwndToNotify = nint.Zero;
         bool isExternal;
@@ -410,6 +533,14 @@ public class GlobalHotkeyService : IGlobalHotkeyService
             if (profiles != null)
             {
                 _profiles = profiles.ToList();
+            }
+            if (scenes != null)
+            {
+                _scenes = scenes.ToList();
+            }
+            if (soundboardPads != null)
+            {
+                _soundboardPads = soundboardPads.ToList();
             }
             PopulateInitialStatuses();
             hwndToNotify = _messageHwnd;
@@ -440,19 +571,19 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         }
     }
 
-    public Task<int> TestRegisterHotkeyAsync(HotkeyBinding binding, CancellationToken ct = default)
+    public async Task<int> TestRegisterHotkeyAsync(HotkeyBinding binding, CancellationToken ct = default)
     {
         if (binding == null || string.IsNullOrWhiteSpace(binding.Key))
-            return Task.FromResult(87);
+            return 87;
 
         if (!TryParseBinding(binding, out uint modifiers, out uint vk))
-            return Task.FromResult(87);
+            return 87;
 
         nint hwnd;
         bool isExternal;
         lock (_syncLock)
         {
-            if (_disposed) return Task.FromResult(0);
+            if (_disposed) return 0;
             hwnd = _messageHwnd;
             isExternal = _isExternalHwnd;
         }
@@ -461,10 +592,15 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         {
             var tcs = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
             using var reg = ct.Register(() => tcs.TrySetCanceled(ct));
-            _pumpWorkQueue.Enqueue(() =>
+            _pumpWorkQueue.Enqueue((() =>
             {
                 try
                 {
+                    if (_disposed)
+                    {
+                        tcs.TrySetResult(0);
+                        return;
+                    }
                     if (Win32Native.RegisterHotKey(hwnd, HOTKEY_TEST_ID, modifiers, vk))
                     {
                         Win32Native.UnregisterHotKey(hwnd, HOTKEY_TEST_ID);
@@ -479,12 +615,15 @@ public class GlobalHotkeyService : IGlobalHotkeyService
                 {
                     tcs.TrySetResult(1409);
                 }
-            });
-            Win32Native.PostMessage(hwnd, WM_APP_WORK, 0, 0);
-            return tcs.Task;
+            }, () => tcs.TrySetResult(0)));
+            if (_disposed || !Win32Native.PostMessage(hwnd, WM_APP_WORK, 0, 0))
+            {
+                tcs.TrySetResult(0);
+            }
+            return await tcs.Task.ConfigureAwait(false);
         }
 
-        return Task.Run(() =>
+        return await Task.Run(() =>
         {
             if (Win32Native.RegisterHotKey(nint.Zero, HOTKEY_TEST_ID, modifiers, vk))
             {
@@ -492,7 +631,7 @@ public class GlobalHotkeyService : IGlobalHotkeyService
                 return 0;
             }
             return Marshal.GetLastWin32Error();
-        }, ct);
+        }, ct).ConfigureAwait(false);
     }
 
     private void RaiseHotkeysRebound()
@@ -516,14 +655,34 @@ public class GlobalHotkeyService : IGlobalHotkeyService
     {
         SetInitialStatus(HOTKEY_NAME_FLYOUT, _settings.OpenFlyout);
         SetInitialStatus(HOTKEY_NAME_CYCLE_PLAYBACK, _settings.CycleOutputDevices);
+        SetInitialStatus(HOTKEY_NAME_CYCLE_FAV_PLAYBACK, _settings.CycleFavoriteOutputDevices);
         SetInitialStatus(HOTKEY_NAME_CYCLE_CAPTURE, _settings.CycleInputDevices);
         SetInitialStatus(HOTKEY_NAME_MIC_MUTE, _settings.ToggleGlobalMicMute);
+        SetInitialStatus(HOTKEY_NAME_MASTER_MUTE, _settings.ToggleMasterMute);
         SetInitialStatus(HOTKEY_NAME_SWAP_PLAYBACK, _settings.SwapPreviousPlayback);
-        SetInitialStatus(HOTKEY_NAME_FOCUS_MODE, _settings.FocusMode);
-        SetInitialStatus(HOTKEY_NAME_COMMAND_PALETTE, _settings.CommandPalette);
-        SetInitialStatus(HOTKEY_NAME_RADIAL_WHEEL, _settings.RadialWheel);
-        SetInitialStatus(HOTKEY_NAME_GAME_CHAT, _settings.GameChatPriority);
-        SetInitialStatus(HOTKEY_NAME_ISLAND_SWITCH, _settings.IslandQuickSwitch);
+        if (_isProEntitled)
+        {
+            SetInitialStatus(HOTKEY_NAME_GAME_CHAT, _settings.GameChatPriority);
+            SetInitialStatus(HOTKEY_NAME_CYCLE_FOREGROUND_OUTPUT, _settings.CycleForegroundAppOutput);
+        }
+        else
+        {
+            _registeredHotkeys.TryRemove(HOTKEY_NAME_GAME_CHAT, out _);
+            _hotkeyDetails.TryRemove(HOTKEY_NAME_GAME_CHAT, out _);
+            _registeredHotkeys.TryRemove(HOTKEY_NAME_CYCLE_FOREGROUND_OUTPUT, out _);
+            _hotkeyDetails.TryRemove(HOTKEY_NAME_CYCLE_FOREGROUND_OUTPUT, out _);
+        }
+        SetInitialStatus(HOTKEY_NAME_SELECTED_MEDIA, _settings.ToggleSelectedMedia);
+        SetInitialStatus(HOTKEY_NAME_FOCUS_ACTIVE_APP, _settings.FocusActiveApp);
+    }
+
+    private void DrainCancelledPumpWork()
+    {
+        while (_pumpWorkQueue.TryDequeue(out var item))
+        {
+            try { item.OnCancelled?.Invoke(); }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+        }
     }
 
     private void SetInitialStatus(string name, HotkeyBinding? binding)
@@ -567,6 +726,8 @@ public class GlobalHotkeyService : IGlobalHotkeyService
 
     public void Dispose()
     {
+        nint hwndToClose = nint.Zero;
+        Thread? threadToJoin = null;
         lock (_syncLock)
         {
             if (_disposed) return;
@@ -576,11 +737,8 @@ public class GlobalHotkeyService : IGlobalHotkeyService
             {
                 if (!_isExternalHwnd)
                 {
-                    Win32Native.PostMessage(_messageHwnd, Win32Native.WM_CLOSE, 0, 0);
-                    if (_messageThread != null && _messageThread.IsAlive)
-                    {
-                        _messageThread.Join(TimeSpan.FromSeconds(2));
-                    }
+                    hwndToClose = _messageHwnd;
+                    threadToJoin = _messageThread;
                 }
                 else
                 {
@@ -588,9 +746,20 @@ public class GlobalHotkeyService : IGlobalHotkeyService
                     _messageHwnd = nint.Zero;
                 }
             }
-
-            _initSignal.Dispose();
         }
+
+        // Release _syncLock before posting WM_CLOSE and joining so WndProc (WM_APP_REBIND) cannot deadlock
+        if (hwndToClose != nint.Zero)
+        {
+            Win32Native.PostMessage(hwndToClose, Win32Native.WM_CLOSE, 0, 0);
+            if (threadToJoin != null && threadToJoin.IsAlive)
+            {
+                threadToJoin.Join(TimeSpan.FromSeconds(2));
+            }
+        }
+
+        DrainCancelledPumpWork();
+        _initSignal.Dispose();
         GC.SuppressFinalize(this);
     }
 }

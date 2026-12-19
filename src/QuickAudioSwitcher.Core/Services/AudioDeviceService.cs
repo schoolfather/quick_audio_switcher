@@ -35,11 +35,16 @@ namespace QuickAudioSwitcher.Core.Services
         // Unbounded command channel: writes, switches, and COM disposals are NEVER dropped (H-2).
         private readonly Channel<Action> _commandChannel = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions { SingleReader = true });
         // Bounded read channel: speculative reads, meter activation, and format lookups may drop oldest under pressure.
-        private readonly Channel<Action> _readChannel = Channel.CreateBounded<Action>(new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+        // Dropped items invoke their optional callback so awaited callers (e.g. GetDeviceFormatAsync) never hang forever.
+        private readonly Channel<(Action Work, Action? OnDropped)> _readChannel = Channel.CreateBounded<(Action Work, Action? OnDropped)>(
+            new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true },
+            static dropped => dropped.OnDropped?.Invoke());
         private readonly ConcurrentDictionary<string, float> _peakCache = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, float> _stereoBalanceCache = new(StringComparer.OrdinalIgnoreCase);
         private readonly ManualResetEventSlim _peakActiveSignal = new(false);
         private int _totalPeakConsumers;
+        private int _metersVersion;
+        private readonly object _rescanLock = new();
         private readonly TrailingDebouncer _refreshDebouncer;
         private readonly CancellationTokenSource _globalCts = new();
         private readonly object _initLock = new();
@@ -47,7 +52,7 @@ namespace QuickAudioSwitcher.Core.Services
         private Task? _bgCommandTask;
         private Task? _bgReadTask;
         private Task? _bgPeakTask;
-        private bool _disposed;
+        private volatile bool _disposed;
 
         public event EventHandler? DevicesChanged;
         public event EventHandler<(string DeviceId, float Volume, bool IsMuted)>? DeviceVolumeChanged;
@@ -142,65 +147,106 @@ namespace QuickAudioSwitcher.Core.Services
             }
             if (deviceCount == 1 && !_endpointMeters.ContainsKey(deviceId))
             {
-                _readChannel.Writer.TryWrite(() => EnsureMeterRegistered(deviceId));
+                _readChannel.Writer.TryWrite((() => EnsureMeterRegistered(deviceId), null));
             }
         }
 
         public void StopEndpointPeakMonitoring(string deviceId)
         {
             if (string.IsNullOrEmpty(deviceId)) return;
-            int remaining = _peakConsumerCounts.AddOrUpdate(deviceId, 0, (_, c) => Math.Max(0, c - 1));
+            bool decremented = false;
+            int remaining = _peakConsumerCounts.AddOrUpdate(
+                deviceId,
+                0,
+                (_, c) =>
+                {
+                    if (c > 0)
+                    {
+                        decremented = true;
+                        return c - 1;
+                    }
+                    return 0;
+                });
             if (remaining <= 0)
             {
                 _peakConsumerCounts.TryRemove(deviceId, out _);
                 _peakCache.TryRemove(deviceId, out _);
                 if (_endpointMeters.TryRemove(deviceId, out var meter))
                 {
+                    Interlocked.Increment(ref _metersVersion);
                     _commandChannel.Writer.TryWrite(() => ComHelper.SafeRelease(meter));
                 }
             }
 
-            if (Interlocked.Decrement(ref _totalPeakConsumers) <= 0)
+            if (decremented && Interlocked.Decrement(ref _totalPeakConsumers) <= 0)
             {
                 Interlocked.Exchange(ref _totalPeakConsumers, 0);
-                _peakActiveSignal.Reset();
+                try { _peakActiveSignal.Reset(); } catch (ObjectDisposedException) { }
             }
         }
 
+        /// <summary>Zero-alloc batch read of cached endpoint peak levels matching <paramref name="deviceIds"/> into <paramref name="peaks"/>.</summary>
+        public int CopyPeakSnapshot(IReadOnlyList<string> deviceIds, Span<float> peaks)
+        {
+            if (deviceIds == null || peaks.IsEmpty) return 0;
+            int count = Math.Min(deviceIds.Count, peaks.Length);
+            for (int i = 0; i < count; i++)
+            {
+                string id = deviceIds[i];
+                peaks[i] = !string.IsNullOrEmpty(id) && _peakCache.TryGetValue(id, out float peak) ? peak : 0f;
+            }
+            return count;
+        }
+
         /// <summary>Lazy read of PKEY_AudioEngine_DeviceFormat (WAVEFORMATEX/EXTENSIBLE) via _readChannel, cached per device (F-3).</summary>
-        public Task<AudioFormatInfo?> GetDeviceFormatAsync(string deviceId, CancellationToken ct = default)
+        public async Task<AudioFormatInfo?> GetDeviceFormatAsync(string deviceId, CancellationToken ct = default)
         {
             if (_disposed || string.IsNullOrWhiteSpace(deviceId))
-                return Task.FromResult<AudioFormatInfo?>(null);
+                return null;
 
             if (_formatCache.TryGetValue(deviceId, out var cached))
-                return Task.FromResult(cached);
+                return cached;
 
             var tcs = new TaskCompletionSource<AudioFormatInfo?>(TaskCreationOptions.RunContinuationsAsynchronously);
             using var reg = ct.Register(() => tcs.TrySetCanceled(ct));
-
-            _readChannel.Writer.TryWrite(() =>
+            CancellationTokenRegistration disposeReg = default;
+            try
             {
-                if (ct.IsCancellationRequested || _disposed)
-                {
-                    tcs.TrySetResult(null);
-                    return;
-                }
+                disposeReg = _globalCts.Token.Register(() => tcs.TrySetResult(null));
+            }
+            catch (ObjectDisposedException)
+            {
+                return null;
+            }
 
-                try
+            using (disposeReg)
+            {
+                bool written = _readChannel.Writer.TryWrite((() =>
                 {
-                    var parsed = ReadDeviceFormatDirect(deviceId);
-                    _formatCache[deviceId] = parsed;
-                    tcs.TrySetResult(parsed);
-                }
-                catch (Exception ex)
-                {
-                    DiagnosticLogger.Instance.LogSwallowed(ex);
-                    tcs.TrySetResult(null);
-                }
-            });
+                    if (ct.IsCancellationRequested || _disposed)
+                    {
+                        tcs.TrySetResult(null);
+                        return;
+                    }
 
-            return tcs.Task;
+                    try
+                    {
+                        var parsed = ReadDeviceFormatDirect(deviceId);
+                        _formatCache[deviceId] = parsed;
+                        tcs.TrySetResult(parsed);
+                    }
+                    catch (Exception ex)
+                    {
+                        DiagnosticLogger.Instance.LogSwallowed(ex);
+                        tcs.TrySetResult(null);
+                    }
+                }, () => tcs.TrySetResult(null)));
+
+                if (!written)
+                    return null;
+
+                return await tcs.Task.ConfigureAwait(false);
+            }
         }
 
         private AudioFormatInfo? ReadDeviceFormatDirect(string deviceId)
@@ -256,7 +302,7 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 if (_totalPeakConsumers > 0 && !_endpointMeters.ContainsKey(deviceId))
                 {
-                    _readChannel.Writer.TryWrite(() => EnsureMeterRegistered(deviceId));
+                    _readChannel.Writer.TryWrite((() => EnsureMeterRegistered(deviceId), null));
                 }
                 return _peakCache.TryGetValue(deviceId, out var peak) ? peak : 0f;
             }
@@ -278,6 +324,7 @@ namespace QuickAudioSwitcher.Core.Services
                         if (!AudioHResults.IsSuccess(hr) || meterObj is not IAudioMeterInformation activated) return 0f;
                         if (_endpointMeters.TryAdd(deviceId, activated))
                         {
+                            Interlocked.Increment(ref _metersVersion);
                             meter = activated;
                         }
                         else
@@ -297,7 +344,11 @@ namespace QuickAudioSwitcher.Core.Services
             }
             catch (Exception ex)
             {
-                if (_endpointMeters.TryRemove(deviceId, out var stale)) ComHelper.SafeRelease(stale);
+                if (_endpointMeters.TryRemove(deviceId, out var stale))
+                {
+                    Interlocked.Increment(ref _metersVersion);
+                    ComHelper.SafeRelease(stale);
+                }
                 _peakCache.TryRemove(deviceId, out _);
                 DiagnosticLogger.Instance.LogSwallowed(ex);
                 return 0f;
@@ -317,7 +368,11 @@ namespace QuickAudioSwitcher.Core.Services
                     int hr = device.Activate(ref iid, ClsCtx.CLSCTX_ALL, IntPtr.Zero, out object meterObj);
                     if (AudioHResults.IsSuccess(hr) && meterObj is IAudioMeterInformation activated)
                     {
-                        if (!_endpointMeters.TryAdd(deviceId, activated))
+                        if (_endpointMeters.TryAdd(deviceId, activated))
+                        {
+                            Interlocked.Increment(ref _metersVersion);
+                        }
+                        else
                         {
                             ComHelper.SafeRelease(activated);
                         }
@@ -337,7 +392,10 @@ namespace QuickAudioSwitcher.Core.Services
         private async Task BackgroundPeakLoop()
         {
             var ct = _globalCts.Token;
-            while (!ct.IsCancellationRequested)
+            var meterSnapshot = new List<KeyValuePair<string, IAudioMeterInformation>>(8);
+            int seenMetersVersion = -1;
+
+            while (!ct.IsCancellationRequested && !_disposed)
             {
                 try
                 {
@@ -345,11 +403,24 @@ namespace QuickAudioSwitcher.Core.Services
                     _peakActiveSignal.Wait(ct);
 
                     await Task.Delay(33, ct).ConfigureAwait(false); // ~30fps only while active
-                    if (Volatile.Read(ref _totalPeakConsumers) <= 0) continue;
+                    if (ct.IsCancellationRequested || _disposed || Volatile.Read(ref _totalPeakConsumers) <= 0)
+                        continue;
 
-                    foreach (var kvp in _endpointMeters)
+                    int currentVersion = Volatile.Read(ref _metersVersion);
+                    if (currentVersion != seenMetersVersion)
                     {
-                        if (ct.IsCancellationRequested) break;
+                        meterSnapshot.Clear();
+                        foreach (var entry in _endpointMeters)
+                        {
+                            meterSnapshot.Add(entry);
+                        }
+                        seenMetersVersion = currentVersion;
+                    }
+
+                    for (int i = 0; i < meterSnapshot.Count; i++)
+                    {
+                        if (ct.IsCancellationRequested || _disposed) break;
+                        var kvp = meterSnapshot[i];
                         try
                         {
                             if (kvp.Value.GetPeakValue(out float peak) == 0)
@@ -360,12 +431,14 @@ namespace QuickAudioSwitcher.Core.Services
                             _peakCache.TryRemove(kvp.Key, out _);
                             if (_endpointMeters.TryRemove(kvp.Key, out var stale))
                             {
+                                Interlocked.Increment(ref _metersVersion);
                                 ComHelper.SafeRelease(stale);
                             }
                         }
                     }
                 }
                 catch (OperationCanceledException) { break; }
+                catch (ObjectDisposedException) { break; }
                 catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
             }
         }
@@ -390,6 +463,7 @@ namespace QuickAudioSwitcher.Core.Services
                 }
             }
             catch (OperationCanceledException) { }
+            catch (ObjectDisposedException) { }
             catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
         }
 
@@ -400,12 +474,16 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 while (await _readChannel.Reader.WaitToReadAsync(ct).ConfigureAwait(false))
                 {
-                    while (_readChannel.Reader.TryRead(out var work))
+                    while (_readChannel.Reader.TryRead(out var item))
                     {
-                        if (ct.IsCancellationRequested) return;
+                        if (ct.IsCancellationRequested)
+                        {
+                            item.OnDropped?.Invoke();
+                            return;
+                        }
                         try
                         {
-                            work();
+                            item.Work();
                         }
                         catch (OperationCanceledException) { return; }
                         catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
@@ -540,7 +618,7 @@ namespace QuickAudioSwitcher.Core.Services
         private void EnqueueRefreshWork()
         {
             if (_disposed) return;
-            _readChannel.Writer.TryWrite(() =>
+            _readChannel.Writer.TryWrite((() =>
             {
                 if (_disposed) return;
                 try
@@ -553,7 +631,7 @@ namespace QuickAudioSwitcher.Core.Services
                     }
                 }
                 catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            });
+            }, null));
         }
 
         /// <summary>
@@ -1067,7 +1145,7 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 if (!_stereoBalanceCache.ContainsKey(deviceId))
                 {
-                    _readChannel.Writer.TryWrite(() => ReadStereoBalanceDirect(deviceId));
+                    _readChannel.Writer.TryWrite((() => ReadStereoBalanceDirect(deviceId), null));
                 }
                 return _stereoBalanceCache.TryGetValue(deviceId, out var cached) ? cached : 0f;
             }
@@ -1387,7 +1465,7 @@ namespace QuickAudioSwitcher.Core.Services
                         return match.Name;
                     }
                 }
-                _readChannel.Writer.TryWrite(() => GetFriendlyName(deviceId));
+                _readChannel.Writer.TryWrite((() => GetFriendlyName(deviceId), null));
                 return deviceId;
             }
 
@@ -1548,6 +1626,7 @@ namespace QuickAudioSwitcher.Core.Services
                     }
                     if (_endpointMeters.TryRemove(pwstrDeviceId, out var meter) && meter != null)
                     {
+                        Interlocked.Increment(ref _metersVersion);
                         _commandChannel.Writer.TryWrite(() => ComHelper.SafeRelease(meter));
                     }
                     _deviceNameCache.TryRemove(pwstrDeviceId, out _);
@@ -1600,6 +1679,7 @@ namespace QuickAudioSwitcher.Core.Services
                 }
                 if (_endpointMeters.TryRemove(pwstrDeviceId, out var meter) && meter != null)
                 {
+                    Interlocked.Increment(ref _metersVersion);
                     _commandChannel.Writer.TryWrite(() => ComHelper.SafeRelease(meter));
                 }
                 _deviceNameCache.TryRemove(pwstrDeviceId, out _);
@@ -1799,72 +1879,102 @@ namespace QuickAudioSwitcher.Core.Services
         private void RescanInternal()
         {
             if (_disposed) return;
-            try
+
+            Task? initTask;
+            lock (_initLock) { initTask = _initTask; }
+            if (initTask is { IsCompleted: false })
             {
-                foreach (var wrapper in _volumeCallbacks.Values) wrapper.Dispose();
-                _volumeCallbacks.Clear();
-                foreach (var meter in _endpointMeters.Values) ComHelper.SafeRelease(meter);
-                _endpointMeters.Clear();
-                _peakCache.Clear();
-                _stereoBalanceCache.Clear();
-                _deviceNameCache.Clear();
-                _formatCache.Clear();
+                try { initTask.Wait(TimeSpan.FromMilliseconds(1500)); }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            }
 
-                bool reconnected = false;
-                int[] backoffs = [250, 500, 1000];
-                for (int attempt = 0; attempt <= backoffs.Length; attempt++)
+            if (_disposed) return;
+
+            bool raiseChanged = false;
+            lock (_rescanLock)
+            {
+                if (_disposed) return;
+                try
                 {
-                    if (_disposed) return;
-                    try
+                    foreach (var kvp in _volumeCallbacks.ToArray())
                     {
-                        var enumerator = EnsureEnumerator();
-                        if (enumerator != null)
+                        if (_volumeCallbacks.TryRemove(kvp.Key, out var wrapper))
+                            wrapper.Dispose();
+                    }
+                    foreach (var kvp in _endpointMeters.ToArray())
+                    {
+                        if (_endpointMeters.TryRemove(kvp.Key, out var meter))
                         {
-                            try { enumerator.UnregisterEndpointNotificationCallback(this); }
-                            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                            Interlocked.Increment(ref _metersVersion);
+                            ComHelper.SafeRelease(meter);
+                        }
+                    }
+                    _peakCache.Clear();
+                    _stereoBalanceCache.Clear();
+                    _deviceNameCache.Clear();
+                    _formatCache.Clear();
 
-                            int regHr = enumerator.RegisterEndpointNotificationCallback(this);
-                            if (regHr == AudioHResults.RPC_E_DISCONNECTED ||
-                                regHr == AudioHResults.AUDCLNT_E_SERVICE_NOT_RUNNING ||
-                                regHr == AudioHResults.RPC_S_SERVER_UNAVAILABLE ||
-                                regHr == AudioHResults.RPC_E_SERVER_DIED)
+                    bool reconnected = false;
+                    int[] backoffs = [250, 500, 1000];
+                    for (int attempt = 0; attempt <= backoffs.Length; attempt++)
+                    {
+                        if (_disposed) return;
+                        try
+                        {
+                            var enumerator = EnsureEnumerator();
+                            if (enumerator != null)
+                            {
+                                try { enumerator.UnregisterEndpointNotificationCallback(this); }
+                                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+
+                                int regHr = enumerator.RegisterEndpointNotificationCallback(this);
+                                if (regHr == AudioHResults.RPC_E_DISCONNECTED ||
+                                    regHr == AudioHResults.AUDCLNT_E_SERVICE_NOT_RUNNING ||
+                                    regHr == AudioHResults.RPC_S_SERVER_UNAVAILABLE ||
+                                    regHr == AudioHResults.RPC_E_SERVER_DIED)
+                                {
+                                    RecreateEnumeratorLocked();
+                                    if (attempt < backoffs.Length) { Thread.Sleep(backoffs[attempt]); continue; }
+                                }
+                            }
+
+                            if (_disposed) return;
+                            InitializeDefaultDeviceTrackers();
+                            var renderRes = EnumerateActiveDevicesDirect(EDataFlow.eRender);
+                            var captureRes = EnumerateActiveDevicesDirect(EDataFlow.eCapture);
+
+                            if ((!renderRes.Succeeded && IsAudioServiceRestartHr(renderRes.HResult)) ||
+                                (!captureRes.Succeeded && IsAudioServiceRestartHr(captureRes.HResult)))
                             {
                                 RecreateEnumeratorLocked();
                                 if (attempt < backoffs.Length) { Thread.Sleep(backoffs[attempt]); continue; }
                             }
+
+                            if (_disposed) return;
+                            ApplyEnumerationResult(EDataFlow.eRender, renderRes);
+                            ApplyEnumerationResult(EDataFlow.eCapture, captureRes);
+                            reconnected = true;
+                            break;
                         }
-
-                        InitializeDefaultDeviceTrackers();
-                        var renderRes = EnumerateActiveDevicesDirect(EDataFlow.eRender);
-                        var captureRes = EnumerateActiveDevicesDirect(EDataFlow.eCapture);
-
-                        if ((!renderRes.Succeeded && IsAudioServiceRestartHr(renderRes.HResult)) ||
-                            (!captureRes.Succeeded && IsAudioServiceRestartHr(captureRes.HResult)))
+                        catch (COMException comEx) when (IsAudioServiceRestartHr(comEx.HResult) && attempt < backoffs.Length)
                         {
+                            DiagnosticLogger.Instance.LogWarning($"[AudioDeviceService] Rescan COM disconnect (hr=0x{comEx.HResult:X8}), recreating enumerator (attempt {attempt + 1})");
                             RecreateEnumeratorLocked();
-                            if (attempt < backoffs.Length) { Thread.Sleep(backoffs[attempt]); continue; }
+                            Thread.Sleep(backoffs[attempt]);
                         }
+                    }
 
-                        ApplyEnumerationResult(EDataFlow.eRender, renderRes);
-                        ApplyEnumerationResult(EDataFlow.eCapture, captureRes);
-                        reconnected = true;
-                        break;
-                    }
-                    catch (COMException comEx) when (IsAudioServiceRestartHr(comEx.HResult) && attempt < backoffs.Length)
-                    {
-                        DiagnosticLogger.Instance.LogWarning($"[AudioDeviceService] Rescan COM disconnect (hr=0x{comEx.HResult:X8}), recreating enumerator (attempt {attempt + 1})");
-                        RecreateEnumeratorLocked();
-                        Thread.Sleep(backoffs[attempt]);
-                    }
+                    DiagnosticLogger.Instance.LogInfo($"[AudioDeviceService] Rescan done (reconnected={reconnected})");
+                    raiseChanged = !_disposed;
                 }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogError("[AudioDeviceService] Rescan failed", ex);
+                    raiseChanged = !_disposed;
+                }
+            }
 
-                DiagnosticLogger.Instance.LogInfo($"[AudioDeviceService] Rescan done (reconnected={reconnected})");
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogError("[AudioDeviceService] Rescan failed", ex);
-            }
-            RaiseDevicesChanged();
+            if (raiseChanged) RaiseDevicesChanged();
         }
 
         private static bool IsAudioServiceRestartHr(int hr) =>
@@ -1902,45 +2012,90 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 _globalCts.Cancel();
                 _peakActiveSignal.Set(); // wake BackgroundPeakLoop so it observes cancellation
-                _globalCts.Dispose();
             }
             catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
 
             _commandChannel.Writer.TryComplete();
             _readChannel.Writer.TryComplete();
+            while (_readChannel.Reader.TryRead(out var pendingRead))
+            {
+                pendingRead.OnDropped?.Invoke();
+            }
 
             if (_hijackGuard is IDisposable disposable)
             {
                 disposable.Dispose();
             }
 
-            lock (_enumeratorLock)
+            // Never unregister/release MTA COM RCWs on the STA UI thread or while background tasks are active.
+            if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
             {
-                if (_enumerator != null)
+                _ = Task.Run(TeardownComOnMta);
+            }
+            else
+            {
+                TeardownComOnMta();
+            }
+        }
+
+        private void TeardownComOnMta()
+        {
+            try
+            {
+                var bgTasks = new List<Task>(4);
+                lock (_initLock)
                 {
-                    try { _enumerator.UnregisterEndpointNotificationCallback(this); }
-                    catch (System.Exception swallowedEx5) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx5); }
-                    ComHelper.SafeRelease(ref _enumerator);
+                    if (_initTask != null) bgTasks.Add(_initTask);
+                }
+                if (_bgCommandTask != null) bgTasks.Add(_bgCommandTask);
+                if (_bgReadTask != null) bgTasks.Add(_bgReadTask);
+                if (_bgPeakTask != null) bgTasks.Add(_bgPeakTask);
+
+                if (bgTasks.Count > 0)
+                {
+                    try { Task.WhenAll(bgTasks).Wait(TimeSpan.FromSeconds(2)); }
+                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                }
+
+                lock (_rescanLock)
+                {
+                    lock (_enumeratorLock)
+                    {
+                        if (_enumerator != null)
+                        {
+                            try { _enumerator.UnregisterEndpointNotificationCallback(this); }
+                            catch (Exception swallowedEx5) { DiagnosticLogger.Instance.LogSwallowed(swallowedEx5); }
+                            ComHelper.SafeRelease(ref _enumerator);
+                        }
+                    }
+
+                    foreach (var kvp in _volumeCallbacks.ToArray())
+                    {
+                        if (_volumeCallbacks.TryRemove(kvp.Key, out var wrapper))
+                            wrapper.Dispose();
+                    }
+
+                    foreach (var kvp in _endpointMeters.ToArray())
+                    {
+                        if (_endpointMeters.TryRemove(kvp.Key, out var meter))
+                        {
+                            Interlocked.Increment(ref _metersVersion);
+                            ComHelper.SafeRelease(meter);
+                        }
+                    }
+
+                    _peakConsumerCounts.Clear();
+                    _peakCache.Clear();
+                    _stereoBalanceCache.Clear();
+                    _formatCache.Clear();
+                    _lastKnownVolume.Clear();
                 }
             }
-
-            foreach (var wrapper in _volumeCallbacks.Values)
+            finally
             {
-                wrapper.Dispose();
+                try { _peakActiveSignal.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                try { _globalCts.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
             }
-            _volumeCallbacks.Clear();
-
-            foreach (var meter in _endpointMeters.Values)
-            {
-                ComHelper.SafeRelease(meter);
-            }
-            _endpointMeters.Clear();
-            _peakConsumerCounts.Clear();
-            _peakCache.Clear();
-            _stereoBalanceCache.Clear();
-            _formatCache.Clear();
-            _lastKnownVolume.Clear();
-            _peakActiveSignal.Dispose();
         }
 
         private sealed class VolumeCallbackWrapper : IAudioEndpointVolumeCallback, IDisposable

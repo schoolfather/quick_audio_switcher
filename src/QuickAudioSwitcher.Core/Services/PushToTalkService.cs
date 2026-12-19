@@ -12,14 +12,18 @@ public sealed class PushToTalkService : IPushToTalkService
     private readonly IAudioChimeService? _chimeService;
     private PushToTalkSettings _settings;
     private string? _activeCaptureDeviceId;
-    private int _isPttActive; // 0 = Idle (Muted), 1 = Speaking (Unmuted)
+    private int _isPttActive; // 0 = Released/Idle, 1 = Held
+    private bool _wasMutedBeforeCoughHold;
+    private PushToTalkMode _activeMode = PushToTalkMode.Off;
     private bool _isRunning;
     private bool _disposed;
 
     public bool IsPttActive => Volatile.Read(ref _isPttActive) == 1;
-    public bool IsEnabled => _settings.Enabled;
+    public bool IsEnabled => ResolveMode(_settings) != PushToTalkMode.Off;
+    public PushToTalkMode ActiveMode => _activeMode;
 
     public event EventHandler<bool>? PttStateChanged;
+    public event EventHandler<PushToTalkStateChangedEventArgs>? StateChanged;
 
     public PushToTalkService(
         IAudioDeviceService deviceService,
@@ -31,10 +35,28 @@ public sealed class PushToTalkService : IPushToTalkService
         _keyboardHook = keyboardHook ?? throw new ArgumentNullException(nameof(keyboardHook));
         _settings = settings ?? new PushToTalkSettings();
         _chimeService = chimeService;
+        _activeMode = ResolveMode(_settings);
 
         _keyboardHook.KeyDown += OnHookKeyDown;
         _keyboardHook.KeyUp += OnHookKeyUp;
         _deviceService.DefaultDeviceChanged += OnDefaultDeviceChanged;
+    }
+
+    public static PushToTalkMode ResolveMode(PushToTalkSettings? settings)
+    {
+        if (settings == null) return PushToTalkMode.Off;
+
+        if (string.Equals(settings.Mode, "CoughMute", StringComparison.OrdinalIgnoreCase))
+            return PushToTalkMode.CoughMute;
+
+        if (string.Equals(settings.Mode, "PushToTalk", StringComparison.OrdinalIgnoreCase))
+            return PushToTalkMode.PushToTalk;
+
+        // Legacy compatibility: Enabled=true with "RawInput" or "Off" defaults to PushToTalk
+        if (settings.Enabled)
+            return PushToTalkMode.PushToTalk;
+
+        return PushToTalkMode.Off;
     }
 
     public bool Start()
@@ -42,13 +64,15 @@ public sealed class PushToTalkService : IPushToTalkService
         if (_disposed)
             throw new ObjectDisposedException(nameof(PushToTalkService));
 
-        if (!_settings.Enabled)
+        var mode = ResolveMode(_settings);
+        _activeMode = mode;
+        if (mode == PushToTalkMode.Off)
             return false;
 
         if (_isRunning)
             return true;
 
-        _keyboardHook.TargetVkCode = ResolveVkCode(_settings.TriggerKey);
+        _keyboardHook.TargetVkCode = ResolveConfiguredVkCode(_settings);
         _keyboardHook.SuppressTargetKey = _settings.SuppressKey;
 
         bool hookStarted = _keyboardHook.Start();
@@ -56,10 +80,18 @@ public sealed class PushToTalkService : IPushToTalkService
             return false;
 
         _isRunning = true;
-        _activeCaptureDeviceId = _deviceService.GetDefaultDevice(EDataFlow.eCapture)?.Id;
+        var defaultMic = _deviceService.GetDefaultDevice(EDataFlow.eCapture);
+        _activeCaptureDeviceId = defaultMic?.Id;
 
-        // In Push-to-Talk mode, baseline state is MUTED until user presses the key
-        EnforceMuteState(true);
+        if (mode == PushToTalkMode.PushToTalk)
+        {
+            // In Push-to-Talk mode, baseline state is MUTED until user presses the key
+            EnforceMuteState(true);
+        }
+        else if (mode == PushToTalkMode.CoughMute)
+        {
+            _wasMutedBeforeCoughHold = defaultMic?.IsMuted ?? false;
+        }
 
         return true;
     }
@@ -69,21 +101,37 @@ public sealed class PushToTalkService : IPushToTalkService
         if (!_isRunning)
             return;
 
+        bool wasHeld = Interlocked.Exchange(ref _isPttActive, 0) == 1;
+        var prevMode = _activeMode;
         _isRunning = false;
         _keyboardHook.Stop();
-        Interlocked.Exchange(ref _isPttActive, 0);
+
+        if (wasHeld && prevMode == PushToTalkMode.CoughMute)
+        {
+            EnforceMuteState(_wasMutedBeforeCoughHold);
+            RaiseStateChanged(prevMode, isKeyHeld: false, isMicMuted: _wasMutedBeforeCoughHold);
+        }
     }
 
     public void UpdateSettings(PushToTalkSettings settings)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-        _keyboardHook.TargetVkCode = ResolveVkCode(_settings.TriggerKey);
+        var newMode = ResolveMode(_settings);
+        bool modeChanged = newMode != _activeMode;
+        _activeMode = newMode;
+
+        _keyboardHook.TargetVkCode = ResolveConfiguredVkCode(_settings);
         _keyboardHook.SuppressTargetKey = _settings.SuppressKey;
 
-        if (_settings.Enabled)
+        if (newMode != PushToTalkMode.Off)
         {
             if (!_isRunning)
             {
+                Start();
+            }
+            else if (modeChanged)
+            {
+                Stop();
                 Start();
             }
         }
@@ -100,8 +148,18 @@ public sealed class PushToTalkService : IPushToTalkService
     {
         if (Interlocked.Exchange(ref _isPttActive, 0) == 1)
         {
-            EnforceMuteState(true);
-            PttStateChanged?.Invoke(this, false);
+            if (_activeMode == PushToTalkMode.CoughMute)
+            {
+                EnforceMuteState(_wasMutedBeforeCoughHold);
+                PttStateChanged?.Invoke(this, !_wasMutedBeforeCoughHold);
+                RaiseStateChanged(PushToTalkMode.CoughMute, isKeyHeld: false, isMicMuted: _wasMutedBeforeCoughHold);
+            }
+            else
+            {
+                EnforceMuteState(true);
+                PttStateChanged?.Invoke(this, false);
+                RaiseStateChanged(PushToTalkMode.PushToTalk, isKeyHeld: false, isMicMuted: true);
+            }
         }
     }
 
@@ -109,18 +167,34 @@ public sealed class PushToTalkService : IPushToTalkService
     {
         if (!_isRunning) return;
 
-        // Atomic state transition: Idle (0) -> Speaking (1)
+        // Atomic state transition: Released (0) -> Held (1)
         if (Interlocked.CompareExchange(ref _isPttActive, 1, 0) == 0)
         {
-            // Unmute hardware capture line
-            EnforceMuteState(false);
-
-            if (_settings.PlayChime)
+            if (_activeMode == PushToTalkMode.CoughMute)
             {
-                _chimeService?.PlayMicUnmutedChime();
+                var mic = GetActiveCaptureDevice();
+                _wasMutedBeforeCoughHold = mic?.IsMuted ?? false;
+                EnforceMuteState(true);
+                if (_settings.PlayChime)
+                {
+                    _chimeService?.PlayMicMutedChime();
+                }
+                PttStateChanged?.Invoke(this, false);
+                RaiseStateChanged(PushToTalkMode.CoughMute, isKeyHeld: true, isMicMuted: true);
             }
+            else
+            {
+                // Push-to-Talk: unmute hardware capture line
+                EnforceMuteState(false);
 
-            PttStateChanged?.Invoke(this, true);
+                if (_settings.PlayChime)
+                {
+                    _chimeService?.PlayMicUnmutedChime();
+                }
+
+                PttStateChanged?.Invoke(this, true);
+                RaiseStateChanged(PushToTalkMode.PushToTalk, isKeyHeld: true, isMicMuted: false);
+            }
         }
     }
 
@@ -128,18 +202,33 @@ public sealed class PushToTalkService : IPushToTalkService
     {
         if (!_isRunning) return;
 
-        // Atomic state transition: Speaking (1) -> Idle (0)
+        // Atomic state transition: Held (1) -> Released (0)
         if (Interlocked.CompareExchange(ref _isPttActive, 0, 1) == 1)
         {
-            // Mute hardware capture line
-            EnforceMuteState(true);
-
-            if (_settings.PlayChime)
+            if (_activeMode == PushToTalkMode.CoughMute)
             {
-                _chimeService?.PlayMicMutedChime();
+                bool restoreMuted = _wasMutedBeforeCoughHold;
+                EnforceMuteState(restoreMuted);
+                if (_settings.PlayChime && !restoreMuted)
+                {
+                    _chimeService?.PlayMicUnmutedChime();
+                }
+                PttStateChanged?.Invoke(this, !restoreMuted);
+                RaiseStateChanged(PushToTalkMode.CoughMute, isKeyHeld: false, isMicMuted: restoreMuted);
             }
+            else
+            {
+                // Push-to-Talk: mute hardware capture line
+                EnforceMuteState(true);
 
-            PttStateChanged?.Invoke(this, false);
+                if (_settings.PlayChime)
+                {
+                    _chimeService?.PlayMicMutedChime();
+                }
+
+                PttStateChanged?.Invoke(this, false);
+                RaiseStateChanged(PushToTalkMode.PushToTalk, isKeyHeld: false, isMicMuted: true);
+            }
         }
     }
 
@@ -155,6 +244,15 @@ public sealed class PushToTalkService : IPushToTalkService
 
         if (!_isRunning) return;
 
+        if (_activeMode == PushToTalkMode.CoughMute)
+        {
+            if (IsPttActive)
+            {
+                _deviceService.SetMasterMute(e.DeviceId, true);
+            }
+            return;
+        }
+
         // If user was holding PTT during a mic switch, restore mute on the previous mic so it isn't left hot.
         if (IsPttActive &&
             !string.IsNullOrEmpty(previousMicId) &&
@@ -168,13 +266,18 @@ public sealed class PushToTalkService : IPushToTalkService
         _deviceService.SetMasterMute(e.DeviceId, shouldMute);
     }
 
+    private AudioDeviceInfo? GetActiveCaptureDevice()
+    {
+        return _deviceService.GetDefaultDevice(EDataFlow.eCapture, ERole.eCommunications)
+            ?? _deviceService.GetDefaultDevice(EDataFlow.eCapture, ERole.eConsole);
+    }
+
     private void EnforceMuteState(bool isMuted)
     {
         string? micId = _activeCaptureDeviceId;
         if (string.IsNullOrEmpty(micId))
         {
-            var mic = _deviceService.GetDefaultDevice(EDataFlow.eCapture, ERole.eCommunications)
-                   ?? _deviceService.GetDefaultDevice(EDataFlow.eCapture, ERole.eConsole);
+            var mic = GetActiveCaptureDevice();
             micId = mic?.Id;
             _activeCaptureDeviceId = micId;
         }
@@ -183,6 +286,30 @@ public sealed class PushToTalkService : IPushToTalkService
         {
             _deviceService.SetMasterMute(micId, isMuted);
         }
+    }
+
+    private void RaiseStateChanged(PushToTalkMode mode, bool isKeyHeld, bool isMicMuted)
+    {
+        try
+        {
+            StateChanged?.Invoke(this, new PushToTalkStateChangedEventArgs(mode, isKeyHeld, isMicMuted));
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogger.Instance.LogSwallowed(ex);
+        }
+    }
+
+    public static uint ResolveConfiguredVkCode(PushToTalkSettings settings)
+    {
+        if (settings?.HoldKey is { Enabled: true } hold &&
+            !string.IsNullOrWhiteSpace(hold.Key) &&
+            VirtualKeyMap.TryParseBinding(hold, out _, out uint holdVk) &&
+            holdVk != 0)
+        {
+            return holdVk;
+        }
+        return ResolveVkCode(settings?.TriggerKey ?? "Capital");
     }
 
     public static uint ResolveVkCode(string key)

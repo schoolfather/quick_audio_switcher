@@ -2,13 +2,12 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
     <!--
-        Single entry point for every visual resource in the app (App.xaml merges this; UI snapshot tests
+        Single entry point for every visual resource in SoundBar (App.xaml merges this; UI snapshot tests
         load it into a bare Application without starting the real app).
 
-        Design language: Windows 11 Fluent via WPF-UI. Use the WPF-UI theme brushes
-        (TextFillColorPrimaryBrush, CardBackgroundFillColorDefaultBrush, ...) as DynamicResource so
-        Light/Dark switch live. The legacy Theme* brushes below are kept only for screens that have not
-        been migrated yet; ThemeManager keeps both in sync.
+        Design language: macOS Sequoia Control Center + Windows 11 Fluent via WPF-UI.
+        Use Mac* semantic brushes and WPF-UI theme brushes as DynamicResource so Light/Dark switch live.
+        ThemeManager.ApplyBrushes keeps all brushes synchronized with Windows Light/Dark mode.
     -->
     <ResourceDictionary.MergedDictionaries>
         <ui:ThemesDictionary Theme="Dark" />
@@ -17,6 +16,575 @@
     </ResourceDictionary.MergedDictionaries>
 
     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+
+    <!-- macOS Sequoia Control Center Corner Radii -->
+    <CornerRadius x:Key="Radius.MacShell">20</CornerRadius>
+    <CornerRadius x:Key="Radius.MacCard">14</CornerRadius>
+    <CornerRadius x:Key="Radius.MacPill">12</CornerRadius>
+
+    <!-- macOS 26 Tahoe Liquid Glass Dynamic Brushes (Clear Dark defaults; ThemeManager.ApplyBrushes swaps Dark/Light + Clear/Tinted + ReduceTransparency) -->
+    <SolidColorBrush x:Key="LiquidShellBrush" Color="#6B121620"/>
+    <SolidColorBrush x:Key="LiquidFloatingSidebarBrush" Color="#1CFFFFFF"/>
+    <SolidColorBrush x:Key="LiquidCardBrush" Color="#15FFFFFF"/>
+    <SolidColorBrush x:Key="LiquidCardHoverBrush" Color="#24FFFFFF"/>
+    <SolidColorBrush x:Key="LiquidPillBrush" Color="#1AFFFFFF"/>
+    <SolidColorBrush x:Key="LiquidPillActiveBrush" Color="#33FFFFFF"/>
+
+    <LinearGradientBrush x:Key="LiquidRimBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#85FFFFFF" Offset="0.0"/>
+        <GradientStop Color="#24FFFFFF" Offset="0.35"/>
+        <GradientStop Color="#10FFFFFF" Offset="0.68"/>
+        <GradientStop Color="#48FFFFFF" Offset="1.0"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="LiquidCardRimBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#4DFFFFFF" Offset="0.0"/>
+        <GradientStop Color="#17FFFFFF" Offset="0.4"/>
+        <GradientStop Color="#0AFFFFFF" Offset="0.72"/>
+        <GradientStop Color="#2BFFFFFF" Offset="1.0"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="LiquidSheenBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#22FFFFFF" Offset="0.0"/>
+        <GradientStop Color="#00FFFFFF" Offset="0.38"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="LiquidAccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FF0A84FF" Offset="0.0"/>
+        <GradientStop Color="#FF38BDF8" Offset="1.0"/>
+    </LinearGradientBrush>
+
+    <!-- macOS 26 Tahoe Liquid Glass Reusable Styles -->
+    <Style x:Key="LiquidGlassCardStyle" TargetType="Border">
+        <Setter Property="CornerRadius" Value="18"/>
+        <Setter Property="Background" Value="{DynamicResource LiquidCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LiquidCardRimBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <Style x:Key="LiquidGlassPillContainerStyle" TargetType="Border">
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="Background" Value="{DynamicResource LiquidPillBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LiquidCardRimBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <Style x:Key="LiquidLensSliderStyle" TargetType="Slider">
+        <Setter Property="IsMoveToPointEnabled" Value="True"/>
+        <Setter Property="Minimum" Value="0"/>
+        <Setter Property="Maximum" Value="100"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Focusable" Value="True"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid VerticalAlignment="Center" Height="{TemplateBinding Height}" Background="Transparent" Cursor="Hand">
+                        <Border x:Name="TrackBackground"
+                                Height="22"
+                                CornerRadius="11"
+                                Background="{DynamicResource LiquidPillBrush}"
+                                BorderBrush="{DynamicResource LiquidCardRimBrush}"
+                                BorderThickness="1"
+                                SnapsToDevicePixels="True"/>
+                        <Track x:Name="PART_Track" Height="22">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Style="{x:Null}" Command="{x:Static Slider.DecreaseLarge}" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="{DynamicResource LiquidAccentGradientBrush}"
+                                                    CornerRadius="11,0,0,11"
+                                                    Margin="1,1,0,1"
+                                                    SnapsToDevicePixels="True"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Style="{x:Null}" Command="{x:Static Slider.IncreaseLarge}" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="Transparent"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb x:Name="PART_Thumb" Style="{x:Null}" Width="22" Height="22" Focusable="False">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Grid Width="22" Height="22" Background="Transparent">
+                                                <!-- Crisp lightweight glow ring shown on hover/drag (zero uncached DropShadowEffect) -->
+                                                <Border x:Name="ThumbGlowRing"
+                                                        Width="22" Height="22"
+                                                        CornerRadius="11"
+                                                        Margin="-2"
+                                                        BorderBrush="{DynamicResource MacAccentBrush}"
+                                                        BorderThickness="2"
+                                                        Opacity="0"
+                                                        IsHitTestVisible="False"/>
+                                                <Border x:Name="ThumbLens"
+                                                        Width="22" Height="22"
+                                                        CornerRadius="11"
+                                                        Background="#F8FFFFFF"
+                                                        BorderBrush="#38000000"
+                                                        BorderThickness="1"
+                                                        RenderTransformOrigin="0.5,0.5"
+                                                        SnapsToDevicePixels="True">
+                                                    <Border.RenderTransform>
+                                                        <ScaleTransform x:Name="ThumbScale" ScaleX="1" ScaleY="1"/>
+                                                    </Border.RenderTransform>
+                                                    <Border Margin="1.5"
+                                                            CornerRadius="9.5"
+                                                            BorderBrush="{DynamicResource LiquidRimBrush}"
+                                                            BorderThickness="1"
+                                                            Background="{DynamicResource LiquidSheenBrush}"
+                                                            IsHitTestVisible="False"/>
+                                                </Border>
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="ThumbLens" Property="BorderBrush" Value="{DynamicResource MacAccentBrush}"/>
+                                                    <Setter TargetName="ThumbGlowRing" Property="Opacity" Value="0.28"/>
+                                                    <Trigger.EnterActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleX" To="1.08" Duration="0:0:0.14">
+                                                                    <DoubleAnimation.EasingFunction>
+                                                                        <BackEase Amplitude="0.3" EasingMode="EaseOut"/>
+                                                                    </DoubleAnimation.EasingFunction>
+                                                                </DoubleAnimation>
+                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleY" To="1.08" Duration="0:0:0.14">
+                                                                    <DoubleAnimation.EasingFunction>
+                                                                        <BackEase Amplitude="0.3" EasingMode="EaseOut"/>
+                                                                    </DoubleAnimation.EasingFunction>
+                                                                </DoubleAnimation>
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.EnterActions>
+                                                    <Trigger.ExitActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleX" To="1.0" Duration="0:0:0.12">
+                                                                    <DoubleAnimation.EasingFunction>
+                                                                        <CubicEase EasingMode="EaseOut"/>
+                                                                    </DoubleAnimation.EasingFunction>
+                                                                </DoubleAnimation>
+                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleY" To="1.0" Duration="0:0:0.12">
+                                                                    <DoubleAnimation.EasingFunction>
+                                                                        <CubicEase EasingMode="EaseOut"/>
+                                                                    </DoubleAnimation.EasingFunction>
+                                                                </DoubleAnimation>
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.ExitActions>
+                                                </Trigger>
+                                                <Trigger Property="IsDragging" Value="True">
+                                                    <Setter TargetName="ThumbLens" Property="BorderBrush" Value="{DynamicResource MacAccentBrush}"/>
+                                                    <Setter TargetName="ThumbLens" Property="BorderThickness" Value="1.5"/>
+                                                    <Setter TargetName="ThumbGlowRing" Property="Opacity" Value="0.48"/>
+                                                    <Trigger.EnterActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleX" To="1.12" Duration="0:0:0.1">
+                                                                    <DoubleAnimation.EasingFunction>
+                                                                        <CubicEase EasingMode="EaseOut"/>
+                                                                    </DoubleAnimation.EasingFunction>
+                                                                </DoubleAnimation>
+                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleY" To="1.12" Duration="0:0:0.1">
+                                                                    <DoubleAnimation.EasingFunction>
+                                                                        <CubicEase EasingMode="EaseOut"/>
+                                                                    </DoubleAnimation.EasingFunction>
+                                                                </DoubleAnimation>
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.EnterActions>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="TrackBackground" Property="BorderBrush" Value="{DynamicResource LiquidRimBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="TrackBackground" Property="BorderBrush" Value="{DynamicResource MacAccentBrush}"/>
+                            <Setter TargetName="TrackBackground" Property="BorderThickness" Value="1.5"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- macOS Sequoia Control Center Dynamic Brushes (Dark defaults; ThemeManager.ApplyBrushes swaps Light/Dark) -->
+    <SolidColorBrush x:Key="MacSurfaceBrush" Color="#E61E1E22"/>
+    <SolidColorBrush x:Key="MacSurfaceBorderBrush" Color="#33FFFFFF"/>
+    <SolidColorBrush x:Key="MacCardBrush" Color="#1FFFFFFF"/>
+    <SolidColorBrush x:Key="MacCardHoverBrush" Color="#2EFFFFFF"/>
+    <SolidColorBrush x:Key="MacCardBorderBrush" Color="#22FFFFFF"/>
+    <SolidColorBrush x:Key="MacPillBackgroundBrush" Color="#EB1C1C20"/>
+    <SolidColorBrush x:Key="MacPillTrackBrush" Color="#29FFFFFF"/>
+    <SolidColorBrush x:Key="MacPillFillBrush" Color="#F2FFFFFF"/>
+    <SolidColorBrush x:Key="MacAccentBrush" Color="#FF0A84FF"/>
+    <SolidColorBrush x:Key="MacAccentHoverBrush" Color="#FF409CFF"/>
+    <SolidColorBrush x:Key="MacSuccessBrush" Color="#FF30D158"/>
+    <SolidColorBrush x:Key="MacWarningBrush" Color="#FFFF9F0A"/>
+    <SolidColorBrush x:Key="MacDangerBrush" Color="#FFFF453A"/>
+    <SolidColorBrush x:Key="MacTextPrimaryBrush" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="MacTextSecondaryBrush" Color="#B3FFFFFF"/>
+    <SolidColorBrush x:Key="MacTextTertiaryBrush" Color="#73FFFFFF"/>
+    <SolidColorBrush x:Key="MacDividerBrush" Color="#1FFFFFFF"/>
+
+    <!-- macOS Sequoia/Sonoma Glassmorphism Dynamic Brushes (Dark defaults; ThemeManager.ApplyBrushes swaps Light/Dark + ReduceTransparency) -->
+    <SolidColorBrush x:Key="MacGlassSidebarBrush" Color="#52161A24"/>
+    <SolidColorBrush x:Key="MacGlassContentBrush" Color="#6E121620"/>
+    <SolidColorBrush x:Key="MacGlassOuterBorderBrush" Color="#24FFFFFF"/>
+    <SolidColorBrush x:Key="MacGlassSidebarDividerBrush" Color="#14FFFFFF"/>
+    <SolidColorBrush x:Key="MacGlassGroupBrush" Color="#0DFFFFFF"/>
+    <SolidColorBrush x:Key="MacGlassGroupBorderBrush" Color="#14FFFFFF"/>
+    <SolidColorBrush x:Key="MacGlassRowDividerBrush" Color="#0FFFFFFF"/>
+    <SolidColorBrush x:Key="MacGlassNavSelectedBrush" Color="#1FFFFFFF"/>
+    <SolidColorBrush x:Key="MacGlassNavHoverBrush" Color="#12FFFFFF"/>
+    <SolidColorBrush x:Key="MacGlassProCardBrush" Color="#14FFFFFF"/>
+    <SolidColorBrush x:Key="MacGlassAccentBrush" Color="#FF0A84FF"/>
+
+    <!-- macOS Sequoia Grouped Inset Container & Divider Styles -->
+    <Style x:Key="MacGroupedInsetContainerStyle" TargetType="Border">
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Background" Value="{DynamicResource MacGlassGroupBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource MacGlassGroupBorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <Style x:Key="MacInsetDividerStyle" TargetType="Border">
+        <Setter Property="Height" Value="1"/>
+        <Setter Property="Margin" Value="16,0,0,0"/>
+        <Setter Property="Background" Value="{DynamicResource MacGlassRowDividerBrush}"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <!-- macOS Sequoia Pill ToggleSwitch Style (spring-animated TranslateTransform knob) -->
+    <Style x:Key="MacToggleSwitchStyle" TargetType="{x:Type ui:ToggleSwitch}">
+        <Setter Property="Width" Value="38"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="MinWidth" Value="38"/>
+        <Setter Property="MinHeight" Value="22"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:ToggleSwitch}">
+                    <Border x:Name="Track"
+                            Width="38"
+                            Height="22"
+                            CornerRadius="11"
+                            Background="{DynamicResource MacPillTrackBrush}"
+                            BorderBrush="{DynamicResource MacGlassGroupBorderBrush}"
+                            BorderThickness="1"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Border x:Name="Knob"
+                                    Width="16"
+                                    Height="16"
+                                    CornerRadius="8"
+                                    Background="#FFFFFFFF"
+                                    BorderBrush="#2E000000"
+                                    BorderThickness="0.75"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center"
+                                    Margin="2,0,0,0"
+                                    SnapsToDevicePixels="True">
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="KnobTranslate" X="0"/>
+                                </Border.RenderTransform>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource MacGlassAccentBrush}"/>
+                            <Setter TargetName="Track" Property="BorderBrush" Value="Transparent"/>
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="KnobTranslate"
+                                                         Storyboard.TargetProperty="X"
+                                                         To="16"
+                                                         Duration="0:0:0.18">
+                                            <DoubleAnimation.EasingFunction>
+                                                <BackEase Amplitude="0.28" EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="KnobTranslate"
+                                                         Storyboard.TargetProperty="X"
+                                                         To="0"
+                                                         Duration="0:0:0.15">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                                <Condition Property="IsChecked" Value="False"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource MacGlassOuterBorderBrush}"/>
+                        </MultiTrigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource MacGlassAccentBrush}"/>
+                            <Setter TargetName="Track" Property="BorderThickness" Value="1.5"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- macOS Sequoia Glass ComboBox Style (8px rounded glass look, clean Light/Dark readability) -->
+    <Style x:Key="MacComboBoxItemStyle" TargetType="ComboBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource MacTextPrimaryBrush}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Padding" Value="10,6"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="ItemBorder"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="6"
+                            Padding="{TemplateBinding Padding}"
+                            Margin="0,1"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource MacGlassNavHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource MacGlassNavSelectedBrush}"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="MacComboBoxStyle" TargetType="ComboBox">
+        <Setter Property="Foreground" Value="{DynamicResource MacTextPrimaryBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource MacGlassGroupBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource MacGlassGroupBorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="Padding" Value="10,4,28,4"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource MacComboBoxItemStyle}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid x:Name="RootGrid" SnapsToDevicePixels="True" ClipToBounds="True">
+                        <ToggleButton x:Name="ToggleButton"
+                                      Style="{x:Null}"
+                                      Focusable="False"
+                                      ClickMode="Press"
+                                      Cursor="Hand"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="ToggleBorder"
+                                            CornerRadius="10"
+                                            Background="{DynamicResource LiquidPillBrush}"
+                                            BorderBrush="{DynamicResource LiquidCardRimBrush}"
+                                            BorderThickness="1"
+                                            SnapsToDevicePixels="True">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="28"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Path Grid.Column="1"
+                                                  Data="M 0 0 L 4 4 L 8 0"
+                                                  Stroke="{DynamicResource MacTextSecondaryBrush}"
+                                                  StrokeThickness="1.5"
+                                                  StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round"
+                                                  StrokeLineJoin="Round"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ToggleBorder" Property="Background" Value="{DynamicResource LiquidCardHoverBrush}"/>
+                                            <Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{DynamicResource LiquidRimBrush}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="ToggleBorder" Property="BorderBrush" Value="{DynamicResource MacGlassAccentBrush}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+
+                        <ContentPresenter x:Name="ContentSite"
+                                          IsHitTestVisible="False"
+                                          Content="{TemplateBinding SelectionBoxItem}"
+                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+
+                        <Popup x:Name="PART_Popup"
+                               AllowsTransparency="True"
+                               IsOpen="{TemplateBinding IsDropDownOpen}"
+                               Placement="Bottom"
+                               PopupAnimation="Fade"
+                               Focusable="False">
+                            <Border x:Name="DropDownBorder"
+                                    MinWidth="{TemplateBinding ActualWidth}"
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                    Margin="0,4,0,0"
+                                    Padding="4"
+                                    CornerRadius="10"
+                                    Background="{DynamicResource MacSurfaceBrush}"
+                                    BorderBrush="{DynamicResource MacSurfaceBorderBrush}"
+                                    BorderThickness="1"
+                                    SnapsToDevicePixels="True">
+                                <ScrollViewer CanContentScroll="True"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- macOS Module Card Style -->
+    <Style x:Key="MacModuleCardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource MacCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource MacCardBorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.MacCard}"/>
+        <Setter Property="Padding" Value="12,10"/>
+    </Style>
+
+    <!-- macOS Sequoia Full-Height Pill Slider Style -->
+    <Style x:Key="MacPillSliderStyle" TargetType="Slider">
+        <Setter Property="IsMoveToPointEnabled" Value="True"/>
+        <Setter Property="Minimum" Value="0"/>
+        <Setter Property="Maximum" Value="100"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid VerticalAlignment="Center" Height="{TemplateBinding Height}" Background="Transparent" Cursor="Hand">
+                        <!-- Rounded Pill Track -->
+                        <Border x:Name="TrackBackground"
+                                Height="20"
+                                CornerRadius="10"
+                                Background="{DynamicResource MacPillTrackBrush}"
+                                BorderBrush="{DynamicResource MacCardBorderBrush}"
+                                BorderThickness="1"
+                                SnapsToDevicePixels="True"/>
+                        <Track x:Name="PART_Track" Height="20">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Style="{x:Null}" Command="{x:Static Slider.DecreaseLarge}" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="{DynamicResource MacPillFillBrush}"
+                                                    CornerRadius="10,0,0,10"
+                                                    Margin="1,1,0,1"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Style="{x:Null}" Command="{x:Static Slider.IncreaseLarge}" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="Transparent"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Style="{x:Null}" Width="20" Height="20" Focusable="False">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border x:Name="ThumbCircle"
+                                                    Width="20" Height="20"
+                                                    CornerRadius="10"
+                                                    Background="#FFFFFFFF"
+                                                    BorderBrush="#33000000"
+                                                    BorderThickness="1"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
     <!-- Legacy brushes (dark defaults; ThemeManager.ApplyBrushes swaps them) -->
     <SolidColorBrush x:Key="ThemeWindowBackground" Color="#161616"/>

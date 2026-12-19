@@ -41,7 +41,9 @@ namespace QuickAudioSwitcher.Core.Services
             "whatsapp",
             "viber",
             "steamchat",
-            "line"
+            "line",
+            "zalo",
+            "zalocall"
         };
 
         private readonly ConcurrentDictionary<string, bool> _customChatApps = new(StringComparer.OrdinalIgnoreCase);
@@ -50,9 +52,70 @@ namespace QuickAudioSwitcher.Core.Services
         private readonly ConcurrentDictionary<string, float> _baselineVolumes = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, float> _lastAppliedVolumes = new(StringComparer.OrdinalIgnoreCase);
 
+        private string? _explicitGameSessionKey;
+        private string? _explicitVoiceSessionKey;
         private float _balance = 0.0f;
         private ChatMixState _currentState = new(0.0f, 1.0f, 1.0f, false);
         private bool _disposed;
+
+        /// <summary>Explicitly selected Game session key (v4 2-session picker; null = legacy multi-app heuristic).</summary>
+        public string? SelectedGameSessionKey { get { lock (_syncLock) return _explicitGameSessionKey; } }
+        /// <summary>Explicitly selected Voice session key (v4 2-session picker; null = legacy multi-app heuristic).</summary>
+        public string? SelectedVoiceSessionKey { get { lock (_syncLock) return _explicitVoiceSessionKey; } }
+
+        /// <summary>
+        /// v4 2-session picker: assigns explicit Game &amp; Voice session keys. Rejects duplicate same-session selection.
+        /// Returns false if gameSessionKey and voiceSessionKey refer to the exact same session.
+        /// </summary>
+        public bool SetSessionPair(string? gameSessionKey, string? voiceSessionKey)
+        {
+            string? g = string.IsNullOrWhiteSpace(gameSessionKey) ? null : gameSessionKey.Trim();
+            string? v = string.IsNullOrWhiteSpace(voiceSessionKey) ? null : voiceSessionKey.Trim();
+            if (g != null && v != null && string.Equals(g, v, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            bool shouldApply;
+            lock (_syncLock)
+            {
+                if (_disposed) return false;
+                _explicitGameSessionKey = g;
+                _explicitVoiceSessionKey = v;
+                shouldApply = Math.Abs(_balance) > 0.0001f;
+            }
+
+            if (shouldApply) ApplyCurrentMixCore();
+            return true;
+        }
+
+        /// <summary>Auto-suggests a Game/Media session and a Voice session from currently active audio sessions.</summary>
+        public (string? GameSessionKey, string? VoiceSessionKey) SuggestSessionPair()
+        {
+            var sessions = _sessionService.GetActiveSessions();
+            if (sessions == null || sessions.Count == 0) return (null, null);
+
+            var voice = sessions.FirstOrDefault(s =>
+                !string.Equals(s.GroupKey, "#systemsounds", StringComparison.OrdinalIgnoreCase) &&
+                IsChatApp(!string.IsNullOrEmpty(s.ProcessName) ? s.ProcessName : s.GroupKey));
+
+            var candidates = sessions
+                .Where(s =>
+                    !string.Equals(s.GroupKey, "#systemsounds", StringComparison.OrdinalIgnoreCase) &&
+                    (voice == null || !string.Equals(s.GroupKey, voice.GroupKey, StringComparison.OrdinalIgnoreCase)) &&
+                    !IsChatApp(!string.IsNullOrEmpty(s.ProcessName) ? s.ProcessName : s.GroupKey))
+                .ToList();
+
+            static bool IsBackgroundMedia(string? proc)
+            {
+                string n = NormalizeProcessName(proc);
+                return n is "spotify" or "vlc" or "foobar2000" or "applemusic" or "music" or "tidal";
+            }
+
+            var game = candidates.FirstOrDefault(s => !IsBackgroundMedia(s.ProcessName)) ?? candidates.FirstOrDefault();
+
+            return (game?.GroupKey, voice?.GroupKey);
+        }
 
         /// <summary>
         /// Fired whenever the Chat-Mix balance or volume scales change.
@@ -311,8 +374,21 @@ namespace QuickAudioSwitcher.Core.Services
                     string key = session.GroupKey;
                     string proc = !string.IsNullOrEmpty(session.ProcessName) ? session.ProcessName : session.GroupKey;
 
-                    bool isChat = IsChatApp(proc);
-                    float scale = isChat ? chatScale : gameScale;
+                    float scale;
+                    if (_explicitGameSessionKey != null || _explicitVoiceSessionKey != null)
+                    {
+                        bool isSelectedVoice = _explicitVoiceSessionKey != null &&
+                            string.Equals(key, _explicitVoiceSessionKey, StringComparison.OrdinalIgnoreCase);
+                        bool isSelectedGame = _explicitGameSessionKey != null &&
+                            string.Equals(key, _explicitGameSessionKey, StringComparison.OrdinalIgnoreCase);
+                        if (!isSelectedVoice && !isSelectedGame) continue;
+                        scale = isSelectedVoice ? chatScale : gameScale;
+                    }
+                    else
+                    {
+                        bool isChat = IsChatApp(proc);
+                        scale = isChat ? chatScale : gameScale;
+                    }
 
                     if (!_baselineVolumes.TryGetValue(key, out float baseline))
                     {

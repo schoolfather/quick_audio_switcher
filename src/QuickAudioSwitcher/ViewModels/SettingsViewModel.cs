@@ -2,10 +2,7 @@ using QuickAudioSwitcher.Services;
 using QuickAudioSwitcher.Localization;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -13,20 +10,18 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using QuickAudioSwitcher.Core;
-using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
-using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
 
 namespace QuickAudioSwitcher.ViewModels
 {
     public enum SettingsTab
     {
         General = 0,
-        Hotkeys = 1,
-        Devices = 2,
-        ProfilesAndRules = 3,
-        Integrations = 4
+        SoundHeadphones = 1,
+        AudioRouting = 2,
+        Automation = 3,
+        Hotkeys = 4
     }
 
     public abstract class ViewModelBase : INotifyPropertyChanged
@@ -78,165 +73,19 @@ namespace QuickAudioSwitcher.ViewModels
                 if (SetProperty(ref _currentTab, value))
                 {
                     OnPropertyChanged(nameof(IsGeneralTabActive));
+                    OnPropertyChanged(nameof(IsSoundHeadphonesTabActive));
+                    OnPropertyChanged(nameof(IsAudioRoutingTabActive));
+                    OnPropertyChanged(nameof(IsAutomationTabActive));
                     OnPropertyChanged(nameof(IsHotkeysTabActive));
-                    OnPropertyChanged(nameof(IsDevicesTabActive));
-                    OnPropertyChanged(nameof(IsProfilesAndRulesTabActive));
-                    OnPropertyChanged(nameof(IsIntegrationsTabActive));
                 }
             }
         }
 
         public bool IsGeneralTabActive => CurrentTab == SettingsTab.General;
+        public bool IsSoundHeadphonesTabActive => CurrentTab == SettingsTab.SoundHeadphones;
+        public bool IsAudioRoutingTabActive => CurrentTab == SettingsTab.AudioRouting;
+        public bool IsAutomationTabActive => CurrentTab == SettingsTab.Automation;
         public bool IsHotkeysTabActive => CurrentTab == SettingsTab.Hotkeys;
-        public bool IsDevicesTabActive => CurrentTab == SettingsTab.Devices;
-        public bool IsProfilesAndRulesTabActive => CurrentTab == SettingsTab.ProfilesAndRules;
-        public bool IsIntegrationsTabActive => CurrentTab == SettingsTab.Integrations;
-
-        private bool _isTokenRevealed;
-
-        public bool IsLocalApiEnabled
-        {
-            get => _settings.IsLocalApiEnabled;
-            set
-            {
-                if (_settings.IsLocalApiEnabled != value)
-                {
-                    if (value && _licenseService != null && !_licenseService.IsPro)
-                    {
-                        OpenPaywallCommand.Execute(null);
-                        OnPropertyChanged();
-                        return;
-                    }
-
-                    _settings.IsLocalApiEnabled = value;
-                    if (value && string.IsNullOrWhiteSpace(_settings.LocalApiToken))
-                    {
-                        _settings.LocalApiToken = AppSettings.GenerateApiToken();
-                        OnPropertyChanged(nameof(LocalApiToken));
-                        OnPropertyChanged(nameof(TokenDisplayText));
-                    }
-                    _settingsManager.SaveSettings(_settings);
-                    App.SyncLocalApiServerNow();
-                    OnPropertyChanged();
-                    RefreshLocalApiStatus();
-                }
-            }
-        }
-
-        public int LocalApiPort
-        {
-            get => _settings.LocalApiPort;
-            set
-            {
-                int clamped = Math.Clamp(value, 1024, 65535);
-                if (_settings.LocalApiPort != clamped)
-                {
-                    _settings.LocalApiPort = clamped;
-                    _settingsManager.SaveSettings(_settings);
-                    if (_settings.IsLocalApiEnabled)
-                    {
-                        App.SyncLocalApiServerNow();
-                    }
-                    OnPropertyChanged();
-                    OnPropertyChanged(nameof(LocalApiBaseUrl));
-                    OnPropertyChanged(nameof(LocalApiWsUrl));
-                    RefreshLocalApiStatus();
-                }
-            }
-        }
-
-        public string LocalApiBaseUrl => $"http://127.0.0.1:{LocalApiPort}";
-        public string LocalApiWsUrl => $"ws://127.0.0.1:{LocalApiPort}/ws";
-
-        private void RefreshLocalApiStatus()
-        {
-            OnPropertyChanged(nameof(LocalApiStatusText));
-            OnPropertyChanged(nameof(LocalApiStatusBrush));
-        }
-
-        public string LocalApiToken
-        {
-            get => _settings.LocalApiToken ?? "";
-            set
-            {
-                if (_settings.LocalApiToken != value)
-                {
-                    _settings.LocalApiToken = value;
-                    OnPropertyChanged();
-                    OnPropertyChanged(nameof(TokenDisplayText));
-                    OnSettingsChangedDebounced();
-                }
-            }
-        }
-
-        public bool IsTokenRevealed
-        {
-            get => _isTokenRevealed;
-            set
-            {
-                if (SetProperty(ref _isTokenRevealed, value))
-                {
-                    OnPropertyChanged(nameof(TokenDisplayText));
-                    OnPropertyChanged(nameof(TokenRevealToolTip));
-                    OnPropertyChanged(nameof(TokenRevealIcon));
-                }
-            }
-        }
-
-        public string TokenDisplayText
-        {
-            get
-            {
-                if (string.IsNullOrEmpty(LocalApiToken)) return "";
-                return IsTokenRevealed ? LocalApiToken : new string('\u2022', Math.Min(LocalApiToken.Length, 32));
-            }
-        }
-
-        public string TokenRevealToolTip => Loc.Get(IsTokenRevealed ? "Settings_TokenHide" : "Settings_TokenReveal");
-
-        public SymbolRegular TokenRevealIcon => IsTokenRevealed ? SymbolRegular.EyeOff24 : SymbolRegular.Eye24;
-
-        public string LocalApiStatusText
-        {
-            get
-            {
-                var snap = App.GetLocalApiStatusSnapshot();
-                if (!string.IsNullOrWhiteSpace(snap.LastError))
-                {
-                    return Loc.Format("Settings_LocalApiStatusError", snap.LastError);
-                }
-                if (!IsLocalApiEnabled)
-                {
-                    return Loc.Get("Settings_LocalApiStatusStopped");
-                }
-                if (snap.IsRunning)
-                {
-                    return Loc.Format("Settings_LocalApiStatusRunningLive", snap.Port, snap.ConnectedClients);
-                }
-                return Loc.Format("Settings_LocalApiStatusRunning", LocalApiPort);
-            }
-        }
-
-        public System.Windows.Media.Brush LocalApiStatusBrush
-        {
-            get
-            {
-                var snap = App.GetLocalApiStatusSnapshot();
-                if (!string.IsNullOrWhiteSpace(snap.LastError))
-                    return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(239, 68, 68));
-                if (IsLocalApiEnabled && snap.IsRunning)
-                    return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(34, 197, 94));
-                return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184));
-            }
-        }
-
-        public ICommand GenerateNewTokenCommand { get; }
-        public ICommand CopyTokenCommand { get; }
-        public ICommand ToggleTokenRevealCommand { get; }
-        public ICommand InstallStreamDeckPluginCommand { get; }
-        public ICommand TestLocalApiCommand { get; }
-        public ICommand CopyApiBaseUrlCommand { get; }
-        public ICommand CopyCurlExampleCommand { get; }
 
         public string StatusMessage
         {
@@ -252,6 +101,8 @@ namespace QuickAudioSwitcher.ViewModels
 
         // Sub-ViewModels
         public GeneralTabViewModel GeneralTab { get; }
+        public GeneralSettings GeneralSettings => _settings.General;
+        public SoundLabTabViewModel SoundLabTab { get; }
         public HotkeysTabViewModel HotkeysTab { get; }
         public DevicesTabViewModel DevicesTab { get; }
         public ProExtrasViewModel ProExtras { get; }
@@ -279,8 +130,11 @@ namespace QuickAudioSwitcher.ViewModels
         private readonly EventHandler<IReadOnlyList<HotkeyStatus>>? _hotkeysReboundHandler;
         private readonly EventHandler<QuickAudioSwitcher.Core.Models.LicenseStatus>? _licenseChangedHandler;
         private readonly EventHandler? _languageChangedHandler;
+
+        public bool IsOpenBetaFree => _licenseService != null && _licenseService.IsOpenBetaFree;
+        public bool ShowClassicLicenseCard => !IsOpenBetaFree;
         public bool IsPro => _licenseService == null || _licenseService.IsPro;
-        public bool ShowProTeaserBanner => !IsPro;
+        public bool ShowProTeaserBanner => !IsPro && !IsOpenBetaFree;
         public bool IsTrialActive => _licenseService != null && _licenseService.IsTrialActive;
         public string TrialBadgeText => IsTrialActive
             ? Loc.Format("Trial_ActiveBadgeFormat", Math.Max(1, _licenseService!.DaysRemainingInTrial))
@@ -318,6 +172,8 @@ namespace QuickAudioSwitcher.ViewModels
             {
                 _licenseChangedHandler = (s, e) =>
                 {
+                    OnPropertyChanged(nameof(IsOpenBetaFree));
+                    OnPropertyChanged(nameof(ShowClassicLicenseCard));
                     OnPropertyChanged(nameof(IsPro));
                     OnPropertyChanged(nameof(ShowProTeaserBanner));
                     OnPropertyChanged(nameof(IsTrialActive));
@@ -331,8 +187,6 @@ namespace QuickAudioSwitcher.ViewModels
             {
                 OnPropertyChanged(nameof(TrialBadgeText));
                 OnPropertyChanged(nameof(LicenseStatusText));
-                OnPropertyChanged(nameof(LocalApiStatusText));
-                OnPropertyChanged(nameof(TokenRevealToolTip));
             };
             Loc.Instance.LanguageChanged += _languageChangedHandler;
 
@@ -395,6 +249,7 @@ namespace QuickAudioSwitcher.ViewModels
 
             // Instantiate Sub-ViewModels
             GeneralTab = new GeneralTabViewModel(_settings, _startupService, OnSettingsChangedDebounced, ShowStatus);
+            SoundLabTab = new SoundLabTabViewModel(_settings, _deviceService, OnSettingsChangedDebounced, ShowStatus);
             Func<HotkeyBinding, Task<int>>? probeFunc = _hotkeyService != null
                 ? b => _hotkeyService.TestRegisterHotkeyAsync(b)
                 : null;
@@ -428,165 +283,6 @@ namespace QuickAudioSwitcher.ViewModels
                 }
             });
 
-            GenerateNewTokenCommand = new RelayCommand(() =>
-            {
-                string token = AppSettings.GenerateApiToken();
-                LocalApiToken = token;
-                _settings.LocalApiToken = token;
-                _settingsManager.SaveSettings(_settings);
-                ShowStatus(Loc.Get("Settings_TokenGenerated"));
-            });
-
-            CopyTokenCommand = new RelayCommand(() =>
-            {
-                if (!string.IsNullOrEmpty(LocalApiToken))
-                {
-                    try
-                    {
-                        Clipboard.SetText(LocalApiToken);
-                        ShowStatus(Loc.Get("Settings_TokenCopied"));
-                    }
-                    catch (Exception ex)
-                    {
-                        DiagnosticLogger.Instance.LogError("[Settings] Failed to copy token to clipboard", ex);
-                    }
-                }
-            });
-
-            ToggleTokenRevealCommand = new RelayCommand(() =>
-            {
-                IsTokenRevealed = !IsTokenRevealed;
-            });
-
-            CopyApiBaseUrlCommand = new RelayCommand(() =>
-            {
-                try
-                {
-                    Clipboard.SetText(LocalApiBaseUrl);
-                    ShowStatus(Loc.Get("Settings_LocalApiUrlCopied"));
-                }
-                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            });
-
-            CopyCurlExampleCommand = new RelayCommand(() =>
-            {
-                try
-                {
-                    string cmd = $"curl -H \"Authorization: Bearer {LocalApiToken}\" {LocalApiBaseUrl}/api/v1/status";
-                    Clipboard.SetText(cmd);
-                    ShowStatus(Loc.Get("Settings_LocalApiCurlCopied"));
-                }
-                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            });
-
-            TestLocalApiCommand = new RelayCommand(async () =>
-            {
-                if (_licenseService != null && !_licenseService.IsPro)
-                {
-                    OpenPaywallCommand.Execute(null);
-                    return;
-                }
-
-                if (!IsLocalApiEnabled)
-                {
-                    ShowStatus(Loc.Get("Settings_LocalApiTestStopped"));
-                    return;
-                }
-
-                App.SyncLocalApiServerNow();
-                RefreshLocalApiStatus();
-
-                try
-                {
-                    using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(2.5) };
-                    using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, $"{LocalApiBaseUrl}/api/v1/status");
-                    if (!string.IsNullOrEmpty(LocalApiToken))
-                    {
-                        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", LocalApiToken);
-                    }
-                    var sw = Stopwatch.StartNew();
-                    using var resp = await http.SendAsync(req);
-                    sw.Stop();
-
-                    if (resp.IsSuccessStatusCode)
-                    {
-                        ShowStatus(Loc.Format("Settings_LocalApiTestOk", (int)sw.ElapsedMilliseconds));
-                    }
-                    else
-                    {
-                        ShowStatus(Loc.Format("Settings_LocalApiTestFail", $"HTTP {(int)resp.StatusCode}"));
-                    }
-                }
-                catch (Exception ex)
-                {
-                    ShowStatus(Loc.Format("Settings_LocalApiTestFail", ex.Message));
-                }
-                finally
-                {
-                    RefreshLocalApiStatus();
-                }
-            });
-
-            InstallStreamDeckPluginCommand = new RelayCommand(() =>
-            {
-                if (_licenseService != null && !_licenseService.IsPro)
-                {
-                    OpenPaywallCommand.Execute(null);
-                    return;
-                }
-
-                // Auto-enable and start Local Control Server so Stream Deck connects out of the box
-                if (!IsLocalApiEnabled)
-                {
-                    IsLocalApiEnabled = true;
-                }
-
-                try
-                {
-                    string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                    string? pluginFile = null;
-
-                    // M-10: Direct candidate path lookup (never SearchOption.AllDirectories on UI thread)
-                    string[] candidates =
-                    [
-                        Path.Combine(baseDir, "com.mtdstudio.quickaudioswitcher.streamDeckPlugin"),
-                        Path.Combine(baseDir, "Plugins", "com.mtdstudio.quickaudioswitcher.streamDeckPlugin"),
-                        Path.Combine(baseDir, "artifacts", "com.mtdstudio.quickaudioswitcher.streamDeckPlugin"),
-                        Path.Combine(baseDir, "..", "..", "..", "artifacts", "com.mtdstudio.quickaudioswitcher.streamDeckPlugin"),
-                        Path.Combine(baseDir, "..", "..", "..", "..", "artifacts", "com.mtdstudio.quickaudioswitcher.streamDeckPlugin")
-                    ];
-
-                    foreach (var path in candidates)
-                    {
-                        try
-                        {
-                            string fullPath = Path.GetFullPath(path);
-                            if (File.Exists(fullPath))
-                            {
-                                pluginFile = fullPath;
-                                break;
-                            }
-                        }
-                        catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                    }
-
-                    if (pluginFile != null && File.Exists(pluginFile))
-                    {
-                        Process.Start(new ProcessStartInfo(pluginFile) { UseShellExecute = true });
-                        ShowStatus(Loc.Get("Settings_StreamDeckInstallLaunched"));
-                    }
-                    else
-                    {
-                        ShowStatus(Loc.Get("Settings_StreamDeckPluginNotFound"));
-                    }
-                }
-                catch (Exception ex)
-                {
-                    DiagnosticLogger.Instance.LogError("[Settings] Failed to launch Stream Deck plugin installer", ex);
-                    ShowStatus(Loc.Format("Common_Error") + ": " + ex.Message);
-                }
-            });
-
             SaveSettingsCommand = new RelayCommand(SaveAndApplySettings);
             DiscardChangesCommand = new RelayCommand(DiscardChanges);
             CloseCommand = new RelayCommand(() => RequestClose?.Invoke(this, EventArgs.Empty));
@@ -602,7 +298,7 @@ namespace QuickAudioSwitcher.ViewModels
             _debounceCts = new CancellationTokenSource();
             var token = _debounceCts.Token;
 
-            Task.Delay(500, token).ContinueWith(t =>
+            Task.Delay(250, token).ContinueWith(t =>
             {
                 if (!t.IsCanceled && !token.IsCancellationRequested)
                 {
@@ -613,17 +309,42 @@ namespace QuickAudioSwitcher.ViewModels
                         lock (_settings)
                         {
                             GeneralTab.ApplyToModel(_settings);
+                            SoundLabTab.ApplyToModel(_settings);
                             HotkeysTab.ApplyToModel(_settings);
                             DevicesTab.ApplyToModel(_settings);
                             ProfilesAndRulesTab.ApplyToModel(_settings);
-                            _settings.IsLocalApiEnabled = IsLocalApiEnabled;
-                            _settings.LocalApiPort = LocalApiPort;
-                            _settings.LocalApiToken = LocalApiToken;
                             _settingsManager.SaveSettings(_settings);
                         }
+                        HasChanges = false;
+                        ShowStatus(Loc.Get("SettingsVm_Saved"));
                     });
                 }
             }, TaskScheduler.Default);
+        }
+
+        public void FlushPendingChanges()
+        {
+            _debounceCts?.Cancel();
+            if (!HasChanges) return;
+
+            try
+            {
+                lock (_settings)
+                {
+                    GeneralTab.ApplyToModel(_settings);
+                    SoundLabTab.ApplyToModel(_settings);
+                    HotkeysTab.ApplyToModel(_settings);
+                    DevicesTab.ApplyToModel(_settings);
+                    ProfilesAndRulesTab.ApplyToModel(_settings);
+                    _startupService.SetStartWithWindows(GeneralTab.StartWithWindows);
+                    _settingsManager.SaveSettings(_settings);
+                }
+                HasChanges = false;
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[Settings] FlushPendingChanges failed", ex);
+            }
         }
 
         public void SaveAndApplySettings()
@@ -634,12 +355,10 @@ namespace QuickAudioSwitcher.ViewModels
             try
             {
                 GeneralTab.ApplyToModel(_settings);
+                SoundLabTab.ApplyToModel(_settings);
                 HotkeysTab.ApplyToModel(_settings);
                 DevicesTab.ApplyToModel(_settings);
                 ProfilesAndRulesTab.ApplyToModel(_settings);
-                _settings.IsLocalApiEnabled = IsLocalApiEnabled;
-                _settings.LocalApiPort = LocalApiPort;
-                _settings.LocalApiToken = LocalApiToken;
 
                 _startupService.SetStartWithWindows(GeneralTab.StartWithWindows);
                 _settingsManager.SaveSettings(_settings);
@@ -676,33 +395,37 @@ namespace QuickAudioSwitcher.ViewModels
             GeneralTab.StartWithWindows = _startupService.IsStartWithWindowsEnabled();
             GeneralTab.IsFlyoutCompactMode = _settings.General.IsFlyoutCompactMode;
             GeneralTab.EnableSpatialAudioToggle = _settings.General.EnableSpatialAudioToggle;
+            GeneralTab.PresentationPrivacyEnabled = !string.Equals(_settings.General.PresentationPrivacyMode, "Off", StringComparison.OrdinalIgnoreCase);
             GeneralTab.NightModeEnabled = _settings.General.NightMode.Enabled;
             GeneralTab.NightModeStartHour = _settings.General.NightMode.StartHour;
             GeneralTab.NightModeEndHour = _settings.General.NightMode.EndHour;
             GeneralTab.NightModeMaxVolumePercent = _settings.General.NightMode.NightMaxVolumePercent;
+            var sl = _settings.SoundLab ?? new SoundLabSettings();
+            GeneralTab.ShowAlbumArtVisualizer = sl.ShowAlbumArtVisualizer;
+            GeneralTab.ShowSyncedLyrics = sl.ShowSyncedLyrics;
+            GeneralTab.FloatingLyricsPillEnabled = sl.FloatingLyricsPillEnabled;
+            GeneralTab.FloatingLyricsClickThrough = sl.FloatingLyricsClickThrough;
+            GeneralTab.EnableUiSounds = _settings.General.EnableUiSounds;
+            GeneralTab.EdgeVisualizerPosition = _settings.DeskVisuals?.EdgeVisualizerPosition ?? "Bottom";
+            SoundLabTab.RefreshFromModel(_settings);
+            HotkeysTab.RefreshFromModel(_settings);
             DevicesTab.RefreshDevices();
             ProExtras.Refresh();
             HotkeysTab.RefreshProfileHotkeys();
             ProfilesAndRulesTab.RefreshProfiles();
             ProfilesAndRulesTab.RefreshRules();
-            IsTokenRevealed = false;
-            OnPropertyChanged(nameof(IsLocalApiEnabled));
-            OnPropertyChanged(nameof(LocalApiPort));
-            OnPropertyChanged(nameof(LocalApiToken));
-            OnPropertyChanged(nameof(TokenDisplayText));
-            OnPropertyChanged(nameof(LocalApiStatusText));
             HasChanges = false;
             ShowStatus(Loc.Get("SettingsVm_Discarded"));
         }
 
-        private const string BackupFilter = "Quick Audio Switcher settings (*.qas.json)|*.qas.json|JSON (*.json)|*.json";
+        private const string BackupFilter = "SoundBar settings (*.qas.json)|*.qas.json|JSON (*.json)|*.json";
 
         public void ExportSettings()
         {
             var dialog = new Microsoft.Win32.SaveFileDialog
             {
                 Filter = BackupFilter,
-                FileName = $"QuickAudioSwitcher-{DateTime.Now:yyyy-MM-dd}.qas.json",
+                FileName = $"SoundBar-{DateTime.Now:yyyy-MM-dd}.qas.json",
                 AddExtension = true,
             };
             if (dialog.ShowDialog() != true) return;
@@ -769,8 +492,18 @@ namespace QuickAudioSwitcher.ViewModels
             }, TaskScheduler.Default);
         }
 
+        public void AttachSoundLabServices(
+            ISoundEnhancerService? soundEnhancer,
+            BluetoothStereoGuardService? btGuard = null,
+            MicSidetoneService? micSidetone = null,
+            PublicSafeModeService? publicSafe = null)
+        {
+            SoundLabTab.AttachServices(soundEnhancer, btGuard, micSidetone, publicSafe);
+        }
+
         public void Dispose()
         {
+            SoundLabTab.Dispose();
             if (_licenseService != null && _licenseChangedHandler != null)
             {
                 _licenseService.LicenseChanged -= _licenseChangedHandler;

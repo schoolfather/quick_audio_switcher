@@ -31,11 +31,17 @@ namespace QuickAudioSwitcher.Views
         private readonly IOsdNotificationService _osdService;
         private readonly AppSettings _settings;
         private readonly IProfileManager? _profileManager;
+        private readonly ILicenseService? _licenseService;
+        private readonly MenuItem _outputsMenuItem = new();
+        private readonly MenuItem _inputsMenuItem = new();
         private readonly MenuItem _profilesMenuItem;
+        private readonly MenuItem _proStatusItem = new();
         private readonly MenuItem _hotkeyConflictItem = new() { Visibility = Visibility.Collapsed };
         private readonly Separator _hotkeyConflictSep = new() { Visibility = Visibility.Collapsed };
 
         private Icon? _currentDynamicIcon;
+        private Icon? _pendingDynamicIcon;
+        private string? _pendingTrayTooltip;
         private int _lastRenderedVolume = -1;
         private bool _lastRenderedMasterMute;
         private bool _lastRenderedMicMute;
@@ -49,12 +55,12 @@ namespace QuickAudioSwitcher.Views
 
         private uint _taskbarCreatedMsg;
         private HwndSource? _hwndSource;
+        private TrayWheelInputMonitor? _wheelMonitor;
+        private nint _cachedTraySinkHwnd;
         private bool _disposed;
 
         public event EventHandler? OpenSettingsRequested;
-        public event EventHandler? OverlaysSettingsChanged;
-        public event EventHandler? UnlockStreamerHudRequested;
-        public event EventHandler? ReplayOnboardingRequested;
+        public event EventHandler? UpgradeProRequested;
         public event Action? HotkeyConflictClicked;
 
         /// <summary>A choice in the Sleep timer submenu (Minutes 0 and not EndOfTrack = cancel).</summary>
@@ -63,20 +69,21 @@ namespace QuickAudioSwitcher.Views
         /// <summary>Lets the submenu show "Cancel" only while a timer runs.</summary>
         public Func<bool>? IsSleepTimerActive { get; set; }
         private readonly MenuItem _sleepMenuItem = new();
-        private readonly MenuItem _overlaysMenuItem = new();
 
         public TrayManager(
             FlyoutWindow flyout,
             IAudioDeviceService deviceService,
             IOsdNotificationService osdService,
             AppSettings settings,
-            IProfileManager? profileManager = null)
+            IProfileManager? profileManager = null,
+            ILicenseService? licenseService = null)
         {
             _flyout = flyout ?? throw new ArgumentNullException(nameof(flyout));
             _deviceService = deviceService ?? throw new ArgumentNullException(nameof(deviceService));
             _osdService = osdService ?? throw new ArgumentNullException(nameof(osdService));
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
             _profileManager = profileManager;
+            _licenseService = licenseService;
 
             TaskbarIcon? resourceIcon = null;
             try
@@ -113,17 +120,17 @@ namespace QuickAudioSwitcher.Views
             openItem.Click += (s, e) => _flyout.ShowFlyout();
             contextMenu.Items.Add(openItem);
 
-            var muteItem = new MenuItem();
-            Loc.Bind(muteItem, HeaderedItemsControl.HeaderProperty, "Tray_ToggleMic");
-            muteItem.Click += (s, e) =>
-            {
-                _deviceService.ToggleDefaultMicMute();
-                var mic = _deviceService.GetDefaultDevice(EDataFlow.eCapture);
-                _osdService.ShowMicMute(mic?.IsMuted ?? true);
-            };
-            contextMenu.Items.Add(muteItem);
+            // Quick Output switch submenu
+            Loc.Bind(_outputsMenuItem, HeaderedItemsControl.HeaderProperty, "Flyout_Output");
+            _outputsMenuItem.SubmenuOpened += (_, _) => PopulateDeviceMenu(_outputsMenuItem, EDataFlow.eRender);
+            contextMenu.Items.Add(_outputsMenuItem);
 
-            // Submenu Hồ sơ âm thanh (Profiles)
+            // Quick Input switch submenu
+            Loc.Bind(_inputsMenuItem, HeaderedItemsControl.HeaderProperty, "Flyout_Input");
+            _inputsMenuItem.SubmenuOpened += (_, _) => PopulateDeviceMenu(_inputsMenuItem, EDataFlow.eCapture);
+            contextMenu.Items.Add(_inputsMenuItem);
+
+            // Audio Profiles submenu
             _profilesMenuItem = new MenuItem();
             Loc.Bind(_profilesMenuItem, HeaderedItemsControl.HeaderProperty, "Tray_Profiles");
             _profilesMenuItem.SubmenuOpened += (s, e) => PopulateProfilesMenu();
@@ -131,17 +138,18 @@ namespace QuickAudioSwitcher.Views
 
             PopulateProfilesMenu();
 
+            contextMenu.Items.Add(new Separator());
+
+            var muteItem = new MenuItem();
+            Loc.Bind(muteItem, HeaderedItemsControl.HeaderProperty, "Tray_ToggleMic");
+            muteItem.Click += (s, e) => ToggleMicMute();
+            contextMenu.Items.Add(muteItem);
+
             // Sleep timer (Pro): rebuilt every time it opens so labels follow the language and Cancel appears only when useful
             Loc.Bind(_sleepMenuItem, HeaderedItemsControl.HeaderProperty, "Tray_Sleep");
             _sleepMenuItem.SubmenuOpened += (s, e) => PopulateSleepMenu();
             contextMenu.Items.Add(_sleepMenuItem);
             PopulateSleepMenu();
-
-            // Overlays & Dynamic Island submenu: rebuilt on open so checkmarks, click-through unlock, and language stay in sync
-            Loc.Bind(_overlaysMenuItem, HeaderedItemsControl.HeaderProperty, "Tray_OverlaysMenu");
-            _overlaysMenuItem.SubmenuOpened += (s, e) => PopulateOverlaysMenu();
-            contextMenu.Items.Add(_overlaysMenuItem);
-            PopulateOverlaysMenu();
 
             if (_profileManager != null)
             {
@@ -158,6 +166,23 @@ namespace QuickAudioSwitcher.Views
                 App.ShowSettings();
             };
             contextMenu.Items.Add(settingsItem);
+
+            _proStatusItem.Click += (_, _) =>
+            {
+                if (_licenseService == null || !_licenseService.IsPro)
+                {
+                    UpgradeProRequested?.Invoke(this, EventArgs.Empty);
+                }
+            };
+            contextMenu.Opened += (_, _) =>
+            {
+                RefreshProStatusMenuItem();
+                _sleepMenuItem.Visibility = SleepTimerRequested != null ? Visibility.Visible : Visibility.Collapsed;
+            };
+            RefreshProStatusMenuItem();
+            contextMenu.Items.Add(_proStatusItem);
+
+            contextMenu.Items.Add(new Separator());
 
             var exitItem = new MenuItem();
             Loc.Bind(exitItem, HeaderedItemsControl.HeaderProperty, "Tray_Exit");
@@ -186,6 +211,15 @@ namespace QuickAudioSwitcher.Views
             // Explorer crash recovery & Windows theme change listener
             RegisterExplorerRecovery();
             SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+
+            // v5.0.1: Raw Input tray scroll volume (zero global mouse hook)
+            _wheelMonitor = new TrayWheelInputMonitor(
+                isEnabled: () => !_disposed && _settings.General.TrayScrollVolumeEnabled,
+                tryGetTrayRect: TryGetTrayIconRect);
+            _wheelMonitor.WheelScrolledOverTray += OnRawWheelScrolledOverTray;
+            _wheelMonitor.Start();
+
+            _flyout.IsCursorOverTrayIcon ??= IsCursorOverTrayIcon;
 
             // Đăng ký theo dõi sự kiện âm lượng & thiết bị để cập nhật Dynamic Tray Icon
             _deviceService.DeviceVolumeChanged += OnDeviceVolumeChanged;
@@ -223,6 +257,7 @@ namespace QuickAudioSwitcher.Views
             if (msg == (int)_taskbarCreatedMsg)
             {
                 // Explorer vừa khởi động lại, tái tạo tray icon
+                _cachedTraySinkHwnd = nint.Zero;
                 _trayIcon.Visibility = Visibility.Visible;
                 UpdateDynamicTrayIcon(forceRedraw: true);
                 handled = true;
@@ -276,10 +311,17 @@ namespace QuickAudioSwitcher.Views
             UpdateDynamicTrayIcon(forceRedraw: true);
         }
 
+        public Action? ToggleMicMuteHandler { get; set; }
+
         private void OnTrayMiddleClick(object sender, RoutedEventArgs e) => ToggleMicMute();
 
         private void ToggleMicMute()
         {
+            if (ToggleMicMuteHandler != null)
+            {
+                ToggleMicMuteHandler();
+                return;
+            }
             _deviceService.ToggleDefaultMicMute();
             var mic = _deviceService.GetDefaultDevice(EDataFlow.eCapture);
             bool isMuted = mic?.IsMuted ?? false;
@@ -354,45 +396,57 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
-        private void PopulateOverlaysMenu()
+        private void RefreshProStatusMenuItem()
         {
-            _overlaysMenuItem.Items.Clear();
-            var island = _settings.DynamicIsland;
-
-            _overlaysMenuItem.Items.Add(CreateOverlayToggleItem("Tray_ToggleDynamicIsland", island.Enabled, v => island.Enabled = v));
-            _overlaysMenuItem.Items.Add(CreateOverlayToggleItem("Tray_ToggleSideEdge", island.SideEdgeNotchEnabled, v => island.SideEdgeNotchEnabled = v));
-            _overlaysMenuItem.Items.Add(CreateOverlayToggleItem("Tray_ToggleStreamerHud", island.StreamerGlassHudEnabled, v => island.StreamerGlassHudEnabled = v));
-            _overlaysMenuItem.Items.Add(CreateOverlayToggleItem("Tray_ToggleTaskbarSpectrum", island.TaskbarSpectrumDockEnabled, v => island.TaskbarSpectrumDockEnabled = v));
-            _overlaysMenuItem.Items.Add(CreateOverlayToggleItem("Tray_ToggleRoundedCorners", island.RoundedScreenCornersEnabled, v => island.RoundedScreenCornersEnabled = v));
-
-            if (island.StreamerHudClickThrough)
-            {
-                _overlaysMenuItem.Items.Add(new Separator());
-                var unlockItem = new MenuItem { Header = Loc.Get("Tray_UnlockStreamerHud") };
-                unlockItem.Click += (_, _) => UnlockStreamerHudRequested?.Invoke(this, EventArgs.Empty);
-                _overlaysMenuItem.Items.Add(unlockItem);
-            }
-
-            _overlaysMenuItem.Items.Add(new Separator());
-            var replayItem = new MenuItem { Header = Loc.Get("Tray_ReplayOnboarding") };
-            replayItem.Click += (_, _) => ReplayOnboardingRequested?.Invoke(this, EventArgs.Empty);
-            _overlaysMenuItem.Items.Add(replayItem);
+            bool isPro = _licenseService?.IsPro == true;
+            _proStatusItem.Header = isPro
+                ? $"SoundBar Beta {Loc.Get("Settings_ProBadge")} ✓"
+                : Loc.Get("Paywall_002");
+            _proStatusItem.IsEnabled = !isPro;
         }
 
-        private MenuItem CreateOverlayToggleItem(string locKey, bool isChecked, Action<bool> setter)
+        private void PopulateDeviceMenu(MenuItem parent, EDataFlow flow)
         {
-            var item = new MenuItem
+            parent.Items.Clear();
+            var hidden = _settings.Devices.HiddenDeviceIds;
+            var devices = _deviceService.GetActiveDevices(flow)
+                .Where(d => !d.IsHidden && !hidden.Contains(d.Id))
+                .ToList();
+            var currentDefault = _deviceService.GetDefaultDevice(flow);
+
+            if (devices.Count == 0)
             {
-                Header = Loc.Get(locKey),
-                IsCheckable = true,
-                IsChecked = isChecked
-            };
-            item.Click += (_, _) =>
+                parent.Items.Add(new MenuItem { Header = "—", IsEnabled = false });
+                return;
+            }
+
+            foreach (var dev in devices)
             {
-                setter(item.IsChecked);
-                OverlaysSettingsChanged?.Invoke(this, EventArgs.Empty);
-            };
-            return item;
+                string id = dev.Id;
+                string name = dev.DisplayName;
+                var item = new MenuItem
+                {
+                    Header = name.Replace("_", "__"),
+                    IsCheckable = true,
+                    IsChecked = string.Equals(id, currentDefault?.Id, StringComparison.OrdinalIgnoreCase)
+                };
+                item.Click += (_, _) =>
+                {
+                    if (ManualDeviceSwitch != null)
+                    {
+                        ManualDeviceSwitch(id, flow);
+                    }
+                    else
+                    {
+                        if (flow == EDataFlow.eRender)
+                            DeviceSwitch.SetOutput(_deviceService, id, _settings.Devices.KeepCommunicationsLinked);
+                        else
+                            DeviceSwitch.SetInput(_deviceService, id);
+                        _osdService.ShowDeviceSwitch(name, flow == EDataFlow.eRender);
+                    }
+                };
+                parent.Items.Add(item);
+            }
         }
 
         public void PopulateProfilesMenu()
@@ -473,19 +527,116 @@ namespace QuickAudioSwitcher.Views
 
         private void OnTrayPreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
-            if (e.Delta == 0) return;
+            if (_wheelMonitor?.IsActive == true) return; // Handled via Raw Input monitor to avoid double-stepping
+            AdjustMasterVolumeByWheel(e.Delta);
+        }
+
+        private void OnRawWheelScrolledOverTray(object? sender, int wheelDelta)
+        {
+            AdjustMasterVolumeByWheel(wheelDelta);
+        }
+
+        private void AdjustMasterVolumeByWheel(int delta)
+        {
+            if (_disposed || delta == 0 || !_settings.General.TrayScrollVolumeEnabled) return;
 
             var defaultDev = _deviceService.GetDefaultDevice(EDataFlow.eRender);
             if (defaultDev == null) return;
 
             int step = _settings.General.VolumeStepPercent > 0 ? _settings.General.VolumeStepPercent : 2;
-            int currentVol = (int)Math.Round(defaultDev.MasterVolume * 100f);
-            int newVol = e.Delta > 0 ? Math.Min(100, currentVol + step) : Math.Max(0, currentVol - step);
+            int currentVol = AudioMath.AmplitudeToPercent(defaultDev.MasterVolume);
+            int newVol = delta > 0 ? Math.Min(100, currentVol + step) : Math.Max(0, currentVol - step);
 
-            _deviceService.SetMasterVolume(defaultDev.Id, (float)newVol / 100f);
+            _deviceService.SetMasterVolume(defaultDev.Id, AudioMath.PercentToAmplitude(newVol));
             _osdService.ShowVolume(defaultDev.DisplayName, newVol, defaultDev.IsMuted);
             UpdateDynamicTrayIcon();
         }
+
+        private (bool Ok, TrayWheelInputMonitor.RECT Rect) TryGetTrayIconRect()
+        {
+            if (_disposed)
+                return (false, default);
+
+            try
+            {
+                // Fast path: reuse previously discovered Hardcodet message-sink HWND (zero reflection).
+                if (_cachedTraySinkHwnd != nint.Zero &&
+                    TrayWheelInputMonitor.TryGetTrayIconRect(_cachedTraySinkHwnd, 0u, Guid.Empty, out var cachedRect))
+                {
+                    return (true, cachedRect);
+                }
+
+                _cachedTraySinkHwnd = nint.Zero;
+                uint currentPid = (uint)Environment.ProcessId;
+                nint foundHwnd = nint.Zero;
+                TrayWheelInputMonitor.RECT foundRect = default;
+
+                // 1. Scan top-level windows owned by this process (Hardcodet WindowMessageSink is a hidden top-level HWND).
+                EnumWindows((hwnd, _) =>
+                {
+                    Win32Native.GetWindowThreadProcessId(hwnd, out uint pid);
+                    if (pid == currentPid &&
+                        TrayWheelInputMonitor.TryGetTrayIconRect(hwnd, 0u, Guid.Empty, out var rect))
+                    {
+                        foundHwnd = hwnd;
+                        foundRect = rect;
+                        return false; // stop enumeration
+                    }
+                    return true;
+                }, nint.Zero);
+
+                // 2. Fallback: scan HWND_MESSAGE children owned by this process.
+                if (foundHwnd == nint.Zero)
+                {
+                    nint child = nint.Zero;
+                    while ((child = FindWindowEx(Win32Native.HWND_MESSAGE, child, null, null)) != nint.Zero)
+                    {
+                        Win32Native.GetWindowThreadProcessId(child, out uint pid);
+                        if (pid == currentPid &&
+                            TrayWheelInputMonitor.TryGetTrayIconRect(child, 0u, Guid.Empty, out var rect))
+                        {
+                            foundHwnd = child;
+                            foundRect = rect;
+                            break;
+                        }
+                    }
+                }
+
+                if (foundHwnd != nint.Zero)
+                {
+                    _cachedTraySinkHwnd = foundHwnd;
+                    return (true, foundRect);
+                }
+
+                return (false, default);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+                return (false, default);
+            }
+        }
+
+        private bool IsCursorOverTrayIcon()
+        {
+            var (ok, rect) = TryGetTrayIconRect();
+            if (!ok) return false;
+            if (!GetCursorPos(out var pt)) return false;
+            return TrayWheelInputMonitor.IsPointInTrayRect(pt.X, pt.Y, rect);
+        }
+
+        private delegate bool EnumWindowsProc(nint hWnd, nint lParam);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, nint lParam);
+
+        [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern nint FindWindowEx(nint hWndParent, nint hWndChildAfter, string? lpszClass, string? lpszWindow);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetCursorPos(out Win32Native.POINT lpPoint);
 
         public void UpdateDynamicTrayIcon(bool forceRedraw = false)
         {
@@ -565,26 +716,47 @@ namespace QuickAudioSwitcher.Views
                     isLightTaskbarOverride: lightTaskbar,
                     isHighContrastOverride: highContrast);
 
-                Icon? oldIcon = null;
+                string tooltip = BuildTrayTooltip(defaultRender, volumePercent, isMasterMuted, isMicMuted);
+                Icon? supersededPending = null;
                 lock (_iconLock)
-                {
-                    oldIcon = _currentDynamicIcon;
-                    _currentDynamicIcon = newIcon;
-                }
-
-                _trayIcon.Dispatcher.BeginInvoke(() =>
                 {
                     if (_disposed)
                     {
                         newIcon.Dispose();
                         return;
                     }
-                    _trayIcon.IconSource = null;
-                    _trayIcon.Icon = newIcon;
-                    _trayIcon.ToolTipText = BuildTrayTooltip(defaultRender, volumePercent, isMasterMuted, isMicMuted);
+                    supersededPending = _pendingDynamicIcon;
+                    _pendingDynamicIcon = newIcon;
+                    _pendingTrayTooltip = tooltip;
+                }
+                supersededPending?.Dispose();
 
-                    // Safely dispose old icon after new icon is assigned in UI
-                    oldIcon?.Dispose();
+                _trayIcon.Dispatcher.BeginInvoke(() =>
+                {
+                    Icon? nextIcon;
+                    string? nextTooltip;
+                    lock (_iconLock)
+                    {
+                        nextIcon = _pendingDynamicIcon;
+                        _pendingDynamicIcon = null;
+                        nextTooltip = _pendingTrayTooltip;
+                    }
+                    if (nextIcon == null) return;
+                    if (_disposed)
+                    {
+                        nextIcon.Dispose();
+                        return;
+                    }
+
+                    Icon? previousIcon = _currentDynamicIcon;
+                    _currentDynamicIcon = nextIcon;
+
+                    _trayIcon.IconSource = null;
+                    _trayIcon.Icon = nextIcon;
+                    if (nextTooltip != null) _trayIcon.ToolTipText = nextTooltip;
+
+                    // Safely dispose previous UI-owned icon after new icon is assigned in UI
+                    previousIcon?.Dispose();
                 });
             }
             catch (Exception ex)
@@ -599,6 +771,10 @@ namespace QuickAudioSwitcher.Views
             string micStatus = Loc.Get(isMicMuted ? "Common_Muted" : "Common_On");
             string volText = isMasterMuted ? Loc.Get("Common_Muted") : $"{volumePercent}%";
             string baseTip = Loc.Format("Tray_StatusTooltip", renderName, volText, micStatus);
+            if (baseTip.StartsWith("SoundBar:", StringComparison.Ordinal))
+            {
+                baseTip = "SoundBar Beta:" + baseTip["SoundBar:".Length..];
+            }
 
             var conflicts = _hotkeyConflicts;
             if (conflicts.Count > 0)
@@ -633,8 +809,17 @@ namespace QuickAudioSwitcher.Views
 
             lock (_iconLock)
             {
+                _pendingDynamicIcon?.Dispose();
+                _pendingDynamicIcon = null;
                 _currentDynamicIcon?.Dispose();
                 _currentDynamicIcon = null;
+            }
+
+            if (_wheelMonitor != null)
+            {
+                _wheelMonitor.WheelScrolledOverTray -= OnRawWheelScrolledOverTray;
+                _wheelMonitor.Dispose();
+                _wheelMonitor = null;
             }
 
             _hwndSource?.RemoveHook(WndProc);

@@ -2,9 +2,11 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
+using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 
 namespace QuickAudioSwitcher.Core.Services;
@@ -23,8 +25,65 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
     private readonly ILicenseService? _licenseService;
     private readonly bool _ownsWatchers;
     private readonly IAudioRoutingService? _routing;
+    private readonly SessionOwnershipLedger? _ledger;
+    private string? _activeLedgerSessionId;
     private DateTime? _pausedUntil;
     private readonly Dictionary<string, RuleDecision> _lastRuns = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<RuleDecision> _executionLog = new(50);
+
+    public IReadOnlyList<RuleDecision> GetExecutionLog()
+    {
+        lock (_lock) return _executionLog.ToList();
+    }
+
+    public void RecordExecutionDecision(RuleDecision decision)
+    {
+        if (decision == null) return;
+        lock (_lock)
+        {
+            _lastRuns[decision.RuleId] = decision;
+            _executionLog.Insert(0, decision);
+            if (_executionLog.Count > 50) _executionLog.RemoveAt(_executionLog.Count - 1);
+        }
+    }
+
+    /// <summary>Returns all currently matched enabled rules ordered by priority (winner first) for tie-break UI.</summary>
+    public IReadOnlyList<RuleDecision> PreviewAllMatchedRules()
+    {
+        lock (_lock)
+        {
+            return _rules
+                .Where(rule => rule.Enabled && IsRuleMatched(rule))
+                .OrderBy(rule => rule.Priority)
+                .Select(Describe)
+                .ToList();
+        }
+    }
+
+    /// <summary>Empty-state template (PDF 1 p.17): Zalo Call -> Study/Meeting Profile -> Restore on exit.</summary>
+    public static AutoSwitchRule CreateZaloCallTemplate(string targetProfileId, string ruleName = "Zalo Call -> Study Group") => new()
+    {
+        Id = $"rule-zalo-{Guid.NewGuid():N}"[..18],
+        Name = ruleName,
+        Enabled = true,
+        Priority = 1,
+        Triggers = new RuleTriggers
+        {
+            ProcessNames = ["Zalo", "ZaloCall"],
+            TriggerOnMicActive = true
+        },
+        Actions = new RuleActions
+        {
+            ApplyProfileId = targetProfileId,
+            MuteSystemSounds = false
+        },
+        RevertOnExit = new RuleRevert
+        {
+            Enabled = true,
+            CooldownSeconds = 3,
+            FallbackProfileId = "previous"
+        }
+    };
 
     public bool RulesPaused { get { lock (_lock) return _pausedUntil is DateTime until && Clock() < until; } }
 
@@ -34,14 +93,21 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         {
             _pausedUntil = duration.HasValue ? Clock().Add(duration.Value) : DateTime.MaxValue;
             _cooldownFilter.Cancel();
-            // Keep the selected profile. Release temporary mixer and routing changes.
+        // Keep the selected profile. Release temporary mixer and routing changes.
             _gameAudio?.Restore(restoreDevices: false);
             _gameAudio = null;
-            RestoreAllDuckedApps();
+            if (_ledger != null && _activeLedgerSessionId != null)
+            {
+                EndLedgerSessionSelectivelyLocked(restoreProfile: false, explicitFallbackProfile: null, afterUnlock: null);
+            }
+            else
+            {
+                RestoreAllDuckedApps();
+            }
             ActiveRule = null;
-            ActiveRuleChanged?.Invoke(this, null);
             if (IsRunning) UpdateFallbackTimerLocked();
         }
+        ActiveRuleChanged?.Invoke(this, null);
     }
 
     public void ResumeRules()
@@ -162,7 +228,8 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         IEnumerable<AutoSwitchRule>? initialRules = null,
         ILicenseService? licenseService = null,
         IAudioDeviceService? audioDeviceService = null,
-        IAudioRoutingService? routingService = null)
+        IAudioRoutingService? routingService = null,
+        SessionOwnershipLedger? ledger = null)
     {
         _profileManager = profileManager ?? throw new ArgumentNullException(nameof(profileManager));
         _settingsManager = settingsManager;
@@ -170,13 +237,11 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         _licenseService = licenseService;
         _devices = audioDeviceService;
         _routing = routingService;
+        _ledger = ledger;
 
         if (_licenseService != null)
         {
-            _licenseService.LicenseChanged += (_, _) =>
-            {
-                if (IsRunning) EvaluateRules();
-            };
+            _licenseService.LicenseChanged += OnLicenseChanged;
         }
 
         _duckingCoordinator = duckingCoordinator ??
@@ -288,6 +353,7 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
 
     public void Stop()
     {
+        List<Action>? afterUnlock = null;
         lock (_lock)
         {
             if (!IsRunning) return;
@@ -316,42 +382,69 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
             }
 
             _cooldownFilter.Cancel();
-            if (_gameAudio != null) RevertActiveRule();
+            if (_gameAudio != null)
+            {
+                afterUnlock = [];
+                RevertActiveRuleLocked(afterUnlock);
+            }
             else RestoreAllDuckedApps();
             _gameProcesses.Clear();
             _manuallyOverriddenGameRule = null;
         }
+        RunDeferred(afterUnlock);
     }
 
     public void EvaluateRules()
     {
         if (!IsRunning) return;
+        List<Action>? afterUnlock = null;
         lock (_lock)
         {
             if (!IsRunning) return;
             if (_licenseService != null && !_licenseService.IsPro)
             {
-                if (_gameAudio != null) RevertActiveRule();
-                return;
-            }
-
-            if (RulesPaused) return;
-            _pausedUntil = null;
-            var bestRule = BestRule();
-
-            if (bestRule != null)
-            {
-                if (ActiveRule?.Id != bestRule.Id)
+                if (_gameAudio != null)
                 {
-                    ApplyRule(bestRule);
+                    afterUnlock = [];
+                    RevertActiveRuleLocked(afterUnlock);
                 }
-                _gameAudio?.ApplyNewSessions();
+                else
+                {
+                    return;
+                }
             }
-            else if (ActiveRule != null && !_cooldownFilter.IsInCooldown)
+            else
             {
-                // No rules match and no cooldown pending: revert active rule
-                RevertActiveRule();
+                if (RulesPaused) return;
+                _pausedUntil = null;
+                var bestRule = BestRule();
+
+                if (bestRule != null)
+                {
+                    if (ActiveRule?.Id != bestRule.Id)
+                    {
+                        afterUnlock = [];
+                        ApplyRuleLocked(bestRule, afterUnlock);
+                    }
+                    _gameAudio?.ApplyNewSessions();
+                }
+                else if (ActiveRule != null && !_cooldownFilter.IsInCooldown)
+                {
+                    // No rules match and no cooldown pending: revert active rule
+                    afterUnlock = [];
+                    RevertActiveRuleLocked(afterUnlock);
+                }
             }
+        }
+        RunDeferred(afterUnlock);
+    }
+
+    private static void RunDeferred(List<Action>? actions)
+    {
+        if (actions == null || actions.Count == 0) return;
+        for (int i = 0; i < actions.Count; i++)
+        {
+            actions[i]();
         }
     }
 
@@ -390,15 +483,16 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         return false;
     }
 
-    private void ApplyRule(AutoSwitchRule rule)
+    private void ApplyRuleLocked(AutoSwitchRule rule, List<Action> afterUnlock)
     {
         if (_cooldownFilter.IsInCooldown)
         {
+            string cancelledProc = _cooldownFilter.ActiveCooldown?.ProcessName ?? string.Empty;
             _cooldownFilter.Cancel();
-            CooldownCancelled?.Invoke(this, _cooldownFilter.ActiveCooldown?.ProcessName ?? string.Empty);
+            afterUnlock.Add(() => CooldownCancelled?.Invoke(this, cancelledProc));
         }
 
-        if (_gameAudio != null || (rule.IsGameMode && ActiveRule != null)) RevertActiveRule();
+        if (_gameAudio != null || (rule.IsGameMode && ActiveRule != null)) RevertActiveRuleLocked(afterUnlock);
 
         if (ActiveRule == null)
         {
@@ -408,51 +502,179 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         ActiveRule = rule;
         _lastRuns[rule.Id] = Describe(rule);
 
+        // Start a ledger session for this rule when a SessionOwnershipLedger is wired
+        string? ledgerSessionId = null;
+        if (_ledger != null)
+        {
+            if (_activeLedgerSessionId != null)
+            {
+                ClearActiveLedgerSessionQuietlyLocked();
+            }
+            ledgerSessionId = $"rule:{rule.Id}:{Guid.NewGuid():N}";
+            _activeLedgerSessionId = ledgerSessionId;
+            _ledger.BeginSession(ledgerSessionId);
+        }
+
         if (rule.IsGameMode)
         {
             var profile = _profileManager.Profiles.FirstOrDefault(p => p.Id == rule.Actions.ApplyProfileId);
             if (profile != null && _devices != null && _audioSessionService != null)
             {
+                string? beforeRender = _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)?.Id;
+                string? beforeCapture = _devices.GetDefaultDevice(EDataFlow.eCapture, ERole.eCommunications)?.Id
+                                     ?? _devices.GetDefaultDevice(EDataFlow.eCapture, ERole.eConsole)?.Id;
+
                 _gameAudio = new GameAudioOverride(_devices, _audioSessionService, profile, _routing);
                 _gameAudio.ApplyDevices(_settingsManager?.CurrentSettings.Devices.KeepCommunicationsLinked ?? true);
+
+                if (_ledger != null && ledgerSessionId != null)
+                {
+                    string? afterRender = _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)?.Id;
+                    if (!string.IsNullOrEmpty(beforeRender) && !string.IsNullOrEmpty(afterRender) &&
+                        !string.Equals(beforeRender, afterRender, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _ledger.RecordMutation(ledgerSessionId, rule.Id, MutationTargetKind.PlaybackDevice, "default-render", beforeRender, afterRender);
+                    }
+
+                    string? afterCapture = _devices.GetDefaultDevice(EDataFlow.eCapture, ERole.eCommunications)?.Id
+                                        ?? _devices.GetDefaultDevice(EDataFlow.eCapture, ERole.eConsole)?.Id;
+                    if (!string.IsNullOrEmpty(beforeCapture) && !string.IsNullOrEmpty(afterCapture) &&
+                        !string.Equals(beforeCapture, afterCapture, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _ledger.RecordMutation(ledgerSessionId, rule.Id, MutationTargetKind.CaptureDevice, "default-capture", beforeCapture, afterCapture);
+                    }
+                }
             }
-            ActiveRuleChanged?.Invoke(this, ActiveRule);
+            var activatedGameRule = ActiveRule;
+            afterUnlock.Add(() => ActiveRuleChanged?.Invoke(this, activatedGameRule));
             return;
         }
 
-        // Activate Target Profile
-        if (!string.IsNullOrEmpty(rule.Actions.ApplyProfileId))
+        // Snapshot mic mute state before profile activation (Release Blocker #3: never auto-unmute a user-muted mic)
+        string? applyProfileId = rule.Actions.ApplyProfileId;
+        var targetProfile = !string.IsNullOrEmpty(applyProfileId)
+            ? _profileManager.Profiles.FirstOrDefault(p => string.Equals(p.Id, applyProfileId, StringComparison.OrdinalIgnoreCase))
+            : null;
+        AudioDeviceInfo? preCaptureMic = null;
+        bool micWasMutedBeforeRule = false;
+        if (_devices != null && targetProfile != null)
         {
-            _isEngineSwitching = true;
-            try
+            string resolvedCaptureId = DefaultDeviceOverride.Resolve(
+                _devices, EDataFlow.eCapture, targetProfile.CaptureDeviceId, targetProfile.FallbackCaptureDeviceId);
+            if (!string.IsNullOrWhiteSpace(resolvedCaptureId))
             {
-                _profileManager.ActivateProfile(rule.Actions.ApplyProfileId);
+                preCaptureMic = _devices.GetActiveDevices(EDataFlow.eCapture)
+                    .FirstOrDefault(d => string.Equals(d.Id, resolvedCaptureId, StringComparison.OrdinalIgnoreCase));
             }
-            finally
-            {
-                _isEngineSwitching = false;
-            }
+            preCaptureMic ??= _devices.GetDefaultDevice(EDataFlow.eCapture, ERole.eCommunications)
+                          ?? _devices.GetDefaultDevice(EDataFlow.eCapture, ERole.eConsole);
+            micWasMutedBeforeRule = preCaptureMic?.IsMuted == true;
         }
 
-        // Apply Ducking (FT-02)
-        if (rule.Actions.DuckOtherApps != null && rule.Actions.DuckOtherApps.Count > 0)
-        {
-            _duckingCoordinator.ApplyDucking(rule.Actions.DuckOtherApps);
+        string? beforeRenderId = _devices?.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)?.Id;
+        string? beforeCaptureId = _devices?.GetDefaultDevice(EDataFlow.eCapture, ERole.eCommunications)?.Id
+                               ?? _devices?.GetDefaultDevice(EDataFlow.eCapture, ERole.eConsole)?.Id;
 
-            foreach (var ducking in rule.Actions.DuckOtherApps)
+        var duckList = rule.Actions.DuckOtherApps != null && rule.Actions.DuckOtherApps.Count > 0
+            ? rule.Actions.DuckOtherApps.ToList()
+            : null;
+        bool muteSysSounds = rule.Actions.MuteSystemSounds;
+        var activatedRule = ActiveRule;
+
+        afterUnlock.Add(() =>
+        {
+            // Activate Target Profile strictly outside _lock
+            if (!string.IsNullOrEmpty(applyProfileId))
             {
-                int current = GetAppVolume(ducking.ProcessName);
-                if (!_appBaselineVolumes.ContainsKey(ducking.ProcessName))
+                _isEngineSwitching = true;
+                try
                 {
-                    _appBaselineVolumes[ducking.ProcessName] = current;
+                    _profileManager.ActivateProfile(applyProfileId);
+
+                    // Release Blocker #3: if the user's mic was already muted before this automated rule ran,
+                    // never allow an automated rule's ForceMicUnmute profile to unmute it behind their back.
+                    if (_ledger != null && micWasMutedBeforeRule && preCaptureMic != null && _devices != null)
+                    {
+                        var liveMic = _devices.GetActiveDevices(EDataFlow.eCapture)
+                            .FirstOrDefault(d => string.Equals(d.Id, preCaptureMic.Id, StringComparison.OrdinalIgnoreCase));
+                        if (liveMic is { IsMuted: false })
+                        {
+                            _devices.SetMasterMute(preCaptureMic.Id, true);
+                        }
+                        if (ledgerSessionId != null)
+                        {
+                            _ledger.RecordMutation(ledgerSessionId, rule.Id, MutationTargetKind.MicMute, preCaptureMic.Id, "Muted", "Muted");
+                        }
+                    }
                 }
-                _appCurrentVolumes[ducking.ProcessName] = ducking.TargetVolumePercent;
+                finally
+                {
+                    _isEngineSwitching = false;
+                }
+
+                if (_ledger != null && ledgerSessionId != null && _devices != null)
+                {
+                    string? afterRenderId = _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)?.Id;
+                    if (!string.IsNullOrEmpty(beforeRenderId) && !string.IsNullOrEmpty(afterRenderId) &&
+                        !string.Equals(beforeRenderId, afterRenderId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _ledger.RecordMutation(ledgerSessionId, rule.Id, MutationTargetKind.PlaybackDevice, "default-render", beforeRenderId, afterRenderId);
+                    }
+
+                    string? afterCaptureId = _devices.GetDefaultDevice(EDataFlow.eCapture, ERole.eCommunications)?.Id
+                                          ?? _devices.GetDefaultDevice(EDataFlow.eCapture, ERole.eConsole)?.Id;
+                    if (!string.IsNullOrEmpty(beforeCaptureId) && !string.IsNullOrEmpty(afterCaptureId) &&
+                        !string.Equals(beforeCaptureId, afterCaptureId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _ledger.RecordMutation(ledgerSessionId, rule.Id, MutationTargetKind.CaptureDevice, "default-capture", beforeCaptureId, afterCaptureId);
+                    }
+                }
             }
-        }
 
-        if (rule.Actions.MuteSystemSounds) MuteSystemSounds();
+            // Apply Ducking (FT-02)
+            if (duckList != null)
+            {
+                var preSessions = _audioSessionService?.GetActiveSessions();
+                _duckingCoordinator.ApplyDucking(duckList);
 
-        ActiveRuleChanged?.Invoke(this, ActiveRule);
+                foreach (var ducking in duckList)
+                {
+                    int current = GetAppVolume(ducking.ProcessName);
+                    if (!_appBaselineVolumes.ContainsKey(ducking.ProcessName))
+                    {
+                        _appBaselineVolumes[ducking.ProcessName] = current;
+                    }
+                    _appCurrentVolumes[ducking.ProcessName] = ducking.TargetVolumePercent;
+
+                    if (_ledger != null && ledgerSessionId != null && !string.IsNullOrWhiteSpace(ducking.ProcessName))
+                    {
+                        var matchedSession = preSessions?.FirstOrDefault(s => ProcessNamesMatch(s.ProcessName, ducking.ProcessName));
+                        float beforeAmp = matchedSession?.Volume ?? AudioMath.PercentToAmplitude(_appBaselineVolumes[ducking.ProcessName]);
+                        float appliedAmp = AudioMath.PercentToAmplitude(Math.Clamp(ducking.TargetVolumePercent, 0, 100));
+                        string targetKey = matchedSession?.GroupKey ?? ducking.ProcessName.Trim();
+                        _ledger.RecordMutation(
+                            ledgerSessionId,
+                            rule.Id,
+                            MutationTargetKind.SessionVolume,
+                            targetKey,
+                            beforeAmp.ToString("0.###", CultureInfo.InvariantCulture),
+                            appliedAmp.ToString("0.###", CultureInfo.InvariantCulture),
+                            matchedSession?.PrimaryProcessId);
+                    }
+                }
+            }
+
+            if (muteSysSounds)
+            {
+                MuteSystemSounds();
+                if (_ledger != null && ledgerSessionId != null)
+                {
+                    _ledger.RecordMutation(ledgerSessionId, rule.Id, MutationTargetKind.SessionMute, SystemSoundsKey, "Unmuted", "Muted");
+                }
+            }
+
+            ActiveRuleChanged?.Invoke(this, activatedRule);
+        });
     }
 
     private const string SystemSoundsKey = "#systemsounds";
@@ -476,28 +698,222 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
     }
 
-    private void RevertActiveRule(string? explicitFallbackProfile = null)
+    private void RevertActiveRuleLocked(List<Action> afterUnlock, string? explicitFallbackProfile = null)
     {
+        bool isGameMode = ActiveRule?.IsGameMode == true;
+
+        if (_ledger != null && _activeLedgerSessionId != null)
+        {
+            if (isGameMode)
+            {
+                _gameAudio?.Restore();
+                _gameAudio = null;
+                ClearActiveLedgerSessionQuietlyLocked();
+            }
+            else
+            {
+                EndLedgerSessionSelectivelyLocked(restoreProfile: true, explicitFallbackProfile: explicitFallbackProfile, afterUnlock: afterUnlock);
+                _gameAudio?.Restore();
+                _gameAudio = null;
+            }
+
+            ActiveRule = null;
+            afterUnlock.Add(() => ActiveRuleChanged?.Invoke(this, null));
+            return;
+        }
+
         RestoreAllDuckedApps();
 
-        string? target = ActiveRule?.IsGameMode == true ? null : explicitFallbackProfile ?? PreviousProfileId;
+        string? target = isGameMode ? null : explicitFallbackProfile ?? PreviousProfileId;
         _gameAudio?.Restore();
         _gameAudio = null;
         if (!string.IsNullOrEmpty(target))
         {
-            _isEngineSwitching = true;
-            try
+            string targetId = target;
+            afterUnlock.Add(() =>
             {
-                _profileManager.ActivateProfile(target);
-            }
-            finally
-            {
-                _isEngineSwitching = false;
-            }
+                _isEngineSwitching = true;
+                try
+                {
+                    _profileManager.ActivateProfile(targetId);
+                }
+                finally
+                {
+                    _isEngineSwitching = false;
+                }
+            });
         }
 
         ActiveRule = null;
-        ActiveRuleChanged?.Invoke(this, null);
+        afterUnlock.Add(() => ActiveRuleChanged?.Invoke(this, null));
+    }
+
+    private void EndLedgerSessionSelectivelyLocked(bool restoreProfile, string? explicitFallbackProfile, List<Action>? afterUnlock)
+    {
+        string? sessionId = _activeLedgerSessionId;
+        _activeLedgerSessionId = null;
+
+        if (_ledger == null || string.IsNullOrWhiteSpace(sessionId))
+        {
+            RestoreAllDuckedApps();
+            return;
+        }
+
+        var activeSessions = _audioSessionService?.GetActiveSessions() ?? Array.Empty<AudioSessionGroupInfo>();
+        AudioDeviceInfo? liveRender = _devices?.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia);
+        AudioDeviceInfo? liveCapture = _devices?.GetDefaultDevice(EDataFlow.eCapture, ERole.eCommunications)
+                                    ?? _devices?.GetDefaultDevice(EDataFlow.eCapture, ERole.eConsole);
+
+        AudioSessionGroupInfo? FindLiveSession(string targetId) =>
+            activeSessions.FirstOrDefault(s =>
+                string.Equals(s.GroupKey, targetId, StringComparison.OrdinalIgnoreCase) ||
+                ProcessNamesMatch(s.ProcessName, targetId));
+
+        var decisions = _ledger.EndSessionAndEvaluateRestore(sessionId, mut =>
+        {
+            switch (mut.TargetKind)
+            {
+                case MutationTargetKind.PlaybackDevice:
+                    return liveRender?.Id;
+
+                case MutationTargetKind.CaptureDevice:
+                    return liveCapture?.Id;
+
+                case MutationTargetKind.MicMute:
+                {
+                    var mic = _devices?.GetActiveDevices(EDataFlow.eCapture)
+                        .FirstOrDefault(d => string.Equals(d.Id, mut.TargetId, StringComparison.OrdinalIgnoreCase)) ?? liveCapture;
+                    return mic == null ? null : (mic.IsMuted ? "Muted" : "Unmuted");
+                }
+
+                case MutationTargetKind.SessionVolume:
+                {
+                    var s = FindLiveSession(mut.TargetId);
+                    if (s != null) return s.Volume.ToString("0.###", CultureInfo.InvariantCulture);
+                    if (_appCurrentVolumes.TryGetValue(mut.TargetId, out int pct))
+                        return AudioMath.PercentToAmplitude(pct).ToString("0.###", CultureInfo.InvariantCulture);
+                    return null;
+                }
+
+                case MutationTargetKind.SessionMute:
+                {
+                    var s = FindLiveSession(mut.TargetId);
+                    return s == null ? null : (s.IsMuted ? "Muted" : "Unmuted");
+                }
+
+                default:
+                    return null;
+            }
+        });
+
+        bool userManuallyChangedDevice = decisions.Any(d =>
+            !d.ShouldRestore &&
+            string.Equals(d.Reason, "user_manually_changed", StringComparison.OrdinalIgnoreCase) &&
+            d.Mutation.TargetKind is MutationTargetKind.PlaybackDevice or MutationTargetKind.CaptureDevice);
+
+        bool shouldUnmuteSystemSounds = _mutedSystemSounds;
+        var manuallyChangedVolumeTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var dec in decisions)
+        {
+            var mut = dec.Mutation;
+            if (mut.TargetKind == MutationTargetKind.SessionMute &&
+                string.Equals(mut.TargetId, SystemSoundsKey, StringComparison.OrdinalIgnoreCase) &&
+                !dec.ShouldRestore)
+            {
+                shouldUnmuteSystemSounds = false;
+            }
+            else if (mut.TargetKind == MutationTargetKind.SessionVolume && !dec.ShouldRestore)
+            {
+                manuallyChangedVolumeTargets.Add(mut.TargetId);
+                var live = FindLiveSession(mut.TargetId);
+                if (live != null)
+                {
+                    int livePct = AudioMath.AmplitudeToPercent(live.Volume);
+                    _duckingCoordinator.UpdateBaselineVolume(live.ProcessName, livePct);
+                    _appCurrentVolumes[live.ProcessName] = livePct;
+                    _appBaselineVolumes.TryRemove(live.ProcessName, out _);
+                }
+            }
+        }
+
+        if (shouldUnmuteSystemSounds)
+        {
+            UnmuteSystemSounds();
+        }
+        else
+        {
+            _mutedSystemSounds = false;
+        }
+
+        _duckingCoordinator.RestoreDucking();
+        foreach (var kvp in _appBaselineVolumes)
+        {
+            if (!manuallyChangedVolumeTargets.Contains(kvp.Key))
+            {
+                _appCurrentVolumes[kvp.Key] = kvp.Value;
+            }
+        }
+        _appBaselineVolumes.Clear();
+
+        if (!restoreProfile || userManuallyChangedDevice)
+            return;
+
+        string? target = explicitFallbackProfile ?? PreviousProfileId;
+        if (!string.IsNullOrEmpty(target))
+        {
+            // Snapshot mic mute state before reverting profile so reverting never unmutes a user-muted mic
+            var preRevertMic = _devices?.GetDefaultDevice(EDataFlow.eCapture, ERole.eCommunications)
+                            ?? _devices?.GetDefaultDevice(EDataFlow.eCapture, ERole.eConsole);
+            bool micMutedBeforeRevert = preRevertMic?.IsMuted == true;
+
+            string targetId = target;
+            void ActivateFallback()
+            {
+                _isEngineSwitching = true;
+                try
+                {
+                    _profileManager.ActivateProfile(targetId);
+                    if (micMutedBeforeRevert && preRevertMic != null && _devices != null)
+                    {
+                        var postMic = _devices.GetActiveDevices(EDataFlow.eCapture)
+                            .FirstOrDefault(d => string.Equals(d.Id, preRevertMic.Id, StringComparison.OrdinalIgnoreCase));
+                        if (postMic is { IsMuted: false })
+                        {
+                            _devices.SetMasterMute(preRevertMic.Id, true);
+                        }
+                    }
+                }
+                finally
+                {
+                    _isEngineSwitching = false;
+                }
+            }
+
+            if (afterUnlock != null)
+            {
+                afterUnlock.Add(ActivateFallback);
+            }
+            else
+            {
+                ActivateFallback();
+            }
+        }
+    }
+
+    private void ClearActiveLedgerSessionQuietlyLocked()
+    {
+        if (_ledger == null || string.IsNullOrWhiteSpace(_activeLedgerSessionId)) return;
+        string sid = _activeLedgerSessionId;
+        _activeLedgerSessionId = null;
+        try
+        {
+            _ledger.EndSessionAndEvaluateRestore(sid, _ => null);
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogger.Instance.LogSwallowed(ex);
+        }
     }
 
     private void RestoreAllDuckedApps()
@@ -514,14 +930,18 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
 
     public void CancelPendingCooldown(string processName)
     {
+        bool cancelled;
         lock (_lock)
         {
-            if (_cooldownFilter.TryCancel(processName))
-            {
-                CooldownCancelled?.Invoke(this, processName);
-            }
+            cancelled = TryCancelPendingCooldownLocked(processName);
+        }
+        if (cancelled)
+        {
+            CooldownCancelled?.Invoke(this, processName);
         }
     }
+
+    private bool TryCancelPendingCooldownLocked(string processName) => _cooldownFilter.TryCancel(processName);
 
     public void AdvanceCooldownTimer(double seconds)
     {
@@ -547,11 +967,16 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         if (string.IsNullOrWhiteSpace(processName)) return;
 
         string proc = processName.Trim();
+        bool cancelledCooldown;
         lock (_lock)
         {
             _runningProcesses.Add(proc);
             _gameProcesses.Add(proc);
-            CancelPendingCooldown(proc);
+            cancelledCooldown = TryCancelPendingCooldownLocked(proc);
+        }
+        if (cancelledCooldown)
+        {
+            CooldownCancelled?.Invoke(this, proc);
         }
 
         if (IsRunning) EvaluateRules();
@@ -559,14 +984,22 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
 
     public void SimulateWindowFocus(string processName)
     {
+        string? cancelledProc = null;
         lock (_lock)
         {
             _foregroundProcess = string.IsNullOrWhiteSpace(processName) ? null : processName.Trim();
             if (!string.IsNullOrWhiteSpace(_foregroundProcess))
             {
                 _runningProcesses.Add(_foregroundProcess);
-                CancelPendingCooldown(_foregroundProcess);
+                if (TryCancelPendingCooldownLocked(_foregroundProcess))
+                {
+                    cancelledProc = _foregroundProcess;
+                }
             }
+        }
+        if (cancelledProc != null)
+        {
+            CooldownCancelled?.Invoke(this, cancelledProc);
         }
 
         if (IsRunning) EvaluateRules();
@@ -577,6 +1010,7 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         if (string.IsNullOrWhiteSpace(processName)) return;
 
         string proc = processName.Trim();
+        List<Action>? afterUnlock = null;
         lock (_lock)
         {
             _runningProcesses.Remove(proc);
@@ -599,15 +1033,17 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
                     }
 
                     _cooldownFilter.StartCooldown(ActiveRule, fallback);
-                    CooldownStarted?.Invoke(this, proc);
+                    afterUnlock = [() => CooldownStarted?.Invoke(this, proc)];
                 }
                 else
                 {
-                    RevertActiveRule();
+                    afterUnlock = [];
+                    RevertActiveRuleLocked(afterUnlock);
                 }
             }
         }
 
+        RunDeferred(afterUnlock);
         if (IsRunning) EvaluateRules();
     }
 
@@ -626,6 +1062,7 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         if (!string.IsNullOrWhiteSpace(e.ProcessName))
         {
             string procName = e.ProcessName.Trim();
+            List<string>? targetsToTrack = null;
             lock (_lock)
             {
                 foreach (var rule in _rules)
@@ -636,9 +1073,19 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
                         if (ProcessNamesMatch(procName, target))
                         {
                             if (rule.IsGameMode) _gameProcesses.Add(target);
-                            TryTrackProcessByNameLocked(target);
+                            targetsToTrack ??= [];
+                            if (!targetsToTrack.Contains(target, StringComparer.OrdinalIgnoreCase))
+                                targetsToTrack.Add(target);
                         }
                     }
+                }
+            }
+
+            if (targetsToTrack != null)
+            {
+                foreach (var target in targetsToTrack)
+                {
+                    TrackProcessesByNameOutsideLock(target);
                 }
             }
         }
@@ -662,6 +1109,7 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
             var groups = _audioSessionService.GetActiveGroups();
             if (groups == null || groups.Count == 0) return;
 
+            List<string>? cancelledTargets = null;
             lock (_lock)
             {
                 if (!IsRunning || _disposed) return;
@@ -678,7 +1126,11 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
 
                             _runningProcesses.Add(target);
                             if (rule.IsGameMode) _gameProcesses.Add(target);
-                            CancelPendingCooldown(target);
+                            if (TryCancelPendingCooldownLocked(target))
+                            {
+                                cancelledTargets ??= [];
+                                cancelledTargets.Add(target);
+                            }
 
                             if (group.PrimaryProcessId > 0)
                             {
@@ -693,6 +1145,14 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
                             }
                         }
                     }
+                }
+            }
+
+            if (cancelledTargets != null)
+            {
+                foreach (var t in cancelledTargets)
+                {
+                    CooldownCancelled?.Invoke(this, t);
                 }
             }
         }
@@ -731,7 +1191,7 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         }
     }
 
-    private void TryTrackProcessByNameLocked(string ruleProcessName)
+    private void TrackProcessesByNameOutsideLock(string ruleProcessName)
     {
         try
         {
@@ -739,25 +1199,43 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
             if (string.IsNullOrWhiteSpace(executable)) return;
 
             var procs = Process.GetProcessesByName(executable);
+            RegisterQueriedProcessesOutsideLock(procs, ruleProcessName);
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogger.Instance.LogSwallowed(ex);
+        }
+    }
+
+    private void RegisterQueriedProcessesOutsideLock(Process[] procs, string ruleProcessName)
+    {
+        var toDispose = new List<Process>();
+        lock (_lock)
+        {
             foreach (var proc in procs)
             {
                 bool ownershipTransferred = false;
                 try
                 {
-                    if (proc.SessionId == CurrentSessionId && !_trackedProcesses.ContainsKey(proc.Id))
+                    if (IsRunning && !_disposed && proc.SessionId == CurrentSessionId && !_trackedProcesses.ContainsKey(proc.Id))
                     {
                         ownershipTransferred = TryRegisterProcessWaitLocked(proc, ruleProcessName);
                     }
                 }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogSwallowed(ex);
+                }
                 finally
                 {
-                    if (!ownershipTransferred) proc.Dispose();
+                    if (!ownershipTransferred) toDispose.Add(proc);
                 }
             }
         }
-        catch (Exception ex)
+
+        foreach (var proc in toDispose)
         {
-            DiagnosticLogger.Instance.LogSwallowed(ex);
+            try { proc.Dispose(); } catch { }
         }
     }
 
@@ -875,12 +1353,14 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
 
     private void OnCooldownFilterExpired(object? sender, CooldownExpiredEventArgs e)
     {
+        List<Action>? afterUnlock = null;
         lock (_lock)
         {
             if (!IsRunning || ActiveRule == null || _pausedUntil.HasValue) return;
-            CooldownCompleted?.Invoke(this, e.ProcessName);
-            RevertActiveRule(e.FallbackProfileId);
+            afterUnlock = [() => CooldownCompleted?.Invoke(this, e.ProcessName)];
+            RevertActiveRuleLocked(afterUnlock, e.FallbackProfileId);
         }
+        RunDeferred(afterUnlock);
         if (IsRunning) EvaluateRules();
     }
 
@@ -889,13 +1369,15 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         if (_isEngineSwitching) return;
 
         // User manually switched profile
+        List<Action>? afterUnlock = null;
         lock (_lock)
         {
             if (_cooldownFilter.IsInCooldown)
             {
                 string proc = _cooldownFilter.ActiveCooldown?.ProcessName ?? string.Empty;
                 _cooldownFilter.Cancel();
-                CooldownCancelled?.Invoke(this, proc);
+                afterUnlock ??= [];
+                afterUnlock.Add(() => CooldownCancelled?.Invoke(this, proc));
             }
 
             if (ActiveRule != null)
@@ -903,13 +1385,22 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
                 if (ActiveRule.IsGameMode) _manuallyOverriddenGameRule = ActiveRule.Id;
                 _gameAudio?.Restore();
                 _gameAudio = null;
-                RestoreAllDuckedApps();
+                afterUnlock ??= [];
+                if (_ledger != null && _activeLedgerSessionId != null)
+                {
+                    EndLedgerSessionSelectivelyLocked(restoreProfile: false, explicitFallbackProfile: null, afterUnlock: afterUnlock);
+                }
+                else
+                {
+                    RestoreAllDuckedApps();
+                }
                 ActiveRule = null;
-                ActiveRuleChanged?.Invoke(this, null);
+                afterUnlock.Add(() => ActiveRuleChanged?.Invoke(this, null));
             }
 
             PreviousProfileId = newProfile?.Id;
         }
+        RunDeferred(afterUnlock);
     }
 
     private void ClearGameOverrideAfterExit()
@@ -926,34 +1417,78 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
 
         try
         {
+            string[] watched;
+            bool hadGameProcesses;
             lock (_lock)
             {
-                var watched = _rules.Where(r => r.Enabled && r.IsGameMode)
+                watched = _rules.Where(r => r.Enabled && r.IsGameMode)
                     .SelectMany(r => r.Triggers.ProcessNames).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-                if (watched.Length > 0 || _gameProcesses.Count > 0)
+                hadGameProcesses = _gameProcesses.Count > 0;
+            }
+
+            if (watched.Length > 0 || hadGameProcesses)
+            {
+                var foundGames = new List<(string Name, Process[] Procs)>();
+                var toDispose = new List<Process>();
+                foreach (var name in watched)
                 {
-                    _gameProcesses.Clear();
-                    foreach (var name in watched)
+                    string executable = System.IO.Path.GetFileNameWithoutExtension(name);
+                    if (string.IsNullOrWhiteSpace(executable)) continue;
+                    var processes = Process.GetProcessesByName(executable);
+                    bool anyInSession = false;
+                    foreach (var p in processes)
                     {
-                        string executable = System.IO.Path.GetFileNameWithoutExtension(name);
-                        if (string.IsNullOrWhiteSpace(executable)) continue;
-                        var processes = System.Diagnostics.Process.GetProcessesByName(executable);
                         try
                         {
-                            if (processes.Any(process => process.SessionId == CurrentSessionId))
-                            {
-                                _gameProcesses.Add(name);
-                                TryTrackProcessByNameLocked(name);
-                            }
+                            if (p.SessionId == CurrentSessionId) anyInSession = true;
                         }
-                        finally
+                        catch { }
+                    }
+                    if (anyInSession)
+                    {
+                        foundGames.Add((name, processes));
+                    }
+                    else
+                    {
+                        toDispose.AddRange(processes);
+                    }
+                }
+
+                lock (_lock)
+                {
+                    _gameProcesses.Clear();
+                    foreach (var (name, procs) in foundGames)
+                    {
+                        _gameProcesses.Add(name);
+                        foreach (var proc in procs)
                         {
-                            foreach (var process in processes) process.Dispose();
+                            bool ownershipTransferred = false;
+                            try
+                            {
+                                if (IsRunning && !_disposed && proc.SessionId == CurrentSessionId && !_trackedProcesses.ContainsKey(proc.Id))
+                                {
+                                    ownershipTransferred = TryRegisterProcessWaitLocked(proc, name);
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                DiagnosticLogger.Instance.LogSwallowed(ex);
+                            }
+                            finally
+                            {
+                                if (!ownershipTransferred) toDispose.Add(proc);
+                            }
                         }
                     }
                     ClearGameOverrideAfterExit();
-                    EvaluateRules();
                 }
+
+                foreach (var p in toDispose)
+                {
+                    try { p.Dispose(); } catch { }
+                }
+
+                EvaluateRules();
             }
         }
         catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
@@ -1016,6 +1551,10 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
 
         _profileManager.ActiveProfileChanged -= OnActiveProfileChanged;
         _cooldownFilter.CooldownExpired -= OnCooldownFilterExpired;
+        if (_licenseService != null)
+        {
+            _licenseService.LicenseChanged -= OnLicenseChanged;
+        }
 
         _cooldownFilter.Dispose();
         _duckingCoordinator.Dispose();
@@ -1027,6 +1566,11 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
         }
 
         GC.SuppressFinalize(this);
+    }
+
+    private void OnLicenseChanged(object? sender, LicenseStatus status)
+    {
+        if (!_disposed && IsRunning) EvaluateRules();
     }
 
     private sealed class ProcessWaitHandle : WaitHandle

@@ -138,7 +138,7 @@ public class MouseHookService : IDisposable
             _hookThreadId = Win32Native.GetCurrentThreadId();
             _initTcs?.TrySetResult(true);
 
-            while (Win32Native.GetMessage(out var msg, nint.Zero, 0, 0))
+            while (Win32Native.GetMessage(out var msg, nint.Zero, 0, 0) > 0)
             {
                 Win32Native.TranslateMessage(ref msg);
                 Win32Native.DispatchMessage(ref msg);

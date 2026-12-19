@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using QuickAudioSwitcher.Core;
 using QuickAudioSwitcher.Core.Services;
 using QuickAudioSwitcher.Services;
@@ -22,12 +23,41 @@ namespace QuickAudioSwitcher.Views
             _licenseService = licenseService;
             _storeReviewService = storeReviewService;
 
+            QuickAudioSwitcher.Themes.ThemeResources.EnsureLoaded(this);
             InitializeComponent();
 
             if (_licenseService?.IsPro == true)
             {
                 BtnUpgradePro.Visibility = Visibility.Collapsed;
             }
+
+            Loaded += (_, _) => ApplyBackdrop();
+            SizeChanged += (_, _) => ApplyBackdrop();
+            ThemeManager.ThemeChanged += OnThemeChanged;
+            Closed += (_, _) => ThemeManager.ThemeChanged -= OnThemeChanged;
+            PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Escape) { Close(); e.Handled = true; }
+            };
+        }
+
+        private void OnThemeChanged(object? sender, bool isDark)
+        {
+            Dispatcher.BeginInvoke(ApplyBackdrop);
+        }
+
+        private void ApplyBackdrop()
+        {
+            if (!IsLoaded) return;
+
+            bool enableBlur = !WindowBackdropHelper.ShouldReduceTransparency();
+            WindowBackdropHelper.ApplyGlassBackdrop(
+                this,
+                enableBlur,
+                cornerRadiusDip: 18.0,
+                abgrTintColor: WindowBackdropHelper.GetLiquidGlassAcrylicTint(
+                    ThemeManager.IsDarkTheme,
+                    ThemeManager.IsTintedLiquidGlass));
         }
 
         private void OnCloseClicked(object sender, RoutedEventArgs e) => Close();
@@ -92,10 +122,19 @@ namespace QuickAudioSwitcher.Views
 
         private void OnDragWindow(object sender, MouseButtonEventArgs e)
         {
-            if (e.ChangedButton == MouseButton.Left)
+            if (e.ChangedButton != MouseButton.Left) return;
+
+            var dep = e.OriginalSource as DependencyObject;
+            while (dep != null)
             {
-                try { DragMove(); } catch { }
+                if (dep is System.Windows.Controls.Primitives.ButtonBase)
+                    return;
+                dep = dep is Visual or System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(dep)
+                    : LogicalTreeHelper.GetParent(dep);
             }
+
+            try { DragMove(); } catch { }
         }
     }
 }

@@ -30,27 +30,6 @@ namespace QuickAudioSwitcher.ViewModels
             _onChangedCallback = onChangedCallback;
         }
 
-        public bool IslandEnabled
-        {
-            get => _settings.DynamicIsland.Enabled;
-            set
-            {
-                if (_settings.DynamicIsland.Enabled == value) return;
-                _settings.DynamicIsland.Enabled = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(IsClassicOsdActive));
-                _onChangedCallback();
-            }
-        }
-
-        public bool IsClassicOsdActive => !_settings.DynamicIsland.Enabled;
-
-        public bool IslandShowNowPlaying
-        {
-            get => _settings.DynamicIsland.ShowNowPlaying;
-            set { if (_settings.DynamicIsland.ShowNowPlaying == value) return; _settings.DynamicIsland.ShowNowPlaying = value; OnPropertyChanged(); _onChangedCallback(); }
-        }
-
         /// <summary>Alt + mouse wheel changes the volume of the app in front. Off = the mouse hook is removed.</summary>
         public bool AltScrollVolumeEnabled
         {
@@ -70,164 +49,6 @@ namespace QuickAudioSwitcher.ViewModels
                 OnPropertyChanged();
                 _onChangedCallback();
             }
-        }
-
-        public double IslandNoticeSeconds
-        {
-            get => _settings.DynamicIsland.NoticeSeconds;
-            set
-            {
-                double rounded = Math.Round(value, 1);
-                if (Math.Abs(_settings.DynamicIsland.NoticeSeconds - rounded) < 0.001) return;
-                _settings.DynamicIsland.NoticeSeconds = rounded;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(IslandNoticeSecondsText));
-                _onChangedCallback();
-            }
-        }
-
-        public string IslandNoticeSecondsText => $"{_settings.DynamicIsland.NoticeSeconds:0.#} s";
-
-        public bool IslandNoticeDeviceChange
-        {
-            get => _settings.DynamicIsland.NoticeDeviceChange;
-            set { if (_settings.DynamicIsland.NoticeDeviceChange == value) return; _settings.DynamicIsland.NoticeDeviceChange = value; OnPropertyChanged(); _onChangedCallback(); }
-        }
-
-        public bool IslandNoticePlugUnplug
-        {
-            get => _settings.DynamicIsland.NoticePlugUnplug;
-            set { if (_settings.DynamicIsland.NoticePlugUnplug == value) return; _settings.DynamicIsland.NoticePlugUnplug = value; OnPropertyChanged(); _onChangedCallback(); }
-        }
-
-        public bool IslandShowLevelMeter
-        {
-            get => _settings.DynamicIsland.ShowLevelMeter;
-            set { if (_settings.DynamicIsland.ShowLevelMeter == value) return; _settings.DynamicIsland.ShowLevelMeter = value; OnPropertyChanged(); _onChangedCallback(); }
-        }
-
-        public bool IslandShowRest
-        {
-            get => _settings.DynamicIsland.ShowRest;
-            set { if (_settings.DynamicIsland.ShowRest == value) return; _settings.DynamicIsland.ShowRest = value; OnPropertyChanged(); _onChangedCallback(); }
-        }
-
-        /// <summary>True: the island follows the screen the pointer is on; false: always the main screen.</summary>
-        public bool IslandOnCursorScreen
-        {
-            get => QuickAudioSwitcher.Core.Services.IslandScreenMode.Normalize(_settings.DynamicIsland.ScreenMode) == QuickAudioSwitcher.Core.Services.IslandScreenMode.Cursor;
-            set
-            {
-                string v = value ? QuickAudioSwitcher.Core.Services.IslandScreenMode.Cursor : QuickAudioSwitcher.Core.Services.IslandScreenMode.Primary;
-                if (_settings.DynamicIsland.ScreenMode == v) return;
-                _settings.DynamicIsland.ScreenMode = v;
-                OnPropertyChanged();
-                _onChangedCallback();
-            }
-        }
-
-        public bool IslandShowMicInUse
-        {
-            get => _settings.DynamicIsland.ShowMicInUse;
-            set { if (_settings.DynamicIsland.ShowMicInUse == value) return; _settings.DynamicIsland.ShowMicInUse = value; OnPropertyChanged(); _onChangedCallback(); }
-        }
-
-        public bool IslandUseEdgeNotchStyle
-        {
-            get => _settings.DynamicIsland.UseEdgeNotchStyle;
-            set { if (_settings.DynamicIsland.UseEdgeNotchStyle == value) return; _settings.DynamicIsland.UseEdgeNotchStyle = value; OnPropertyChanged(); _onChangedCallback(); }
-        }
-
-        /// <summary>Minimal black island look instead of the default smoked glass.</summary>
-        public bool IslandMinimalStyle
-        {
-            get => string.Equals(_settings.DynamicIsland.VisualStyle, "minimal", StringComparison.OrdinalIgnoreCase);
-            set
-            {
-                string next = value ? "minimal" : "glass";
-                if (string.Equals(_settings.DynamicIsland.VisualStyle, next, StringComparison.OrdinalIgnoreCase)) return;
-                _settings.DynamicIsland.VisualStyle = next;
-                OnPropertyChanged();
-                _onChangedCallback();
-            }
-        }
-
-        public bool IslandOpenOnHover
-        {
-            get => _settings.DynamicIsland.OpenOnHover;
-            set { if (_settings.DynamicIsland.OpenOnHover == value) return; _settings.DynamicIsland.OpenOnHover = value; OnPropertyChanged(); _onChangedCallback(); }
-        }
-
-        public IReadOnlyList<string> AvailableIslandAccentThemes { get; } =
-            QuickAudioSwitcher.Services.IslandThemeEngine.ThemeKeys;
-
-        public string IslandAccentTheme
-        {
-            get => NormalizeAccentTheme(_settings.DynamicIsland.AccentTheme);
-            set
-            {
-                string normalized = NormalizeAccentTheme(value);
-                if (string.Equals(_settings.DynamicIsland.AccentTheme, normalized, StringComparison.Ordinal)) return;
-                _settings.DynamicIsland.AccentTheme = normalized;
-                OnPropertyChanged();
-                _onChangedCallback();
-            }
-        }
-
-        private static string NormalizeAccentTheme(string? value)
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                foreach (var key in QuickAudioSwitcher.Services.IslandThemeEngine.ThemeKeys)
-                {
-                    if (string.Equals(key, value, StringComparison.OrdinalIgnoreCase))
-                        return key;
-                }
-            }
-            return "ObsidianBlue";
-        }
-
-        public bool SideEdgeNotchEnabled
-        {
-            get => _settings.DynamicIsland.SideEdgeNotchEnabled;
-            set { if (_settings.DynamicIsland.SideEdgeNotchEnabled == value) return; _settings.DynamicIsland.SideEdgeNotchEnabled = value; OnPropertyChanged(); _onChangedCallback(); }
-        }
-
-        public string SideEdgePosition
-        {
-            get => string.Equals(_settings.DynamicIsland.SideEdgePosition, "Right", StringComparison.OrdinalIgnoreCase) ? "Right" : "Left";
-            set
-            {
-                string normalized = string.Equals(value, "Right", StringComparison.OrdinalIgnoreCase) ? "Right" : "Left";
-                if (string.Equals(_settings.DynamicIsland.SideEdgePosition, normalized, StringComparison.Ordinal)) return;
-                _settings.DynamicIsland.SideEdgePosition = normalized;
-                OnPropertyChanged();
-                _onChangedCallback();
-            }
-        }
-
-        public bool StreamerGlassHudEnabled
-        {
-            get => _settings.DynamicIsland.StreamerGlassHudEnabled;
-            set { if (_settings.DynamicIsland.StreamerGlassHudEnabled == value) return; _settings.DynamicIsland.StreamerGlassHudEnabled = value; OnPropertyChanged(); _onChangedCallback(); }
-        }
-
-        public bool StreamerHudClickThrough
-        {
-            get => _settings.DynamicIsland.StreamerHudClickThrough;
-            set { if (_settings.DynamicIsland.StreamerHudClickThrough == value) return; _settings.DynamicIsland.StreamerHudClickThrough = value; OnPropertyChanged(); _onChangedCallback(); }
-        }
-
-        public bool TaskbarSpectrumDockEnabled
-        {
-            get => _settings.DynamicIsland.TaskbarSpectrumDockEnabled;
-            set { if (_settings.DynamicIsland.TaskbarSpectrumDockEnabled == value) return; _settings.DynamicIsland.TaskbarSpectrumDockEnabled = value; OnPropertyChanged(); _onChangedCallback(); }
-        }
-
-        public bool RoundedScreenCornersEnabled
-        {
-            get => _settings.DynamicIsland.RoundedScreenCornersEnabled;
-            set { if (_settings.DynamicIsland.RoundedScreenCornersEnabled == value) return; _settings.DynamicIsland.RoundedScreenCornersEnabled = value; OnPropertyChanged(); _onChangedCallback(); }
         }
 
         public bool KeepCommunicationsLinked
@@ -294,7 +115,55 @@ namespace QuickAudioSwitcher.ViewModels
 
         public string MicLockLevelText => $"{MicLockLevelPercent}%";
 
-        public void Refresh() => OnPropertyChanged(string.Empty);
+        // Game / Chat Mix & Smart Auto-Ducking (Pro)
+        public bool SmartDuckingEnabled
+        {
+            get => _settings.SmartDucking.Enabled;
+            set
+            {
+                if (_settings.SmartDucking.Enabled == value) return;
+                _settings.SmartDucking.Enabled = value;
+                OnPropertyChanged();
+                _onChangedCallback();
+            }
+        }
+
+        public int SmartDuckingVolumePercent
+        {
+            get => Math.Clamp(_settings.SmartDucking.DuckedVolumePercent, 0, 100);
+            set
+            {
+                int clamped = Math.Clamp(value, 0, 100);
+                if (_settings.SmartDucking.DuckedVolumePercent == clamped) return;
+                _settings.SmartDucking.DuckedVolumePercent = clamped;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(SmartDuckingVolumeText));
+                _onChangedCallback();
+            }
+        }
+
+        public string SmartDuckingVolumeText => $"{SmartDuckingVolumePercent}%";
+
+        public string ChatMixVoiceAppsCsv
+        {
+            get => string.Join(", ", _settings.SmartDucking.VoiceChatAppNames ?? []);
+            set
+            {
+                var parsed = (value ?? "")
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(s => s.ToLowerInvariant())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                _settings.SmartDucking.VoiceChatAppNames = parsed;
+                OnPropertyChanged();
+                _onChangedCallback();
+            }
+        }
+
+        public void Refresh()
+        {
+            OnPropertyChanged(string.Empty);
+        }
     }
 
     public class ProfileItemViewModel : ViewModelBase
@@ -829,7 +698,6 @@ namespace QuickAudioSwitcher.ViewModels
         public ICommand LastRuleRunCommand { get; }
         public ICommand ExportProfilesCommand { get; }
         public ICommand ImportProfilesCommand { get; }
-        public ICommand ObsAudioCommand { get; }
 
         private string _ruleStatus = "";
         public string RuleStatus
@@ -906,12 +774,6 @@ namespace QuickAudioSwitcher.ViewModels
             });
             ExportProfilesCommand = new AsyncRelayCommand(ExportProfilesAsync);
             ImportProfilesCommand = new AsyncRelayCommand(ImportProfilesAsync);
-            ObsAudioCommand = new RelayCommand(() =>
-            {
-                var dialog = new QuickAudioSwitcher.Views.ObsAudioSetupWindow(_deviceService, _profileManager, _ruleEngine.Rules);
-                dialog.Owner = Application.Current.Windows.OfType<Window>().FirstOrDefault(window => window.IsActive);
-                dialog.ShowDialog();
-            });
 
             RefreshProfiles();
             RefreshRules();

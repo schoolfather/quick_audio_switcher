@@ -3,19 +3,11 @@ using QuickAudioSwitcher.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Input;
-using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
-using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
+using System.Windows.Input;
 
 namespace QuickAudioSwitcher.ViewModels
 {
@@ -134,7 +126,6 @@ namespace QuickAudioSwitcher.ViewModels
             var candidate = new HotkeyBinding(_pressedModifiers.ToList(), key, true);
             IsRecording = false;
 
-            // Validate modifiers
             if (!HotkeyHelper.ValidateModifiers(key, _pressedModifiers, true, out var valError))
             {
                 ConflictWarning = valError;
@@ -144,7 +135,6 @@ namespace QuickAudioSwitcher.ViewModels
                 return;
             }
 
-            // Conflict check
             if (HotkeyHelper.CheckConflict(candidate, _getAllActiveBindings(), out var conflictMsg))
             {
                 ConflictWarning = conflictMsg;
@@ -202,14 +192,47 @@ namespace QuickAudioSwitcher.ViewModels
 
         public KeyRecorderViewModel FlyoutRecorder { get; }
         public KeyRecorderViewModel CyclePlaybackRecorder { get; }
+        public KeyRecorderViewModel CycleFavoritePlaybackRecorder { get; }
         public KeyRecorderViewModel CycleCaptureRecorder { get; }
         public KeyRecorderViewModel MicMuteRecorder { get; }
+        public KeyRecorderViewModel MasterMuteRecorder { get; }
         public KeyRecorderViewModel SwapPlaybackRecorder { get; }
-        public KeyRecorderViewModel FocusModeRecorder { get; }
-        public KeyRecorderViewModel CommandPaletteRecorder { get; }
-        public KeyRecorderViewModel RadialWheelRecorder { get; }
         public KeyRecorderViewModel GameChatRecorder { get; }
-        public KeyRecorderViewModel IslandSwitchRecorder { get; }
+        public KeyRecorderViewModel ToggleMediaRecorder { get; }
+        public KeyRecorderViewModel CycleForegroundAppOutputRecorder { get; }
+        public KeyRecorderViewModel FocusActiveAppRecorder { get; }
+
+        private string _pttMode = "Off";
+        public string PttMode
+        {
+            get => _pttMode;
+            set
+            {
+                string normalized = NormalizePttMode(value);
+                if (SetProperty(ref _pttMode, normalized))
+                {
+                    var ptt = _settings.Hotkeys.PushToTalk ??= new PushToTalkSettings();
+                    ptt.Mode = normalized;
+                    ptt.Enabled = !string.Equals(normalized, "Off", StringComparison.OrdinalIgnoreCase);
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        private static string NormalizePttMode(string? mode, bool legacyEnabled = false)
+        {
+            if (string.Equals(mode, "CoughMute", StringComparison.OrdinalIgnoreCase)) return "CoughMute";
+            if (string.Equals(mode, "PushToTalk", StringComparison.OrdinalIgnoreCase)) return "PushToTalk";
+            if (string.Equals(mode, "RawInput", StringComparison.OrdinalIgnoreCase) && legacyEnabled) return "PushToTalk";
+            return "Off";
+        }
+
+        public void RefreshFromModel(AppSettings settings)
+        {
+            var ptt = settings.Hotkeys.PushToTalk ?? new PushToTalkSettings();
+            _pttMode = NormalizePttMode(ptt.Mode, ptt.Enabled);
+            OnPropertyChanged(nameof(PttMode));
+        }
 
         public ObservableCollection<ProfileHotkeyItemViewModel> ProfileHotkeys { get; } = [];
 
@@ -240,6 +263,12 @@ namespace QuickAudioSwitcher.ViewModels
                 _onChangedCallback();
             });
 
+            CycleFavoritePlaybackRecorder = new KeyRecorderViewModel(settings.Hotkeys.CycleFavoriteOutputDevices, GetAllActiveBindings, b =>
+            {
+                settings.Hotkeys.CycleFavoriteOutputDevices = b ?? DisabledBinding();
+                _onChangedCallback();
+            });
+
             CycleCaptureRecorder = new KeyRecorderViewModel(settings.Hotkeys.CycleInputDevices, GetAllActiveBindings, b =>
             {
                 settings.Hotkeys.CycleInputDevices = b ?? DisabledBinding();
@@ -252,27 +281,15 @@ namespace QuickAudioSwitcher.ViewModels
                 _onChangedCallback();
             });
 
+            MasterMuteRecorder = new KeyRecorderViewModel(settings.Hotkeys.ToggleMasterMute, GetAllActiveBindings, b =>
+            {
+                settings.Hotkeys.ToggleMasterMute = b ?? DisabledBinding();
+                _onChangedCallback();
+            });
+
             SwapPlaybackRecorder = new KeyRecorderViewModel(settings.Hotkeys.SwapPreviousPlayback, GetAllActiveBindings, b =>
             {
                 settings.Hotkeys.SwapPreviousPlayback = b ?? DisabledBinding();
-                _onChangedCallback();
-            });
-
-            FocusModeRecorder = new KeyRecorderViewModel(settings.Hotkeys.FocusMode, GetAllActiveBindings, b =>
-            {
-                settings.Hotkeys.FocusMode = b ?? DisabledBinding();
-                _onChangedCallback();
-            });
-
-            CommandPaletteRecorder = new KeyRecorderViewModel(settings.Hotkeys.CommandPalette, GetAllActiveBindings, b =>
-            {
-                settings.Hotkeys.CommandPalette = b ?? DisabledBinding();
-                _onChangedCallback();
-            });
-
-            RadialWheelRecorder = new KeyRecorderViewModel(settings.Hotkeys.RadialWheel, GetAllActiveBindings, b =>
-            {
-                settings.Hotkeys.RadialWheel = b ?? DisabledBinding();
                 _onChangedCallback();
             });
 
@@ -282,12 +299,25 @@ namespace QuickAudioSwitcher.ViewModels
                 _onChangedCallback();
             });
 
-            IslandSwitchRecorder = new KeyRecorderViewModel(settings.Hotkeys.IslandQuickSwitch, GetAllActiveBindings, b =>
+            ToggleMediaRecorder = new KeyRecorderViewModel(settings.Hotkeys.ToggleSelectedMedia, GetAllActiveBindings, b =>
             {
-                settings.Hotkeys.IslandQuickSwitch = b ?? DisabledBinding();
+                settings.Hotkeys.ToggleSelectedMedia = b ?? DisabledBinding();
                 _onChangedCallback();
             });
 
+            CycleForegroundAppOutputRecorder = new KeyRecorderViewModel(settings.Hotkeys.CycleForegroundAppOutput, GetAllActiveBindings, b =>
+            {
+                settings.Hotkeys.CycleForegroundAppOutput = b;
+                _onChangedCallback();
+            });
+
+            FocusActiveAppRecorder = new KeyRecorderViewModel(settings.Hotkeys.FocusActiveApp, GetAllActiveBindings, b =>
+            {
+                settings.Hotkeys.FocusActiveApp = b ?? DisabledBinding();
+                _onChangedCallback();
+            });
+
+            RefreshFromModel(settings);
             RefreshProfileHotkeys();
         }
 
@@ -297,14 +327,15 @@ namespace QuickAudioSwitcher.ViewModels
             HotkeyStatus? Get(string name) => statuses.TryGetValue(name, out var s) ? s : null;
             FlyoutRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_FLYOUT);
             CyclePlaybackRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_CYCLE_PLAYBACK);
+            CycleFavoritePlaybackRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_CYCLE_FAV_PLAYBACK);
             CycleCaptureRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_CYCLE_CAPTURE);
             MicMuteRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_MIC_MUTE);
+            MasterMuteRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_MASTER_MUTE);
             SwapPlaybackRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_SWAP_PLAYBACK);
-            FocusModeRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_FOCUS_MODE);
-            CommandPaletteRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_COMMAND_PALETTE);
-            RadialWheelRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_RADIAL_WHEEL);
-            IslandSwitchRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_ISLAND_SWITCH);
-            GameChatRecorder.Status = Get("GameChatPriority");
+            GameChatRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_GAME_CHAT);
+            ToggleMediaRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_SELECTED_MEDIA);
+            CycleForegroundAppOutputRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_CYCLE_FOREGROUND_OUTPUT);
+            FocusActiveAppRecorder.Status = Get(GlobalHotkeyService.HOTKEY_NAME_FOCUS_ACTIVE_APP);
         }
 
         public void RefreshProfileHotkeys()
@@ -323,14 +354,15 @@ namespace QuickAudioSwitcher.ViewModels
             var list = new List<HotkeyBinding>();
             if (_settings.Hotkeys.OpenFlyout != null) list.Add(_settings.Hotkeys.OpenFlyout);
             if (_settings.Hotkeys.CycleOutputDevices != null) list.Add(_settings.Hotkeys.CycleOutputDevices);
+            if (_settings.Hotkeys.CycleFavoriteOutputDevices != null) list.Add(_settings.Hotkeys.CycleFavoriteOutputDevices);
             if (_settings.Hotkeys.CycleInputDevices != null) list.Add(_settings.Hotkeys.CycleInputDevices);
             if (_settings.Hotkeys.ToggleGlobalMicMute != null) list.Add(_settings.Hotkeys.ToggleGlobalMicMute);
+            if (_settings.Hotkeys.ToggleMasterMute != null) list.Add(_settings.Hotkeys.ToggleMasterMute);
             if (_settings.Hotkeys.SwapPreviousPlayback != null) list.Add(_settings.Hotkeys.SwapPreviousPlayback);
-            if (_settings.Hotkeys.FocusMode != null) list.Add(_settings.Hotkeys.FocusMode);
-            if (_settings.Hotkeys.CommandPalette != null) list.Add(_settings.Hotkeys.CommandPalette);
-            if (_settings.Hotkeys.RadialWheel != null) list.Add(_settings.Hotkeys.RadialWheel);
             if (_settings.Hotkeys.GameChatPriority != null) list.Add(_settings.Hotkeys.GameChatPriority);
-            if (_settings.Hotkeys.IslandQuickSwitch != null) list.Add(_settings.Hotkeys.IslandQuickSwitch);
+            if (_settings.Hotkeys.ToggleSelectedMedia != null) list.Add(_settings.Hotkeys.ToggleSelectedMedia);
+            if (_settings.Hotkeys.CycleForegroundAppOutput != null) list.Add(_settings.Hotkeys.CycleForegroundAppOutput);
+            if (_settings.Hotkeys.FocusActiveApp != null) list.Add(_settings.Hotkeys.FocusActiveApp);
 
             foreach (var p in _profileManager.Profiles)
             {
@@ -344,14 +376,18 @@ namespace QuickAudioSwitcher.ViewModels
         {
             settings.Hotkeys.OpenFlyout = FlyoutRecorder.CurrentBinding ?? DisabledBinding();
             settings.Hotkeys.CycleOutputDevices = CyclePlaybackRecorder.CurrentBinding ?? DisabledBinding();
+            settings.Hotkeys.CycleFavoriteOutputDevices = CycleFavoritePlaybackRecorder.CurrentBinding ?? DisabledBinding();
             settings.Hotkeys.CycleInputDevices = CycleCaptureRecorder.CurrentBinding ?? DisabledBinding();
             settings.Hotkeys.ToggleGlobalMicMute = MicMuteRecorder.CurrentBinding ?? DisabledBinding();
+            settings.Hotkeys.ToggleMasterMute = MasterMuteRecorder.CurrentBinding ?? DisabledBinding();
             settings.Hotkeys.SwapPreviousPlayback = SwapPlaybackRecorder.CurrentBinding ?? DisabledBinding();
-            settings.Hotkeys.FocusMode = FocusModeRecorder.CurrentBinding ?? DisabledBinding();
-            settings.Hotkeys.CommandPalette = CommandPaletteRecorder.CurrentBinding ?? DisabledBinding();
-            settings.Hotkeys.RadialWheel = RadialWheelRecorder.CurrentBinding ?? DisabledBinding();
             settings.Hotkeys.GameChatPriority = GameChatRecorder.CurrentBinding ?? DisabledBinding();
-            settings.Hotkeys.IslandQuickSwitch = IslandSwitchRecorder.CurrentBinding ?? DisabledBinding();
+            settings.Hotkeys.ToggleSelectedMedia = ToggleMediaRecorder.CurrentBinding ?? DisabledBinding();
+            settings.Hotkeys.CycleForegroundAppOutput = CycleForegroundAppOutputRecorder.CurrentBinding;
+            settings.Hotkeys.FocusActiveApp = FocusActiveAppRecorder.CurrentBinding ?? DisabledBinding();
+            var ptt = settings.Hotkeys.PushToTalk ??= new PushToTalkSettings();
+            ptt.Mode = PttMode;
+            ptt.Enabled = !string.Equals(PttMode, "Off", StringComparison.OrdinalIgnoreCase);
         }
     }
 }

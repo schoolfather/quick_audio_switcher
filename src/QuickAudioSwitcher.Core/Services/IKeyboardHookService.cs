@@ -11,5 +11,6 @@ public interface IKeyboardHookService : IDisposable
     void Stop();
     event EventHandler<uint>? KeyDown;
     event EventHandler<uint>? KeyUp;
+    event EventHandler<(uint VkCode, bool IsDown)>? AnyKeyStateChanged { add { } remove { } }
     void SimulateKeyEvent(uint vkCode, bool isDown);
 }

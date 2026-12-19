@@ -16,8 +16,6 @@ public class InputHookService : IInputHookService
     public event EventHandler? CycleCaptureShortcutTriggered;
     public event EventHandler? MicMuteShortcutTriggered;
     public event EventHandler? SwapPlaybackShortcutTriggered;
-    public event EventHandler? FocusModeShortcutTriggered;
-    public event EventHandler? CommandPaletteShortcutTriggered;
     public event EventHandler<(int ProcessId, int DeltaWheels)>? ActiveWindowScrollTriggered;
 
     public IGlobalHotkeyService HotkeyService => _hotkeyService;
@@ -41,8 +39,6 @@ public class InputHookService : IInputHookService
         _hotkeyService.CycleCaptureShortcutTriggered += OnCycleCaptureShortcut;
         _hotkeyService.MicMuteShortcutTriggered += OnMicMuteShortcut;
         _hotkeyService.SwapPlaybackShortcutTriggered += OnSwapPlaybackShortcut;
-        _hotkeyService.FocusModeShortcutTriggered += OnFocusModeShortcut;
-        _hotkeyService.CommandPaletteShortcutTriggered += OnCommandPaletteShortcut;
 
         _mouseHookService.AltMouseWheelTriggered += OnAltMouseWheel;
     }
@@ -61,12 +57,6 @@ public class InputHookService : IInputHookService
 
     private void OnSwapPlaybackShortcut(object? sender, EventArgs e) =>
         SwapPlaybackShortcutTriggered?.Invoke(this, e);
-
-    private void OnFocusModeShortcut(object? sender, EventArgs e) =>
-        FocusModeShortcutTriggered?.Invoke(this, e);
-
-    private void OnCommandPaletteShortcut(object? sender, EventArgs e) =>
-        CommandPaletteShortcutTriggered?.Invoke(this, e);
 
     private void OnAltMouseWheel(object? sender, int deltaWheels)
     {
@@ -109,8 +99,6 @@ public class InputHookService : IInputHookService
         _hotkeyService.CycleCaptureShortcutTriggered -= OnCycleCaptureShortcut;
         _hotkeyService.MicMuteShortcutTriggered -= OnMicMuteShortcut;
         _hotkeyService.SwapPlaybackShortcutTriggered -= OnSwapPlaybackShortcut;
-        _hotkeyService.FocusModeShortcutTriggered -= OnFocusModeShortcut;
-        _hotkeyService.CommandPaletteShortcutTriggered -= OnCommandPaletteShortcut;
         _mouseHookService.AltMouseWheelTriggered -= OnAltMouseWheel;
 
         _hotkeyService.Dispose();

@@ -6,12 +6,12 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="App_ConsoleAlreadyRunning" xml:space="preserve"><value>
-[Quick Audio Switcher] Ứng dụng đã đang chạy! Đang gửi tín hiệu mở giao diện Flyout...</value></data>
+[SoundBar Beta] Ứng dụng đã đang chạy! Đang mở Bảng điều khiển...</value></data>
   <data name="App_ConsoleCapture" xml:space="preserve"><value> • Bấm Ctrl + Alt + W: Đổi Mic thu (Capture)</value></data>
   <data name="App_ConsoleFlyout" xml:space="preserve"><value> • Bấm Win + Alt + V : Mở bảng điều khiển Flyout</value></data>
   <data name="App_ConsoleMic" xml:space="preserve"><value> • Bấm Alt + M       : Tắt / Bật nhanh Micro</value></data>
   <data name="App_ConsolePlayback" xml:space="preserve"><value> • Bấm Ctrl + Alt + Q: Đổi Loa phát (Playback)</value></data>
-  <data name="App_ConsoleRunning" xml:space="preserve"><value> Quick Audio Switcher (QAS) — Đang chạy ngầm</value></data>
+  <data name="App_ConsoleRunning" xml:space="preserve"><value> SoundBar Beta — Đang chạy ngầm</value></data>
   <data name="App_ConsoleScroll" xml:space="preserve"><value> • Giữ Alt + Lăn chuột: Chỉnh âm lượng app đang active</value></data>
   <data name="App_ConsoleTray" xml:space="preserve"><value> • Icon nằm tại Khay hệ thống Taskbar (bấm ^ nếu bị ẩn)</value></data>
   <data name="App_OpenSettingsError" xml:space="preserve"><value>Không thể mở Cài đặt:
@@ -19,7 +19,7 @@
 
 Chi tiết xem tại file log:
 %LOCALAPPDATA%\QuickAudioSwitcher\logs\diagnostic.log</value></data>
-  <data name="App_StartupError" xml:space="preserve"><value>Lỗi khởi tạo Quick Audio Switcher: {0}</value></data>
+  <data name="App_StartupError" xml:space="preserve"><value>Lỗi khởi tạo SoundBar Beta: {0}</value></data>
   <data name="Common_Cancel" xml:space="preserve"><value>Hủy</value></data>
   <data name="Common_Error" xml:space="preserve"><value>Lỗi</value></data>
   <data name="Common_Microphone" xml:space="preserve"><value>Microphone</value></data>
@@ -101,6 +101,7 @@ Chi tiết xem tại file log:
   <data name="Island_BtOff" xml:space="preserve"><value>Bluetooth đang tắt</value></data>
   <data name="Island_BtOpenSettings" xml:space="preserve"><value>Mở cài đặt Bluetooth Windows</value></data>
   <data name="Island_BtTitle" xml:space="preserve"><value>Âm thanh Bluetooth</value></data>
+  <data name="Island_CalendarMonthFormat" xml:space="preserve"><value>Tháng {0}, {1}</value></data>
   <data name="Island_CalendarNotePlaceholder" xml:space="preserve"><value>Thêm ghi chú nhanh...</value></data>
   <data name="Island_CalendarToday" xml:space="preserve"><value>Hôm nay</value></data>
   <data name="Island_CallAutopilot" xml:space="preserve"><value>Tự dừng khi gọi</value></data>
@@ -109,9 +110,10 @@ Chi tiết xem tại file log:
   <data name="Island_Disconnected" xml:space="preserve"><value>Đã ngắt</value></data>
   <data name="Island_DisconnectedMoved" xml:space="preserve"><value>{0} → chuyển sang {1}</value></data>
   <data name="Island_Favorite" xml:space="preserve"><value>Yêu thích</value></data>
-  <data name="Island_FlyoutTooltip" xml:space="preserve"><value>Mở bảng điều khiển nhanh (Flyout)</value></data>
+  <data name="Island_FlyoutTooltip" xml:space="preserve"><value>Mở bảng điều khiển nhanh SoundBar Beta (Flyout)</value></data>
   <data name="Island_HideHidden" xml:space="preserve"><value>Giấu thiết bị đã ẩn</value></data>
   <data name="Island_MenuComms" xml:space="preserve"><value>Đặt làm mặc định cho cuộc gọi</value></data>
+  <data name="Island_MenuEdgeNotch" xml:space="preserve"><value>Gắn tai thỏ sát mép trên</value></data>
   <data name="Island_MenuFullSync" xml:space="preserve"><value>Đồng bộ âm thanh &amp; thiết bị</value></data>
   <data name="Island_MenuHide" xml:space="preserve"><value>Ẩn thiết bị này</value></data>
   <data name="Island_MenuHide5s" xml:space="preserve"><value>Ẩn tạm 5 giây</value></data>
@@ -134,9 +136,15 @@ Chi tiết xem tại file log:
   <data name="Island_Next" xml:space="preserve"><value>Bài tiếp theo</value></data>
   <data name="Island_NoDevice" xml:space="preserve"><value>Không tìm thấy thiết bị âm thanh</value></data>
   <data name="Island_NotchModeFeedbackFormat" xml:space="preserve"><value>Chế độ Tai thỏ: {0}</value></data>
+  <data name="Island_NotchModeFixed" xml:space="preserve"><value>Cố định</value></data>
   <data name="Island_NotchModeFixedTip" xml:space="preserve"><value>Fixed: Luôn hiển thị ở mép trên màn hình</value></data>
+  <data name="Island_NotchModePeek" xml:space="preserve"><value>Hé xem</value></data>
   <data name="Island_NotchModePeekTip" xml:space="preserve"><value>Peek: Chỉ hiện khi rê chuột lên mép trên</value></data>
+  <data name="Island_NotchModeSmart" xml:space="preserve"><value>Thông minh</value></data>
   <data name="Island_NotchModeSmartTip" xml:space="preserve"><value>Smart: Tự ẩn khi rảnh hoặc toàn màn hình</value></data>
+  <data name="Island_NotchModeTitle" xml:space="preserve"><value>Chế độ Notch</value></data>
+  <data name="Island_StatusOff" xml:space="preserve"><value>Đang tắt</value></data>
+  <data name="Island_StatusOn" xml:space="preserve"><value>Đang bật</value></data>
   <data name="Island_NotifBtnTooltip" xml:space="preserve"><value>Hoạt động &amp; Thông báo (Chuột phải: Win + N)</value></data>
   <data name="Island_NotifCenterTooltip" xml:space="preserve"><value>Mở Trung tâm Thông báo Windows (Win + N)</value></data>
   <data name="Island_NotifClear" xml:space="preserve"><value>Xóa hết</value></data>
@@ -172,7 +180,7 @@ Chi tiết xem tại file log:
   <data name="Island_ProUpgradeBannerFormat" xml:space="preserve"><value>💎 {0} · Mở khóa Pro / Dùng thử miễn phí</value></data>
   <data name="Island_ReloadTooltip" xml:space="preserve"><value>Làm mới thiết bị, thông số &amp; Dynamic Island</value></data>
   <data name="Island_ReloadedFeedback" xml:space="preserve"><value>Đã làm mới Dynamic Island &amp; thiết bị âm thanh</value></data>
-  <data name="Island_SettingsTooltip" xml:space="preserve"><value>Mở Cài đặt Quick Audio Switcher</value></data>
+  <data name="Island_SettingsTooltip" xml:space="preserve"><value>Mở Cài đặt SoundBar Beta</value></data>
   <data name="Island_ShowAll" xml:space="preserve"><value>Hiện thiết bị đã ẩn</value></data>
   <data name="Island_SoloFocus" xml:space="preserve"><value>Tập trung Solo</value></data>
   <data name="Island_StereoBalance" xml:space="preserve"><value>Cân bằng L/R</value></data>
@@ -195,10 +203,14 @@ Chi tiết xem tại file log:
   <data name="Island_TimerBreak5m" xml:space="preserve"><value>Nghỉ 5p</value></data>
   <data name="Island_TimerDone" xml:space="preserve"><value>Hết giờ!</value></data>
   <data name="Island_TimerFocusMute" xml:space="preserve"><value>Tắt báo</value></data>
+  <data name="Island_TimerMinSuffix" xml:space="preserve"><value>p</value></data>
+  <data name="Island_TimerPause" xml:space="preserve"><value>Tạm dừng</value></data>
   <data name="Island_TimerPaused" xml:space="preserve"><value>Tạm dừng</value></data>
   <data name="Island_TimerReady" xml:space="preserve"><value>Sẵn sàng</value></data>
+  <data name="Island_TimerResume" xml:space="preserve"><value>Tiếp tục</value></data>
   <data name="Island_TimerRunning" xml:space="preserve"><value>Tập trung</value></data>
   <data name="Island_TimerSleepFade" xml:space="preserve"><value>Ngủ dần</value></data>
+  <data name="Island_TimerStart" xml:space="preserve"><value>Bắt đầu</value></data>
   <data name="Island_ToggleOffFormat" xml:space="preserve"><value>○ {0}: Đã tắt</value></data>
   <data name="Island_ToggleOnFormat" xml:space="preserve"><value>✓ {0}: Đã bật</value></data>
   <data name="Island_UseNow" xml:space="preserve"><value>Dùng ngay</value></data>
@@ -256,15 +268,15 @@ Chi tiết xem tại file log:
   <data name="Onboarding_KeysText" xml:space="preserve"><value>Dùng được ở mọi nơi, kể cả trong game toàn màn hình. Đổi phím trong Cài đặt → Phím tắt.</value></data>
   <data name="Onboarding_KeysTitle" xml:space="preserve"><value>Các phím tắt nên nhớ</value></data>
   <data name="Onboarding_Next" xml:space="preserve"><value>Tiếp tục</value></data>
-  <data name="Onboarding_ReadyText" xml:space="preserve"><value>Giữ Quick Audio Switcher chạy nền để phím tắt luôn sẵn sàng.</value></data>
+  <data name="Onboarding_ReadyText" xml:space="preserve"><value>Giữ SoundBar Beta chạy nền để phím tắt luôn sẵn sàng.</value></data>
   <data name="Onboarding_ReadyTitle" xml:space="preserve"><value>Mọi thứ đã sẵn sàng</value></data>
   <data name="Onboarding_StreamerText" xml:space="preserve"><value>Call Autopilot tự dừng nhạc khi gọi, Solo Focus tắt mọi app gây nhiễu chỉ 1 chạm, và phím tắt hoạt động cả trong game toàn màn hình.</value></data>
   <data name="Onboarding_StreamerTitle" xml:space="preserve"><value>Tự động hóa &amp; Phím tắt siêu tốc</value></data>
   <data name="Onboarding_SurfacesText" xml:space="preserve"><value>Bật thử trực tiếp các bề mặt nổi ngay bây giờ — thanh âm lượng cạnh màn hình, Streamer HUD, phổ âm thanh Taskbar hoặc bo góc màn hình.</value></data>
   <data name="Onboarding_SurfacesTitle" xml:space="preserve"><value>4 Giao diện Nổi Pro</value></data>
-  <data name="Onboarding_TrayHint" xml:space="preserve"><value>Quick Audio Switcher nằm ở khay hệ thống cạnh đồng hồ (bấm ^ nếu chưa thấy biểu tượng).</value></data>
+  <data name="Onboarding_TrayHint" xml:space="preserve"><value>SoundBar Beta nằm ở khay hệ thống cạnh đồng hồ (bấm ^ nếu chưa thấy biểu tượng).</value></data>
   <data name="Onboarding_WelcomeText" xml:space="preserve"><value>Đổi loa, tai nghe và micro chỉ với một cú nhấp, chỉnh âm lượng từng ứng dụng bằng bàn phím. Trước tiên, hãy chọn ngôn ngữ và giao diện.</value></data>
-  <data name="Onboarding_WelcomeTitle" xml:space="preserve"><value>Chào mừng đến với Quick Audio Switcher</value></data>
+  <data name="Onboarding_WelcomeTitle" xml:space="preserve"><value>Chào mừng đến với SoundBar Beta</value></data>
   <data name="Osd_AutoConnected" xml:space="preserve"><value>Đã kết nối</value></data>
   <data name="Osd_AutoReturned" xml:space="preserve"><value>Quay lại</value></data>
   <data name="Osd_Capture" xml:space="preserve"><value>Micro thu (Capture)</value></data>
@@ -300,14 +312,14 @@ Chi tiết xem tại file log:
   <data name="Palette_Profile" xml:space="preserve"><value>Kích hoạt hồ sơ {0}</value></data>
   <data name="Palette_Results" xml:space="preserve"><value>Kết quả</value></data>
   <data name="Paywall_001" xml:space="preserve"><value>Đóng</value></data>
-  <data name="Paywall_002" xml:space="preserve"><value>Nâng cấp lên Quick Audio Switcher Pro</value></data>
-  <data name="Paywall_003" xml:space="preserve"><value>Điều khiển âm thanh Pro, tự động hóa &amp; thanh màn hình — mở khóa một lần</value></data>
+  <data name="Paywall_002" xml:space="preserve"><value>Nâng cấp lên SoundBar Pro</value></data>
+  <data name="Paywall_003" xml:space="preserve"><value>4 tính năng âm thanh Pro cốt lõi — mở khóa một lần dùng trọn đời</value></data>
   <data name="Paywall_011" xml:space="preserve"><value>Giấy phép trọn đời</value></data>
   <data name="Paywall_012" xml:space="preserve"><value>Khuyên dùng</value></data>
   <data name="Paywall_013" xml:space="preserve"><value>Trả một lần, dùng mãi mãi trên Windows</value></data>
   <data name="Paywall_014" xml:space="preserve"><value>Mua một lần</value></data>
   <data name="Paywall_015" xml:space="preserve"><value>Dùng thử miễn phí</value></data>
-  <data name="Paywall_016" xml:space="preserve"><value>Mở khóa Pro · $3.99</value></data>
+  <data name="Paywall_016" xml:space="preserve"><value>Mở khóa SoundBar Pro</value></data>
   <data name="Paywall_017" xml:space="preserve"><value>Khôi phục giao dịch đã mua</value></data>
   <data name="Paywall_018" xml:space="preserve"><value>Bảo mật bởi Microsoft Store</value></data>
   <data name="Paywall_B1Text" xml:space="preserve"><value>Gửi từng app ra loa/tai nghe riêng và cân bằng âm thanh game vs. voice chat.</value></data>
@@ -320,7 +332,7 @@ Chi tiết xem tại file log:
   <data name="Paywall_B4Title" xml:space="preserve"><value>Khóa Mic, chống cướp loa &amp; cảnh báo pin</value></data>
   <data name="Paywall_B5Text" xml:space="preserve"><value>Plugin Stream Deck 1 chạm, tự động hóa HTTP/CLI, vòng xoay nhanh &amp; Command Palette.</value></data>
   <data name="Paywall_B5Title" xml:space="preserve"><value>Elgato Stream Deck &amp; Local REST API</value></data>
-  <data name="Paywall_FreeNote" xml:space="preserve"><value>Đổi thiết bị, Dynamic Island, Alt + cuộn chuột, tắt mic &amp; sao lưu cài đặt luôn miễn phí.</value></data>
+  <data name="Paywall_FreeNote" xml:space="preserve"><value>Đổi thiết bị, mixer từng ứng dụng, Đang phát, Pill OSD và phím tắt toàn cục luôn miễn phí.</value></data>
   <data name="ProSurfaces_PreviewToastFormat" xml:space="preserve"><value>✨ Xem thử Giao diện Nổi Pro · còn {0}s</value></data>
   <data name="Pro_AppOutput" xml:space="preserve"><value>Thiết bị phát đích</value></data>
   <data name="Pro_FallbackMic" xml:space="preserve"><value>Micro dự phòng</value></data>
@@ -334,9 +346,9 @@ Chi tiết xem tại file log:
   <data name="Pro_ProfilesImported" xml:space="preserve"><value>Đã nhập {0} hồ sơ và {1} quy tắc</value></data>
   <data name="Pro_PurchaseFailed" xml:space="preserve"><value>Giao dịch không thành công: {0}</value></data>
   <data name="Pro_PurchaseFailedTitle" xml:space="preserve"><value>Lỗi thanh toán</value></data>
-  <data name="Pro_PurchaseSuccess" xml:space="preserve"><value>Chúc mừng bạn đã nâng cấp Quick Audio Switcher Pro thành công!</value></data>
+  <data name="Pro_PurchaseSuccess" xml:space="preserve"><value>Chúc mừng bạn đã nâng cấp SoundBar Pro thành công!</value></data>
   <data name="Pro_RestoreNotFound" xml:space="preserve"><value>Không tìm thấy giấy phép Pro đã mua trên tài khoản Microsoft Store này.</value></data>
-  <data name="Pro_RestoreSuccess" xml:space="preserve"><value>Đã khôi phục thành công bản quyền Quick Audio Switcher Pro!</value></data>
+  <data name="Pro_RestoreSuccess" xml:space="preserve"><value>Đã khôi phục thành công bản quyền SoundBar Pro!</value></data>
   <data name="Pro_RestoreTitle" xml:space="preserve"><value>Khôi phục bản quyền</value></data>
   <data name="Pro_RuleLastRun" xml:space="preserve"><value>Quy tắc "{0}" kích hoạt bởi "{1}" đã bật "{2}" lúc {3}</value></data>
   <data name="Pro_RulePreview" xml:space="preserve"><value>Xem trước: Quy tắc "{0}" ({1}) -&gt; "{2}"</value></data>
@@ -345,7 +357,7 @@ Chi tiết xem tại file log:
   <data name="Pro_RulesPausedFor" xml:space="preserve"><value>Đã tạm dừng quy tắc trong {0} phút</value></data>
   <data name="Pro_RulesResumed" xml:space="preserve"><value>Đã tiếp tục quy tắc</value></data>
   <data name="Pro_StoreUnavailable" xml:space="preserve"><value>Microsoft Store không khả dụng ở bản này.</value></data>
-  <data name="Pro_Title" xml:space="preserve"><value>QAS Pro</value></data>
+  <data name="Pro_Title" xml:space="preserve"><value>SoundBar Pro</value></data>
   <data name="Pro_TransferError" xml:space="preserve"><value>Lỗi truyền tải: {0}</value></data>
   <data name="Pro_UpgradeTitle" xml:space="preserve"><value>Nâng cấp thành công</value></data>
   <data name="Profile_DefaultGaming" xml:space="preserve"><value>🎮 Gaming &amp; Streaming</value></data>
@@ -355,7 +367,7 @@ Chi tiết xem tại file log:
 
 Chương trình miễn phí Pro 1 tháng đã kết thúc. Gói Pro miễn phí vẫn được ưu đãi trong {0} ngày còn lại (đến hết {1}); sau đó Pro sẽ tính phí.
 
-Cảm ơn bạn đã sử dụng Quick Audio Switcher, cùng sự kiên nhẫn và ủng hộ của bạn.</value></data>
+Cảm ơn bạn đã sử dụng SoundBar, cùng sự kiên nhẫn và ủng hộ của bạn.</value></data>
   <data name="Promo_EndTitle" xml:space="preserve"><value>Lời xin lỗi chân thành từ nhà phát hành</value></data>
   <data name="Radial_AlreadyThere" xml:space="preserve"><value>Đang dùng thiết bị này rồi</value></data>
   <data name="Radial_AppDown" xml:space="preserve"><value>Giảm âm lượng app</value></data>
@@ -384,7 +396,7 @@ Cảm ơn bạn đã sử dụng Quick Audio Switcher, cùng sự kiên nhẫn v
   <data name="SettingsVm_Imported" xml:space="preserve"><value>Đã nhập cài đặt ✓</value></data>
   <data name="SettingsVm_LanguageApplied" xml:space="preserve"><value>Đã chọn ngôn ngữ: {0}</value></data>
   <data name="SettingsVm_LicenseFree" xml:space="preserve"><value>Bản Tiêu chuẩn (Miễn phí)</value></data>
-  <data name="SettingsVm_LicensePro" xml:space="preserve"><value>Bản QAS Pro (Trọn đời)</value></data>
+  <data name="SettingsVm_LicensePro" xml:space="preserve"><value>SoundBar Pro (Trọn đời)</value></data>
   <data name="SettingsVm_LicenseTrial" xml:space="preserve"><value>Bản Pro (Dùng thử - Còn {0} ngày)</value></data>
   <data name="SettingsVm_MinimizedOff" xml:space="preserve"><value>Đã tắt: Tự động bung Flyout khi ứng dụng khởi chạy</value></data>
   <data name="SettingsVm_MinimizedOn" xml:space="preserve"><value>Đã bật: Thu nhỏ vào khay hệ thống khi khởi chạy</value></data>
@@ -413,7 +425,7 @@ Các cấu hình phím tắt và hồ sơ âm thanh tùy chỉnh sẽ được t
   <data name="SettingsVm_ResetDone" xml:space="preserve"><value>Đã khôi phục toàn bộ cài đặt về mặc định thành công! ✓</value></data>
   <data name="SettingsVm_ResetTitle" xml:space="preserve"><value>Khôi phục cài đặt gốc</value></data>
   <data name="SettingsVm_RestoreNone" xml:space="preserve"><value>Không tìm thấy giao dịch Pro nào trên tài khoản này.</value></data>
-  <data name="SettingsVm_RestoreOk" xml:space="preserve"><value>Đã khôi phục thành công bản quyền QAS Pro!</value></data>
+  <data name="SettingsVm_RestoreOk" xml:space="preserve"><value>Đã khôi phục thành công bản quyền SoundBar Pro!</value></data>
   <data name="SettingsVm_RuleAction" xml:space="preserve"><value>→ Hồ sơ "{0}" · chờ {1}s</value></data>
   <data name="SettingsVm_RuleCreated" xml:space="preserve"><value>Đã tạo quy tắc mới!</value></data>
   <data name="SettingsVm_RuleDeleted" xml:space="preserve"><value>Đã xóa quy tắc.</value></data>
@@ -505,7 +517,7 @@ Bạn có muốn lưu các thay đổi này trước khi đóng không?</value><
   <data name="Settings_066" xml:space="preserve"><value>Khôi phục cài đặt gốc</value></data>
   <data name="Settings_067" xml:space="preserve"><value>Đặt lại toàn bộ phím tắt, giao diện và cấu hình âm thanh về trạng thái mặc định ban đầu.</value></data>
   <data name="Settings_068" xml:space="preserve"><value>Khôi phục mặc định</value></data>
-  <data name="Settings_069" xml:space="preserve"><value>Ủng hộ Quick Audio Switcher</value></data>
+  <data name="Settings_069" xml:space="preserve"><value>Ủng hộ SoundBar Beta</value></data>
   <data name="Settings_070" xml:space="preserve"><value>Đánh giá và nhận xét của bạn trên Microsoft Store giúp nhiều người biết đến ứng dụng hơn.</value></data>
   <data name="Settings_071" xml:space="preserve"><value>Đánh giá ứng dụng</value></data>
   <data name="Settings_072" xml:space="preserve"><value>Phím tắt</value></data>
@@ -542,7 +554,7 @@ Bạn có muốn lưu các thay đổi này trước khi đóng không?</value><
   <data name="Settings_103" xml:space="preserve"><value>Thiết bị thu âm</value></data>
   <data name="Settings_104" xml:space="preserve"><value>Hồ sơ &amp; quy tắc tự động</value></data>
   <data name="Settings_105" xml:space="preserve"><value>Quản lý cấu hình âm thanh hoàn chỉnh và quy tắc tự động chuyển đổi theo ứng dụng/Mic.</value></data>
-  <data name="Settings_106" xml:space="preserve"><value>Quick Audio Switcher Pro</value></data>
+  <data name="Settings_106" xml:space="preserve"><value>SoundBar Pro</value></data>
   <data name="Settings_107" xml:space="preserve"><value>Tự động hóa hoàn toàn việc chuyển đổi thiết bị khi mở Game hoặc vào cuộc họp Online (Zoom, Meet, Teams).</value></data>
   <data name="Settings_108" xml:space="preserve"><value>Hồ sơ âm thanh</value></data>
   <data name="Settings_109" xml:space="preserve"><value>Tạo hồ sơ</value></data>
@@ -648,7 +660,7 @@ Bạn có muốn lưu các thay đổi này trước khi đóng không?</value><
   <data name="Settings_PauseOnDisconnectText" xml:space="preserve"><value>Rút tai nghe hoặc tai nghe tắt nguồn thì nhạc tạm dừng, không bất ngờ phát ra loa.</value></data>
   <data name="Settings_PauseOnDisconnectTitle" xml:space="preserve"><value>Tạm dừng khi thiết bị phát bị ngắt</value></data>
   <data name="Settings_PinDefault" xml:space="preserve"><value>Ghim làm mặc định</value></data>
-  <data name="Settings_PinDefaultTip" xml:space="preserve"><value>Pro: nếu Windows hoặc driver tự đổi thiết bị mặc định, app đổi lại về thiết bị này. Đổi bằng Quick Audio Switcher luôn được tôn trọng.</value></data>
+  <data name="Settings_PinDefaultTip" xml:space="preserve"><value>Pro: nếu Windows hoặc driver tự đổi thiết bị mặc định, app đổi lại về thiết bị này. Đổi bằng SoundBar luôn được tôn trọng.</value></data>
   <data name="Settings_ProBadge" xml:space="preserve"><value>PRO</value></data>
   <data name="Settings_ProSurfacesPreviewBtn" xml:space="preserve"><value>Xem thử 10s (Live Preview)</value></data>
   <data name="Settings_ProSurfacesPreviewText" xml:space="preserve"><value>Hiển thị thử tất cả bề mặt Desktop Pro trực tiếp trên màn hình trong 10 giây.</value></data>
@@ -685,7 +697,7 @@ Bạn có muốn lưu các thay đổi này trước khi đóng không?</value><
   <data name="Settings_TokenGenerated" xml:space="preserve"><value>Đã tạo mã token mới.</value></data>
   <data name="Settings_TokenHide" xml:space="preserve"><value>Ẩn token</value></data>
   <data name="Settings_TokenReveal" xml:space="preserve"><value>Hiện token</value></data>
-  <data name="Settings_TrayDoubleClickText" xml:space="preserve"><value>Điều xảy ra khi bạn nhấp đúp vào icon Quick Audio Switcher.</value></data>
+  <data name="Settings_TrayDoubleClickText" xml:space="preserve"><value>Điều xảy ra khi bạn nhấp đúp vào biểu tượng SoundBar.</value></data>
   <data name="Settings_TrayDoubleClickTitle" xml:space="preserve"><value>Nhấp đúp icon khay</value></data>
   <data name="Settings_TraySection" xml:space="preserve"><value>Icon khay</value></data>
   <data name="Settings_VolMemSection" xml:space="preserve"><value>An toàn âm lượng</value></data>
@@ -709,7 +721,7 @@ Bạn có muốn lưu các thay đổi này trước khi đóng không?</value><
   <data name="StreamerHud_UnlockClickThrough" xml:space="preserve"><value>Mở khóa click-through (Giữ Ctrl để bấm)</value></data>
   <data name="Support_Disclaimer" xml:space="preserve"><value>Mỗi lượt đánh giá trên Microsoft Store đều giúp nhà phát triển độc lập. Bản Pro mở khóa toàn bộ tính năng nâng cao qua giao dịch một lần trên Microsoft Store.</value></data>
   <data name="Support_RateBtn" xml:space="preserve"><value>Đánh giá trên Microsoft Store</value></data>
-  <data name="Support_Subtitle" xml:space="preserve"><value>Quick Audio Switcher được phát triển độc lập bởi MTD Studio. Sự ủng hộ của bạn là động lực để app ngày càng hoàn thiện hơn!</value></data>
+  <data name="Support_Subtitle" xml:space="preserve"><value>SoundBar Beta được phát triển độc lập bởi MTD Studio. Sự ủng hộ của bạn là động lực để app ngày càng hoàn thiện hơn!</value></data>
   <data name="Support_Title" xml:space="preserve"><value>Ủng hộ MTD Studio</value></data>
   <data name="Support_UpgradeProBtn" xml:space="preserve"><value>Nâng cấp lên Pro</value></data>
   <data name="Theme_AdaptiveAlbum" xml:space="preserve"><value>Thích ứng ảnh bìa nhạc</value></data>
@@ -723,7 +735,7 @@ Bạn có muốn lưu các thay đổi này trước khi đóng không?</value><
   <data name="Tray_Action_OpenFlyout" xml:space="preserve"><value>Mở bảng âm lượng</value></data>
   <data name="Tray_Action_OpenSettings" xml:space="preserve"><value>Mở Cài đặt</value></data>
   <data name="Tray_Action_ToggleMic" xml:space="preserve"><value>Tắt hoặc bật mic</value></data>
-  <data name="Tray_Exit" xml:space="preserve"><value>Thoát Quick Audio Switcher</value></data>
+  <data name="Tray_Exit" xml:space="preserve"><value>Thoát SoundBar Beta</value></data>
   <data name="Tray_NoProfiles" xml:space="preserve"><value>(Chưa có hồ sơ nào)</value></data>
   <data name="Tray_Open" xml:space="preserve"><value>Mở bảng điều khiển</value></data>
   <data name="Tray_OverlaysMenu" xml:space="preserve"><value>Giao diện nổi &amp; Dynamic Island</value></data>
@@ -731,7 +743,7 @@ Bạn có muốn lưu các thay đổi này trước khi đóng không?</value><
   <data name="Tray_ReplayOnboarding" xml:space="preserve"><value>Xem lại hướng dẫn làm quen</value></data>
   <data name="Tray_Settings" xml:space="preserve"><value>Cài đặt &amp; Tự động hóa...</value></data>
   <data name="Tray_Sleep" xml:space="preserve"><value>Hẹn giờ ngủ</value></data>
-  <data name="Tray_StatusTooltip" xml:space="preserve"><value>QAS: {0} ({1})
+  <data name="Tray_StatusTooltip" xml:space="preserve"><value>SoundBar Beta: {0} ({1})
 Micro: {2}</value></data>
   <data name="Tray_ToggleDynamicIsland" xml:space="preserve"><value>Dynamic Island</value></data>
   <data name="Tray_ToggleMic" xml:space="preserve"><value>Tắt/Bật Micro</value></data>
@@ -739,7 +751,7 @@ Micro: {2}</value></data>
   <data name="Tray_ToggleSideEdge" xml:space="preserve"><value>Notch cạnh màn hình (Side-Edge)</value></data>
   <data name="Tray_ToggleStreamerHud" xml:space="preserve"><value>Streamer Glass HUD</value></data>
   <data name="Tray_ToggleTaskbarSpectrum" xml:space="preserve"><value>Phổ âm thanh Taskbar</value></data>
-  <data name="Tray_Tooltip" xml:space="preserve"><value>Quick Audio Switcher (Nhấp để mở bảng điều khiển)</value></data>
+  <data name="Tray_Tooltip" xml:space="preserve"><value>SoundBar Beta (Nhấp để mở bảng điều khiển)</value></data>
   <data name="Tray_UnlockStreamerHud" xml:space="preserve"><value>Mở khóa tương tác Streamer HUD</value></data>
   <data name="Trial_Active" xml:space="preserve"><value>Đang dùng thử Pro · còn {0} ngày</value></data>
   <data name="Trial_ActiveBadgeFormat" xml:space="preserve"><value>✨ Pro Trial · còn {0} ngày</value></data>
@@ -787,10 +799,10 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
   <data name="Pro_FeaturePerAppMixer" xml:space="preserve"><value>Trộn âm từng ứng dụng</value></data>
   <data name="Pro_FeatureAutoSwitchProfiles" xml:space="preserve"><value>Tự động chuyển &amp; Hồ sơ</value></data>
   <data name="Pro_FeatureAudioStudio" xml:space="preserve"><value>Audio Studio</value></data>
-  <data name="Prompt_StartupTitle" xml:space="preserve"><value>Khởi chạy Quick Audio Switcher cùng Windows?</value></data>
+  <data name="Prompt_StartupTitle" xml:space="preserve"><value>Khởi chạy SoundBar Beta cùng Windows?</value></data>
   <data name="Prompt_StartupEnable" xml:space="preserve"><value>Bật</value></data>
   <data name="Prompt_StartupNotNow" xml:space="preserve"><value>Để sau</value></data>
-  <data name="Prompt_RatingTitle" xml:space="preserve"><value>Thích Quick Audio Switcher? Đánh giá chúng tôi trên Microsoft Store</value></data>
+  <data name="Prompt_RatingTitle" xml:space="preserve"><value>Thích SoundBar Beta? Đánh giá chúng tôi trên Microsoft Store</value></data>
   <data name="Prompt_RatingRate" xml:space="preserve"><value>Đánh giá</value></data>
   <data name="Prompt_RatingDismiss" xml:space="preserve"><value>Bỏ qua</value></data>
   <data name="Onboarding_Step1Title" xml:space="preserve"><value>Chọn thiết bị âm thanh yêu thích</value></data>
@@ -799,9 +811,9 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
   <data name="Onboarding_Step2Title" xml:space="preserve"><value>Đặt phím tắt chuyển nhanh</value></data>
   <data name="Onboarding_Step2Subtitle" xml:space="preserve"><value>Nhấn phím tắt này bất cứ lúc nào để đổi nhanh thiết bị yêu thích — kể cả trong game toàn màn hình.</value></data>
   <data name="Onboarding_Step2HotkeyLabel" xml:space="preserve"><value>Chuyển nhanh thiết bị phát yêu thích</value></data>
-  <data name="Onboarding_Step3Title" xml:space="preserve"><value>Làm quen với Dynamic Island</value></data>
-  <data name="Onboarding_Step3Subtitle" xml:space="preserve"><value>Di chuột hoặc nhấp vào thanh notch phía trên để đổi thiết bị, chỉnh âm lượng và điều khiển nhạc tại một nơi.</value></data>
-  <data name="Onboarding_Step3TryBtn" xml:space="preserve"><value>Thử mở rộng notch</value></data>
+  <data name="Onboarding_Step3Title" xml:space="preserve"><value>Làm quen Bảng điều khiển &amp; Pill OSD</value></data>
+  <data name="Onboarding_Step3Subtitle" xml:space="preserve"><value>Chuyển thiết bị, chỉnh âm lượng từng ứng dụng và điều khiển nhạc ngay từ Bảng điều khiển và thanh Pill OSD.</value></data>
+  <data name="Onboarding_Step3TryBtn" xml:space="preserve"><value>Xem thử Bảng điều khiển &amp; OSD</value></data>
   <data name="Onboarding_Finish" xml:space="preserve"><value>Hoàn tất</value></data>
   <data name="Onboarding_StepIndicatorFormat" xml:space="preserve"><value>Bước {0} / {1}</value></data>
   <data name="Island_ProPreviewChipFormat" xml:space="preserve"><value>Xem thử Pro · {0}s</value></data>
@@ -809,8 +821,8 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
   <data name="Onboarding_Step1InputHeader" xml:space="preserve"><value>Thiết bị thu (Micro)</value></data>
   <data name="Onboarding_Step1EmptyInput" xml:space="preserve"><value>Không tìm thấy micro nào đang hoạt động.</value></data>
   <data name="Onboarding_Step2ConflictWarning" xml:space="preserve"><value>Phím tắt này bị trùng với phím tắt khác hoặc phím tắt Windows. Hãy chọn tổ hợp khác.</value></data>
-  <data name="Onboarding_Step3FlyoutTitle" xml:space="preserve"><value>Bảng điều khiển nhanh (Flyout)</value></data>
-  <data name="Onboarding_Step3FlyoutTip" xml:space="preserve"><value>Nhấp vào biểu tượng khay hệ thống ở góc dưới bên phải hoặc nhấn Win + Alt + V bất cứ lúc nào để mở bộ trộn âm và Chat-Mix.</value></data>
+  <data name="Onboarding_Step3FlyoutTitle" xml:space="preserve"><value>Bảng điều khiển SoundBar Beta</value></data>
+  <data name="Onboarding_Step3FlyoutTip" xml:space="preserve"><value>Nhấp biểu tượng khay hệ thống hoặc nhấn Win + Alt + V bất cứ lúc nào để đổi thiết bị, điều khiển nhạc và chỉnh mixer từng app.</value></data>
   <data name="Pro_FeatureChatMix" xml:space="preserve"><value>Chat-Mix</value></data>
   <data name="Pro_ComparisonFreeHeader" xml:space="preserve"><value>Miễn phí mãi mãi</value></data>
   <data name="Pro_ComparisonProHeader" xml:space="preserve"><value>Pro (Mở khóa một lần)</value></data>
@@ -867,4 +879,847 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
   <data name="Island_TabHideDetails" xml:space="preserve"><value>Bấm lần nữa để quay lại</value></data>
   <data name="Island_AudioMoreMenu" xml:space="preserve"><value>Tùy chọn âm thanh</value></data>
   <data name="Island_FavoriteTooltip" xml:space="preserve"><value>Ghim lên thanh chọn nhanh</value></data>
+  <data name="Island_NotchHome" xml:space="preserve"><value>Quay lại notch</value></data>
+  <data name="Island_NotchTools" xml:space="preserve"><value>Mở công cụ notch</value></data>
+  <data name="DesktopStudio_Desktop" xml:space="preserve"><value>Màn hình chính</value></data>
+  <data name="DesktopStudio_PrivacyMaskedApp" xml:space="preserve"><value>Riêng tư</value></data>
+  <data name="DesktopStudio_MutedShort" xml:space="preserve"><value>TẮT</value></data>
+  <data name="DesktopStudio_AppMuted" xml:space="preserve"><value>Đã tắt tiếng</value></data>
+  <data name="DesktopStudio_MenuSettings" xml:space="preserve"><value>Cài đặt</value></data>
+  <data name="DesktopStudio_MenuWindowsSound" xml:space="preserve"><value>Cài đặt Âm thanh Windows</value></data>
+  <data name="DesktopStudio_MenuLockScreen" xml:space="preserve"><value>Khóa màn hình</value></data>
+  <data name="DesktopStudio_LogoTooltip" xml:space="preserve"><value>Menu SoundBar Beta</value></data>
+  <data name="DesktopStudio_AppAudioChipTooltip" xml:space="preserve"><value>Nhấn để tắt hoặc bật tiếng ứng dụng hiện tại</value></data>
+  <data name="DesktopStudio_MicMuteTooltip" xml:space="preserve"><value>Tắt / Bật tiếng Micro</value></data>
+  <data name="DesktopStudio_SpotlightTooltip" xml:space="preserve"><value>Mở tìm kiếm Spotlight</value></data>
+  <data name="DesktopStudio_ControlCenterTooltip" xml:space="preserve"><value>Mở Trung tâm điều khiển</value></data>
+  <data name="DesktopStudio_CalendarTooltip" xml:space="preserve"><value>Mở Lịch</value></data>
+  <data name="DesktopStudio_DockProfileTooltip" xml:space="preserve"><value>Chuyển cấu hình âm thanh</value></data>
+  <data name="DesktopStudio_DockOutputTooltip" xml:space="preserve"><value>Chuyển nhanh thiết bị phát</value></data>
+  <data name="DesktopStudio_MuteApp" xml:space="preserve"><value>Tắt tiếng ứng dụng</value></data>
+  <data name="DesktopStudio_UnmuteApp" xml:space="preserve"><value>Bật tiếng ứng dụng</value></data>
+  <data name="DesktopStudio_OutputDevice" xml:space="preserve"><value>Thiết bị phát</value></data>
+  <data name="DesktopStudio_SystemDefault" xml:space="preserve"><value>Mặc định hệ thống</value></data>
+  <data name="DesktopStudio_PinToDock" xml:space="preserve"><value>Ghim vào Dock</value></data>
+  <data name="DesktopStudio_UnpinFromDock" xml:space="preserve"><value>Bỏ ghim khỏi Dock</value></data>
+  <data name="DesktopStudio_DisplayNumberFormat" xml:space="preserve"><value>Màn hình {0}</value></data>
+  <data name="DesktopStudio_DisplayPrimarySuffix" xml:space="preserve"><value>Chính</value></data>
+  <data name="Settings_MacGlassDockTitle" xml:space="preserve"><value>Thanh Dock kính macOS (Desktop Studio)</value></data>
+  <data name="Settings_MacGlassDockText" xml:space="preserve"><value>Thanh Dock kính nổi với hiệu ứng phóng to mượt mà, chuột phải chỉnh âm thanh từng ứng dụng &amp; Studio Capsule</value></data>
+  <data name="Settings_MacTopMenuBarTitle" xml:space="preserve"><value>Thanh Menu trên macOS (28px)</value></data>
+  <data name="Settings_MacTopMenuBarText" xml:space="preserve"><value>Thanh trạng thái kính phía trên với chip âm thanh ứng dụng, micro/thiết bị phát &amp; nút mở Spotlight</value></data>
+  <data name="Settings_DesktopStudioPreviewTooltip" xml:space="preserve"><value>Xem trước trực tiếp 10 giây</value></data>
+  <data name="Settings_DesktopStudioMonitorTitle" xml:space="preserve"><value>Màn hình Desktop Studio</value></data>
+  <data name="Settings_DesktopStudioMonitorText" xml:space="preserve"><value>Chọn màn hình hiển thị Thanh Menu trên và Thanh Dock kính</value></data>
+  <data name="Settings_MonitorModePrimary" xml:space="preserve"><value>Màn hình chính</value></data>
+  <data name="Settings_MonitorModeCursor" xml:space="preserve"><value>Màn hình theo con trỏ</value></data>
+  <data name="Settings_MonitorModeSpecific" xml:space="preserve"><value>Màn hình chỉ định</value></data>
+  <data name="Settings_DesktopStudioSpecificMonitorLabel" xml:space="preserve"><value>Màn hình chỉ định</value></data>
+  <data name="Flyout_ChatMix" xml:space="preserve">
+    <value>Cân bằng Game / Chat</value>
+  </data>
+  <data name="Flyout_MediaNext" xml:space="preserve">
+    <value>Bài tiếp theo</value>
+  </data>
+  <data name="Flyout_MediaPlayPause" xml:space="preserve">
+    <value>Phát / Tạm dừng</value>
+  </data>
+  <data name="Flyout_MediaPrevious" xml:space="preserve">
+    <value>Bài trước</value>
+  </data>
+  <data name="Flyout_NowPlaying" xml:space="preserve">
+    <value>Đang phát</value>
+  </data>
+  <data name="Flyout_PrivacyHiddenSubtitle" xml:space="preserve">
+    <value>Chế độ riêng tư trình chiếu đang bật</value>
+  </data>
+  <data name="Flyout_PrivacyHiddenTitle" xml:space="preserve">
+    <value>Đã ẩn khi chia sẻ màn hình</value>
+  </data>
+  <data name="Flyout_Profiles" xml:space="preserve">
+    <value>Hồ sơ âm thanh</value>
+  </data>
+  <data name="Flyout_ResetChatMix" xml:space="preserve">
+    <value>Đặt lại cân bằng</value>
+  </data>
+  <data name="Onboarding_PreviewControlCenter" xml:space="preserve">
+    <value>Bảng điều khiển</value>
+  </data>
+  <data name="Onboarding_PreviewPillOsd" xml:space="preserve">
+    <value>Thanh Pill OSD</value>
+  </data>
+  <data name="Osd_LowBatteryMessageFormat" xml:space="preserve">
+    <value>{0} còn {1}% pin</value>
+  </data>
+  <data name="Osd_LowBatterySwitchFormat" xml:space="preserve">
+    <value>Chuyển sang {0}</value>
+  </data>
+  <data name="Osd_LowBatteryTitle" xml:space="preserve">
+    <value>Pin yếu</value>
+  </data>
+  <data name="Paywall_Pillar1Desc" xml:space="preserve">
+    <value>Phát game, trình duyệt và nhạc ra các thiết bị khác nhau.</value>
+  </data>
+  <data name="Paywall_Pillar1Title" xml:space="preserve">
+    <value>Định tuyến từng ứng dụng</value>
+  </data>
+  <data name="Paywall_Pillar2Desc" xml:space="preserve">
+    <value>Tự động đổi cấu hình âm thanh cho game và cuộc gọi.</value>
+  </data>
+  <data name="Paywall_Pillar2Title" xml:space="preserve">
+    <value>Tự động chuyển &amp; Hồ sơ</value>
+  </data>
+  <data name="Paywall_Pillar3Desc" xml:space="preserve">
+    <value>Cân bằng thoại với game và tự hạ nhạc khi đàm thoại.</value>
+  </data>
+  <data name="Paywall_Pillar3Title" xml:space="preserve">
+    <value>Game / Chat Mix &amp; Tự giảm nhạc</value>
+  </data>
+  <data name="Paywall_Pillar4Desc" xml:space="preserve">
+    <value>Chống chiếm thiết bị, tự dừng khi rút tai nghe và âm lượng an toàn.</value>
+  </data>
+  <data name="Paywall_Pillar4Title" xml:space="preserve">
+    <value>Bảo vệ âm thanh thông minh</value>
+  </data>
+  <data name="Settings_AboutSection" xml:space="preserve">
+    <value>Giới thiệu SoundBar Beta</value>
+  </data>
+  <data name="Settings_AudioRoutingSubtitle" xml:space="preserve">
+    <value>Quản lý thiết bị phát/thu, định tuyến từng ứng dụng và cân bằng Game / Chat.</value>
+  </data>
+  <data name="Settings_AutomationSubtitle" xml:space="preserve">
+    <value>Thiết lập hồ sơ âm thanh, quy tắc tự động chuyển, Chế độ Game và Tự động cuộc gọi.</value>
+  </data>
+  <data name="Settings_CallGameSection" xml:space="preserve">
+    <value>Tự động cuộc gọi &amp; Chế độ Game</value>
+  </data>
+  <data name="Settings_ChatMixAppsText" xml:space="preserve">
+    <value>Tên tiến trình cách nhau bởi dấu phẩy thuộc kênh Chat (ví dụ: discord, teams, zoom).</value>
+  </data>
+  <data name="Settings_ChatMixAppsTitle" xml:space="preserve">
+    <value>Ứng dụng thoại</value>
+  </data>
+  <data name="Settings_ChatMixDuckingSection" xml:space="preserve">
+    <value>Game / Chat Mix &amp; Tự giảm nhạc</value>
+  </data>
+  <data name="Settings_HotkeyCycleFavText" xml:space="preserve">
+    <value>Chỉ chuyển đổi giữa các thiết bị phát đã đánh dấu sao.</value>
+  </data>
+  <data name="Settings_HotkeyCycleFavTitle" xml:space="preserve">
+    <value>Chuyển nhanh loa yêu thích</value>
+  </data>
+  <data name="Settings_HotkeyMasterMuteText" xml:space="preserve">
+    <value>Tắt hoặc bật âm thanh thiết bị phát hiện tại.</value>
+  </data>
+  <data name="Settings_HotkeyMasterMuteTitle" xml:space="preserve">
+    <value>Tắt / bật tiếng hệ thống</value>
+  </data>
+  <data name="Settings_HotkeyMediaToggleText" xml:space="preserve">
+    <value>Điều khiển trình phát nhạc hiện tại từ bất kỳ đâu.</value>
+  </data>
+  <data name="Settings_HotkeyMediaToggleTitle" xml:space="preserve">
+    <value>Phát / Tạm dừng nhạc</value>
+  </data>
+  <data name="Settings_NavAudioRouting" xml:space="preserve">
+    <value>Âm thanh &amp; Định tuyến</value>
+  </data>
+  <data name="Settings_NavAutomation" xml:space="preserve">
+    <value>Tự động hóa</value>
+  </data>
+  <data name="Settings_NowPlayingPrivacySection" xml:space="preserve">
+    <value>Đang phát &amp; Quyền riêng tư</value>
+  </data>
+  <data name="Settings_PerAppRoutingInfoText" xml:space="preserve">
+    <value>Mở Bảng điều khiển SoundBar (Win + Alt + V) để chọn loa hoặc tai nghe riêng cho từng ứng dụng đang chạy.</value>
+  </data>
+  <data name="Settings_PerAppRoutingInfoTitle" xml:space="preserve">
+    <value>Phát từng ứng dụng ra thiết bị riêng</value>
+  </data>
+  <data name="Settings_PerAppRoutingSection" xml:space="preserve">
+    <value>Định tuyến từng ứng dụng</value>
+  </data>
+  <data name="Settings_PresentationPrivacyText" xml:space="preserve">
+    <value>Ẩn tên bài hát, nghệ sĩ và ảnh bìa trong SoundBar khi đang chia sẻ màn hình hoặc thuyết trình.</value>
+  </data>
+  <data name="Settings_PresentationPrivacyTitle" xml:space="preserve">
+    <value>Riêng tư khi trình chiếu</value>
+  </data>
+  <data name="Settings_ProFeaturesCardDesc" xml:space="preserve">
+    <value>Mở khóa Định tuyến từng app, Tự động chuyển, Game/Chat Mix &amp; Bảo vệ âm thanh.</value>
+  </data>
+  <data name="Settings_ProFeaturesCardTitle" xml:space="preserve">
+    <value>SoundBar Pro</value>
+  </data>
+  <data name="Settings_SearchPlaceholder" xml:space="preserve">
+    <value>Tìm kiếm cài đặt...</value>
+  </data>
+  <data name="Settings_SmartDuckingLevelText" xml:space="preserve">
+    <value>Mức âm lượng mục tiêu của ứng dụng nền trong khi đàm thoại.</value>
+  </data>
+  <data name="Settings_SmartDuckingLevelTitle" xml:space="preserve">
+    <value>Mức âm lượng khi hạ</value>
+  </data>
+  <data name="Settings_SmartDuckingText" xml:space="preserve">
+    <value>Tự động giảm âm lượng nhạc và ứng dụng nền khi Discord, Teams hoặc Zoom đang hoạt động.</value>
+  </data>
+  <data name="Settings_SmartDuckingTitle" xml:space="preserve">
+    <value>Tự hạ âm lượng nhạc khi đàm thoại</value>
+  </data>
+  <data name="Settings_SmartGuardSection" xml:space="preserve">
+    <value>Bảo vệ âm thanh thông minh</value>
+  </data>
+  <data name="Settings_WindowTitle" xml:space="preserve">
+    <value>SoundBar Beta — Cài đặt</value>
+  </data>
+  <data name="Settings_GameChatText" xml:space="preserve">
+    <value>Chuyển nhanh chế độ ưu tiên giọng thoại trong Game / Chat Mix.</value>
+  </data>
+  <data name="Settings_GameChatTitle" xml:space="preserve">
+    <value>Ưu tiên thoại Game / Chat</value>
+  </data>
+  <data name="Osd_UnmuteMic" xml:space="preserve">
+    <value>Bật mic</value>
+  </data>
+  <data name="Flyout_HideFromMixer" xml:space="preserve">
+    <value>Ẩn khỏi Bộ trộn</value>
+  </data>
+  <data name="Flyout_ShowHiddenAppsFormat" xml:space="preserve">
+    <value>Hiện {0} ứng dụng đã ẩn</value>
+  </data>
+  <data name="Flyout_ShowHiddenAppsTooltip" xml:space="preserve">
+    <value>Khôi phục tất cả ứng dụng đã ẩn trong Bộ trộn</value>
+  </data>
+  <data name="Settings_TrayScrollVolumeTitle" xml:space="preserve">
+    <value>Cuộn chuột trên biểu tượng khay để chỉnh âm lượng</value>
+  </data>
+  <data name="Settings_TrayScrollVolumeText" xml:space="preserve">
+    <value>Cuộn bánh xe chuột trực tiếp trên biểu tượng SoundBar ở khay hệ thống để tăng hoặc giảm âm lượng chính.</value>
+  </data>
+  <data name="Settings_DeviceSwitchChimeTitle" xml:space="preserve">
+    <value>Phát âm báo khi chuyển thiết bị</value>
+  </data>
+  <data name="Settings_DeviceSwitchChimeText" xml:space="preserve">
+    <value>Phát một âm thanh nhẹ để xác nhận mỗi khi đổi thiết bị phát mặc định.</value>
+  </data>
+  <data name="Settings_PersistentMicMuteTitle" xml:space="preserve">
+    <value>Giữ thẻ thông báo khi micro đang tắt</value>
+  </data>
+  <data name="Settings_PersistentMicMuteText" xml:space="preserve">
+    <value>Ghim thanh thông báo OSD kèm nút Bật mic cho đến khi micro được bật lại.</value>
+  </data>
+  <data name="Settings_HiddenMixerAppsSection" xml:space="preserve">
+    <value>Ứng dụng đã ẩn khỏi Bộ trộn</value>
+  </data>
+  <data name="Settings_HiddenMixerAppsTitle" xml:space="preserve">
+    <value>Các ứng dụng đang ẩn trong Bộ trộn</value>
+  </data>
+  <data name="Settings_HiddenMixerAppsCountFormat" xml:space="preserve">
+    <value>Đang ẩn {0} ứng dụng khỏi Bộ trộn. Nhấn vào ứng dụng để hiện lại.</value>
+  </data>
+  <data name="Settings_UnhideAppTooltip" xml:space="preserve">
+    <value>Hiện lại trong Bộ trộn</value>
+  </data>
+  <data name="Settings_UnhideAllApps" xml:space="preserve">
+    <value>Hiện tất cả</value>
+  </data>
+  <data name="Settings_HotkeyCycleForegroundAppTitle" xml:space="preserve">
+    <value>Đổi thiết bị phát của ứng dụng đang mở</value>
+  </data>
+  <data name="Settings_HotkeyCycleForegroundAppText" xml:space="preserve">
+    <value>Chuyển đầu ra âm thanh của ứng dụng đang lấy tiêu điểm sang thiết bị phát kế tiếp.</value>
+  </data>
+  <data name="Settings_AdvancedDataSection" xml:space="preserve">
+    <value>Nâng cao &amp; Dữ liệu</value>
+  </data>
+  <data name="Settings_AdvancedDataDesc" xml:space="preserve">
+    <value>Ghi đè hiệu ứng, sao lưu, chẩn đoán và thông tin ứng dụng</value>
+  </data>
+  <data name="Window_Close" xml:space="preserve">
+    <value>Đóng</value>
+  </data>
+  <data name="Window_Minimize" xml:space="preserve">
+    <value>Thu nhỏ</value>
+  </data>
+  <data name="Window_Maximize" xml:space="preserve">
+    <value>Phóng to / Khôi phục</value>
+  </data>
+  <data name="Osd_BtStereoProtected" xml:space="preserve">
+    <value>Đã bảo vệ Bluetooth Stereo — chuyển mic sang {0}</value>
+  </data>
+  <data name="Osd_PublicSafeTriggered" xml:space="preserve">
+    <value>Chế độ An toàn Công cộng — đã tắt tiếng loa ({0})</value>
+  </data>
+  <data name="Flyout_SoundModeOff" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="Flyout_SoundModeMusic" xml:space="preserve">
+    <value>Nhạc</value>
+  </data>
+  <data name="Flyout_SoundModeFps" xml:space="preserve">
+    <value>FPS</value>
+  </data>
+  <data name="Flyout_SoundModePodcast" xml:space="preserve">
+    <value>Thoại</value>
+  </data>
+  <data name="Flyout_SoundModeNight" xml:space="preserve">
+    <value>Đêm</value>
+  </data>
+  <data name="Flyout_BtStereoGuardChip" xml:space="preserve">
+    <value>Bảo vệ BT</value>
+  </data>
+  <data name="Flyout_BtStereoGuardTooltip" xml:space="preserve">
+    <value>Bảo vệ Bluetooth Stereo đang bật — giữ chất lượng âm thanh nổi A2DP</value>
+  </data>
+  <data name="Flyout_PublicSafeChip" xml:space="preserve">
+    <value>An toàn công cộng</value>
+  </data>
+  <data name="Flyout_PublicSafeTooltip" xml:space="preserve">
+    <value>Chế độ An toàn công cộng đang bật — bảo vệ loa ở Wi-Fi lạ</value>
+  </data>
+  <data name="Flyout_FloatingLyricsTooltip" xml:space="preserve">
+    <value>Bật/tắt thanh lời bài hát nổi</value>
+  </data>
+  <data name="Flyout_OpenBetaBadge" xml:space="preserve">
+    <value>Open Beta • Miễn phí</value>
+  </data>
+  <data name="Flyout_Rate5Stars" xml:space="preserve">
+    <value>Đánh giá trên Store</value>
+  </data>
+  <data name="Flyout_Rate5StarsTooltip" xml:space="preserve">
+    <value>Chia sẻ cảm nhận về SoundBar trên Microsoft Store</value>
+  </data>
+  <data name="Flyout_TabDevices" xml:space="preserve">
+    <value>Thiết bị</value>
+  </data>
+  <data name="Flyout_SoundModesHeader" xml:space="preserve">
+    <value>Chế độ âm thanh</value>
+  </data>
+  <data name="Settings_NavSoundHeadphones" xml:space="preserve">
+    <value>Chất âm &amp; Tai nghe</value>
+  </data>
+  <data name="Settings_SoundHeadphonesSubtitle" xml:space="preserve">
+    <value>Chế độ âm thanh thông minh, bảo vệ Bluetooth stereo và kiểm âm micro.</value>
+  </data>
+  <data name="Settings_SoundModesSection" xml:space="preserve">
+    <value>Chế độ âm thanh &amp; Âm thanh không gian</value>
+  </data>
+  <data name="Settings_SoundModeTitle" xml:space="preserve">
+    <value>Chế độ âm thanh đang bật</value>
+  </data>
+  <data name="Settings_SoundModeText" xml:space="preserve">
+    <value>Hồ sơ âm thanh thông minh 1 chạm (user-mode), không cài driver hệ thống.</value>
+  </data>
+  <data name="Settings_SoundModeOff" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="Settings_SoundModeMusic" xml:space="preserve">
+    <value>Nghe nhạc</value>
+  </data>
+  <data name="Settings_SoundModeFps" xml:space="preserve">
+    <value>Chơi game FPS</value>
+  </data>
+  <data name="Settings_SoundModePodcast" xml:space="preserve">
+    <value>Podcast / Gọi thoại</value>
+  </data>
+  <data name="Settings_SoundModeNight" xml:space="preserve">
+    <value>Chế độ ban đêm</value>
+  </data>
+  <data name="Settings_NightModeCeilingTitle" xml:space="preserve">
+    <value>Giới hạn đỉnh âm thanh ban đêm</value>
+  </data>
+  <data name="Settings_NightModeCeilingText" xml:space="preserve">
+    <value>Tự động nén các đoạn âm thanh quá lớn vượt quá ngưỡng này.</value>
+  </data>
+  <data name="Settings_OpenWinEnhancementsTitle" xml:space="preserve">
+    <value>Cải thiện âm thanh Windows</value>
+  </data>
+  <data name="Settings_OpenWinEnhancementsText" xml:space="preserve">
+    <value>Mở bảng điều khiển âm thanh Windows (mmsys.cpl) để chỉnh EQ driver hoặc âm thanh không gian.</value>
+  </data>
+  <data name="Settings_OpenWinEnhancementsBtn" xml:space="preserve">
+    <value>Mở mmsys.cpl</value>
+  </data>
+  <data name="Settings_BtGuardSection" xml:space="preserve">
+    <value>Bảo vệ chất lượng Bluetooth Stereo</value>
+  </data>
+  <data name="Settings_BtGuardTitle" xml:space="preserve">
+    <value>Bảo vệ âm thanh nổi Bluetooth A2DP</value>
+  </data>
+  <data name="Settings_BtGuardText" xml:space="preserve">
+    <value>Ngăn ứng dụng chuyển tai nghe Bluetooth sang chế độ đàm thoại nghẹt tiếng bằng cách dùng micro dự phòng không phải Bluetooth.</value>
+  </data>
+  <data name="Settings_BtFallbackMicTitle" xml:space="preserve">
+    <value>Micro dự phòng ưu tiên</value>
+  </data>
+  <data name="Settings_BtFallbackMicText" xml:space="preserve">
+    <value>Micro được tự động chọn khi bạn đang dùng tai nghe Bluetooth.</value>
+  </data>
+  <data name="Settings_BtFallbackMicAuto" xml:space="preserve">
+    <value>Tự động chọn micro tốt nhất (không phải Bluetooth)</value>
+  </data>
+  <data name="Settings_MicMonitorSection" xml:space="preserve">
+    <value>Kiểm âm Micro (Sidetone) &amp; Lọc ồn</value>
+  </data>
+  <data name="Settings_MicSidetoneTitle" xml:space="preserve">
+    <value>Bật Kiểm âm Micro (Sidetone)</value>
+  </data>
+  <data name="Settings_MicSidetoneText" xml:space="preserve">
+    <value>Nghe lại giọng nói của chính bạn theo thời gian thực khi đeo tai nghe kín. Luôn tắt khi khởi động để tiết kiệm CPU.</value>
+  </data>
+  <data name="Settings_MicSidetoneVolumeTitle" xml:space="preserve">
+    <value>Âm lượng kiểm âm (Sidetone)</value>
+  </data>
+  <data name="Settings_MicSidetoneVolumeText" xml:space="preserve">
+    <value>Mức âm lượng giọng nói được phát lại vào tai nghe.</value>
+  </data>
+  <data name="Settings_MicNoiseGateTitle" xml:space="preserve">
+    <value>Ngưỡng lọc tiếng ồn (Noise Gate)</value>
+  </data>
+  <data name="Settings_MicNoiseGateText" xml:space="preserve">
+    <value>Tự động ngắt tiếng quạt và bàn phím dưới ngưỡng này.</value>
+  </data>
+  <data name="Settings_ShowAlbumArtVisualizerTitle" xml:space="preserve">
+    <value>Hiệu ứng màu ảnh bìa &amp; sóng nhạc</value>
+  </data>
+  <data name="Settings_ShowAlbumArtVisualizerText" xml:space="preserve">
+    <value>Tô màu thẻ Đang phát theo ảnh bìa bài hát và hiển thị sóng nhạc nhẹ nhàng.</value>
+  </data>
+  <data name="Settings_ShowSyncedLyricsTitle" xml:space="preserve">
+    <value>Lời bài hát đồng bộ (lrclib.net)</value>
+  </data>
+  <data name="Settings_ShowSyncedLyricsText" xml:space="preserve">
+    <value>Tra cứu lời bài hát chỉ bằng tên bài, ca sĩ và thời lượng. Tự ẩn khi bật Riêng tư thuyết trình.</value>
+  </data>
+  <data name="Settings_FloatingLyricsPillTitle" xml:space="preserve">
+    <value>Thanh lời bài hát nổi trên màn hình</value>
+  </data>
+  <data name="Settings_FloatingLyricsPillText" xml:space="preserve">
+    <value>Hiển thị thanh lời bài hát nổi có thể kéo thả. Tự dừng hoàn toàn (0% CPU) khi chơi game toàn màn hình.</value>
+  </data>
+  <data name="Settings_FloatingLyricsClickThroughTitle" xml:space="preserve">
+    <value>Cho phép nhấn xuyên qua thanh lời bài hát</value>
+  </data>
+  <data name="Settings_FloatingLyricsClickThroughText" xml:space="preserve">
+    <value>Cho phép thao tác chuột xuyên qua thanh lời bài hát khi làm việc.</value>
+  </data>
+  <data name="Settings_PublicSafeSection" xml:space="preserve">
+    <value>Chế độ An toàn nơi công cộng</value>
+  </data>
+  <data name="Settings_PublicSafeEnabledTitle" xml:space="preserve">
+    <value>Bật Chế độ An toàn công cộng</value>
+  </data>
+  <data name="Settings_PublicSafeEnabledText" xml:space="preserve">
+    <value>Tự động tắt tiếng loa ngoài và tạm dừng nhạc khi kết nối Wi-Fi lạ. Không ảnh hưởng khi đeo tai nghe.</value>
+  </data>
+  <data name="Settings_PublicSafeMonitorUnplugTitle" xml:space="preserve">
+    <value>Khóa loa khi rút màn hình ngoài</value>
+  </data>
+  <data name="Settings_PublicSafeMonitorUnplugText" xml:space="preserve">
+    <value>Tự động tắt tiếng loa laptop và dừng nhạc ngay khi rút cáp màn hình ngoài.</value>
+  </data>
+  <data name="Settings_PublicSafeWifiTitle" xml:space="preserve">
+    <value>Mạng Wi-Fi tin cậy (Nhà / Văn phòng)</value>
+  </data>
+  <data name="Settings_PublicSafeCurrentWifiFormat" xml:space="preserve">
+    <value>Wi-Fi hiện tại: {0}</value>
+  </data>
+  <data name="Settings_PublicSafeNoWifi" xml:space="preserve">
+    <value>Không kết nối Wi-Fi</value>
+  </data>
+  <data name="Settings_PublicSafeTrustCurrentBtn" xml:space="preserve">
+    <value>Tin cậy Wi-Fi hiện tại</value>
+  </data>
+  <data name="Settings_PublicSafeRemoveSsidTip" xml:space="preserve">
+    <value>Xóa khỏi danh sách Wi-Fi tin cậy</value>
+  </data>
+  <data name="Settings_PublicSafeNoTrustedHint" xml:space="preserve">
+    <value>Chưa có Wi-Fi tin cậy nào. Nhấn 'Tin cậy Wi-Fi hiện tại' khi ở nhà.</value>
+  </data>
+  <data name="Settings_CallDuckingTargetTitle" xml:space="preserve">
+    <value>Âm lượng nhạc nền khi có cuộc gọi</value>
+  </data>
+  <data name="Settings_CallDuckingTargetText" xml:space="preserve">
+    <value>Tự động giảm âm lượng nhạc nền xuống mức này khi có cuộc gọi (Discord, Zoom, Teams).</value>
+  </data>
+  <data name="Settings_OpenBetaTitle" xml:space="preserve">
+    <value>SoundBar Open Beta — Miễn phí 100%</value>
+  </data>
+  <data name="Settings_OpenBetaDesc" xml:space="preserve">
+    <value>Tất cả tính năng Pro &amp; SoundLab đều miễn phí trong bản xem trước này. Hãy chia sẻ đánh giá của bạn trên Microsoft Store!</value>
+  </data>
+  <data name="Settings_OpenBetaRateBtn" xml:space="preserve">
+    <value>Đánh giá trên Store</value>
+  </data>
+  <data name="Settings_LiquidGlassStyleTitle" xml:space="preserve">
+    <value>Chất liệu kính Liquid Glass</value>
+  </data>
+  <data name="Settings_LiquidGlassStyleDesc" xml:space="preserve">
+    <value>Chọn Trong suốt (Clear) để ánh nền xuyên qua tối đa hoặc Phủ màu (Tinted) để tăng tương phản chữ</value>
+  </data>
+  <data name="Settings_LiquidGlassClear" xml:space="preserve">
+    <value>Trong suốt (Clear)</value>
+  </data>
+  <data name="Settings_LiquidGlassTinted" xml:space="preserve">
+    <value>Phủ màu (Tinted)</value>
+  </data>
+  <data name="Settings_BtConnectPopupTitle" xml:space="preserve">
+    <value>Thẻ kết nối tai nghe Bluetooth</value>
+  </data>
+  <data name="Settings_BtConnectPopupDesc" xml:space="preserve">
+    <value>Hiện thẻ Liquid Glass kèm % pin và trạng thái Stereo HD khi tai nghe Bluetooth kết nối</value>
+  </data>
+  <data name="Settings_BtConnectPopupPreviewTitle" xml:space="preserve">
+    <value>Xem thử thẻ kết nối</value>
+  </data>
+  <data name="Settings_BtConnectPopupPreviewDesc" xml:space="preserve">
+    <value>Hiển thị thử thẻ kết nối tai nghe Liquid Glass ngay lập tức</value>
+  </data>
+  <data name="Settings_BtConnectPopupPreviewBtn" xml:space="preserve">
+    <value>Xem thử thẻ</value>
+  </data>
+  <data name="BtPopup_StereoHdBadge" xml:space="preserve">
+    <value>Stereo HD</value>
+  </data>
+  <data name="BtPopup_HandsFreeBadge" xml:space="preserve">
+    <value>Mic Bluetooth</value>
+  </data>
+  <data name="BtPopup_MicLabelFormat" xml:space="preserve">
+    <value>Mic: {0}</value>
+  </data>
+  <data name="BtPopup_ConnectedSubtitle" xml:space="preserve">
+    <value>Đã kết nối</value>
+  </data>
+  <data name="BtPopup_SwitchMicBtn" xml:space="preserve">
+    <value>Đổi Mic</value>
+  </data>
+  <data name="BtPopup_BatteryFormat" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="BtPopup_PreviewDeviceName" xml:space="preserve">
+    <value>AirPods Pro (Xem thử)</value>
+  </data>
+  <data name="BtPopup_PreviewMicName" xml:space="preserve">
+    <value>Micro tích hợp</value>
+  </data>
+  <data name="Flyout_Apps_FocusApp" xml:space="preserve">
+    <value>Tập trung (15%)</value>
+  </data>
+  <data name="Flyout_Apps_FocusAppTooltip" xml:space="preserve">
+    <value>Tập trung: hạ các ứng dụng khác xuống 15%</value>
+  </data>
+  <data name="Flyout_Apps_FocusingBanner" xml:space="preserve">
+    <value>Đang tập trung: {0} (khác 15%)</value>
+  </data>
+  <data name="Flyout_Apps_ExitFocus" xml:space="preserve">
+    <value>Tắt Focus</value>
+  </data>
+  <data name="Flyout_Apps_PinTooltip" xml:space="preserve">
+    <value>Ghim lên đầu</value>
+  </data>
+  <data name="Flyout_Apps_UnpinTooltip" xml:space="preserve">
+    <value>Bỏ ghim</value>
+  </data>
+  <data name="Flyout_Apps_ResetAll" xml:space="preserve">
+    <value>Đặt lại 100%</value>
+  </data>
+  <data name="Flyout_Apps_ResetAllTooltip" xml:space="preserve">
+    <value>Đặt lại âm lượng tất cả ứng dụng về 100%</value>
+  </data>
+  <data name="Flyout_Apps_SearchPlaceholder" xml:space="preserve">
+    <value>Lọc ứng dụng...</value>
+  </data>
+  <data name="Settings_Hotkey_FocusActiveApp" xml:space="preserve">
+    <value>Tập trung app đang mở (15%)</value>
+  </data>
+  <data name="Settings_Hotkey_FocusActiveAppDesc" xml:space="preserve">
+    <value>Bật/tắt chế độ tập trung (hạ app khác còn 15%) cho cửa sổ đang mở</value>
+  </data>
+  <data name="Osd_FocusAppOn" xml:space="preserve">
+    <value>Tập trung: {0} (khác 15%)</value>
+  </data>
+  <data name="Osd_FocusAppOff" xml:space="preserve">
+    <value>Đã tắt Focus — khôi phục âm lượng</value>
+  </data>
+  <data name="Onboarding_WelcomeBadge" xml:space="preserve">
+    <value>Open Beta • Miễn phí 100%</value>
+  </data>
+  <data name="Onboarding_WelcomeSubtitle" xml:space="preserve">
+    <value>Chọn ngôn ngữ và chất liệu kính Liquid Glass — mọi thay đổi áp dụng ngay lập tức.</value>
+  </data>
+  <data name="Onboarding_WelcomeLangLabel" xml:space="preserve">
+    <value>Ngôn ngữ</value>
+  </data>
+  <data name="Onboarding_LangEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Onboarding_LangVietnamese" xml:space="preserve">
+    <value>Tiếng Việt</value>
+  </data>
+  <data name="Onboarding_WelcomeGlassLabel" xml:space="preserve">
+    <value>Kính Liquid Glass</value>
+  </data>
+  <data name="Onboarding_GlassClear" xml:space="preserve">
+    <value>Trong suốt</value>
+  </data>
+  <data name="Onboarding_GlassTinted" xml:space="preserve">
+    <value>Phủ màu</value>
+  </data>
+  <data name="Onboarding_Highlight1" xml:space="preserve">
+    <value>Đổi loa/tai nghe 1 chạm &amp; cuộn chuột trên khay hệ thống để chỉnh âm lượng</value>
+  </data>
+  <data name="Onboarding_Highlight2" xml:space="preserve">
+    <value>Mixer từng ứng dụng: Tập trung 15%, Ghim app lên đầu &amp; Đặt lại 100%</value>
+  </data>
+  <data name="Onboarding_Highlight3" xml:space="preserve">
+    <value>Chống bóp âm Bluetooth Stereo HD &amp; thẻ kết nối AirPods kiểu macOS</value>
+  </data>
+  <data name="Onboarding_Step3FocusHint" xml:space="preserve">
+    <value>Mẹo: Bạn có thể gán phím tắt Tập trung (15%) cho cửa sổ đang mở trong Cài đặt → Phím tắt.</value>
+  </data>
+  <data name="Onboarding_StartTour" xml:space="preserve">
+    <value>Bắt đầu Tour hướng dẫn</value>
+  </data>
+  <data name="Onboarding_SkipTour" xml:space="preserve">
+    <value>Bỏ qua Tour</value>
+  </data>
+  <data name="Tour_StepBadge" xml:space="preserve">
+    <value>Hướng dẫn tương tác • {0}/{1}</value>
+  </data>
+  <data name="Tour_Step1Title" xml:space="preserve">
+    <value>Đổi thiết bị nhanh &amp; Cuộn khay hệ thống</value>
+  </data>
+  <data name="Tour_Step1Body" xml:space="preserve">
+    <value>Bấm vào bất kỳ thẻ Loa hoặc Micro nào để chuyển ngay lập tức. Bạn cũng có thể cuộn con lăn chuột trực tiếp trên biểu tượng SoundBar ở khay hệ thống để chỉnh âm lượng.</value>
+  </data>
+  <data name="Tour_Step2Title" xml:space="preserve">
+    <value>Chế độ âm thanh 1 chạm &amp; Hồ sơ</value>
+  </data>
+  <data name="Tour_Step2Body" xml:space="preserve">
+    <value>Chọn nhanh Music, FPS, Voice hoặc Ban đêm để tối ưu chất âm không cần driver, hoặc chuyển toàn bộ bộ Loa + Micro bằng Hồ sơ (Profiles).</value>
+  </data>
+  <data name="Tour_Step3Title" xml:space="preserve">
+    <value>Mixer từng ứng dụng siêu tiện</value>
+  </data>
+  <data name="Tour_Step3Body" xml:space="preserve">
+    <value>Dùng Tập trung (15%) để hạ tiếng các app khác, Ghim app hay dùng lên đầu hoặc bấm Đặt lại 100%. Ô tìm nhanh tự hiện khi có từ 5 app trở lên.</value>
+  </data>
+  <data name="Tour_Step4Title" xml:space="preserve">
+    <value>Trợ lý tai nghe Bluetooth &amp; AirPods</value>
+  </data>
+  <data name="Tour_Step4Body" xml:space="preserve">
+    <value>Khi kết nối tai nghe Bluetooth, SoundBar tự hiện thẻ kính nổi kèm % pin, bảo vệ chất âm Stereo HD và nút đổi Micro 1 chạm.</value>
+  </data>
+  <data name="Tour_Next" xml:space="preserve">
+    <value>Tiếp theo</value>
+  </data>
+  <data name="Tour_Finish" xml:space="preserve">
+    <value>Đã hiểu!</value>
+  </data>
+  <data name="Tour_Skip" xml:space="preserve">
+    <value>Bỏ qua hướng dẫn</value>
+  </data>
+  <data name="Tour_PreviewBluetooth" xml:space="preserve">
+    <value>Xem thử thẻ</value>
+  </data>
+  <data name="Settings_ReplayTour" xml:space="preserve">
+    <value>Xem lại Tour Flyout</value>
+  </data>
+  <data name="Settings_ReplayTourText" xml:space="preserve">
+    <value>Mở lại hướng dẫn tương tác 4 bước trực tiếp trên bảng điều khiển Flyout.</value>
+  </data>
+  <data name="Flyout_TabFocus" xml:space="preserve">
+    <value>Tập trung</value>
+  </data>
+  <data name="Focus_SoundscapesTitle" xml:space="preserve">
+    <value>Âm thanh thư giãn</value>
+  </data>
+  <data name="Focus_Rain" xml:space="preserve">
+    <value>Tiếng mưa</value>
+  </data>
+  <data name="Focus_BrownNoise" xml:space="preserve">
+    <value>Nhiễu nâu</value>
+  </data>
+  <data name="Focus_PinkNoise" xml:space="preserve">
+    <value>Nhiễu hồng</value>
+  </data>
+  <data name="Focus_WarmWind" xml:space="preserve">
+    <value>Gió ấm</value>
+  </data>
+  <data name="Focus_CafeMurmur" xml:space="preserve">
+    <value>Quán cà phê</value>
+  </data>
+  <data name="Focus_Gamma40Hz" xml:space="preserve">
+    <value>Sóng Gamma 40 Hz</value>
+  </data>
+  <data name="Focus_Oscillation" xml:space="preserve">
+    <value>Dao động nhẹ</value>
+  </data>
+  <data name="Focus_TaskHeadlinePlaceholder" xml:space="preserve">
+    <value>Bạn đang tập trung vào việc gì?</value>
+  </data>
+  <data name="Focus_SleepTimerTitle" xml:space="preserve">
+    <value>Hẹn giờ Tập trung &amp; Ngủ</value>
+  </data>
+  <data name="Focus_TimerStart" xml:space="preserve">
+    <value>Bắt đầu</value>
+  </data>
+  <data name="Focus_TimerStop" xml:space="preserve">
+    <value>Dừng</value>
+  </data>
+  <data name="Focus_TimerRemaining" xml:space="preserve">
+    <value>Còn lại: {0}</value>
+  </data>
+  <data name="Focus_ScenesTitle" xml:space="preserve">
+    <value>Bối cảnh âm thanh</value>
+  </data>
+  <data name="Focus_SoundboardTitle" xml:space="preserve">
+    <value>Bảng âm hiệu ứng</value>
+  </data>
+  <data name="Focus_DeskVisualsTitle" xml:space="preserve">
+    <value>Hiệu ứng góc làm việc</value>
+  </data>
+  <data name="Focus_MiniPlayerToggle" xml:space="preserve">
+    <value>Trình phát thu nhỏ nổi</value>
+  </data>
+  <data name="Focus_EdgeVisualizerToggle" xml:space="preserve">
+    <value>Sóng nhạc viền màn hình</value>
+  </data>
+  <data name="Focus_HearingCapBadge" xml:space="preserve">
+    <value>Giới hạn {0}%</value>
+  </data>
+  <data name="Flyout_Apps_RecentSoundBadge" xml:space="preserve">
+    <value>Vừa phát</value>
+  </data>
+  <data name="Osd_CoughMuteOn" xml:space="preserve">
+    <value>Đang tạm tắt mic (Cough Mute)</value>
+  </data>
+  <data name="Osd_CoughMuteOff" xml:space="preserve">
+    <value>Đã bật lại micro</value>
+  </data>
+  <data name="Osd_PushToTalkOn" xml:space="preserve">
+    <value>Đang mở mic (Push-to-Talk)</value>
+  </data>
+  <data name="Osd_PushToTalkOff" xml:space="preserve">
+    <value>Đã tắt mic (Push-to-Talk)</value>
+  </data>
+  <data name="Osd_HearingCapClamped" xml:space="preserve">
+    <value>Bảo vệ thính giác: {0}%</value>
+  </data>
+  <data name="Flyout_RateOnStore" xml:space="preserve">
+    <value>Đánh giá trên Store</value>
+  </data>
+  <data name="Flyout_RateOnStoreTooltip" xml:space="preserve">
+    <value>Chia sẻ cảm nhận về SoundBar trên Microsoft Store</value>
+  </data>
+  <data name="Paywall_TrialDaysLeft" xml:space="preserve">
+    <value>Còn {0} ngày dùng thử</value>
+  </data>
+  <data name="Paywall_BetaThankYouTrial" xml:space="preserve">
+    <value>14 ngày tri ân Pro</value>
+  </data>
+  <data name="Paywall_PriceLoading" xml:space="preserve">
+    <value>Đang tải giá...</value>
+  </data>
+  <data name="Settings_UiSounds" xml:space="preserve">
+    <value>Âm thanh phản hồi giao diện</value>
+  </data>
+  <data name="Settings_UiSoundsDesc" xml:space="preserve">
+    <value>Phát âm chạm nhẹ tinh tế khi chuyển tab, bật/tắt công tắc hoặc mở rộng mục</value>
+  </data>
+  <data name="Settings_HearingSafetySection" xml:space="preserve">
+    <value>Bảo vệ thính giác &amp; Thứ tự ưu tiên</value>
+  </data>
+  <data name="Settings_HearingCap" xml:space="preserve">
+    <value>Giới hạn âm lượng tối đa</value>
+  </data>
+  <data name="Settings_HearingCapDesc" xml:space="preserve">
+    <value>Ngăn âm thanh quá lớn đột ngột bằng cách giới hạn âm lượng hệ thống tối đa (50%–95%)</value>
+  </data>
+  <data name="Settings_PreferredPriority" xml:space="preserve">
+    <value>Thứ tự ưu tiên thiết bị phát</value>
+  </data>
+  <data name="Settings_PreferredPriorityDesc" xml:space="preserve">
+    <value>Tự động chuyển sang thiết bị đang kết nối có độ ưu tiên cao nhất khi thiết bị hiện tại ngắt kết nối</value>
+  </data>
+  <data name="Settings_PreferredPriorityEmpty" xml:space="preserve">
+    <value>Chưa phát hiện thiết bị phát nào đang hoạt động.</value>
+  </data>
+  <data name="Settings_PttSection" xml:space="preserve">
+    <value>Push-to-Talk &amp; Tạm tắt mic</value>
+  </data>
+  <data name="Settings_PttMode" xml:space="preserve">
+    <value>Chế độ phím giữ micro</value>
+  </data>
+  <data name="Settings_PttModeDesc" xml:space="preserve">
+    <value>Chọn Cough Mute (giữ phím để tạm tắt mic) hoặc Push-to-Talk (giữ phím để mở mic khi nói)</value>
+  </data>
+  <data name="Settings_PttOff" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="Settings_PttCoughMute" xml:space="preserve">
+    <value>Cough Mute (Tạm tắt mic)</value>
+  </data>
+  <data name="Settings_PttPushToTalk" xml:space="preserve">
+    <value>Push-to-Talk (Giữ để nói)</value>
+  </data>
+  <data name="Settings_DeskVisualsSection" xml:space="preserve">
+    <value>Hiệu ứng góc làm việc</value>
+  </data>
+  <data name="Settings_EdgeVisualizerPosition" xml:space="preserve">
+    <value>Vị trí sóng nhạc viền màn hình</value>
+  </data>
+  <data name="Settings_EdgeVisualizerPositionDesc" xml:space="preserve">
+    <value>Ghim thanh sóng nhạc Liquid Glass xuyên chuột ở cạnh trên hoặc cạnh dưới màn hình</value>
+  </data>
+  <data name="Settings_EdgeTop" xml:space="preserve">
+    <value>Cạnh trên</value>
+  </data>
+  <data name="Settings_EdgeBottom" xml:space="preserve">
+    <value>Cạnh dưới</value>
+  </data>
+  <data name="Settings_ResetMiniPillPosition" xml:space="preserve">
+    <value>Đặt lại vị trí trình phát nổi</value>
+  </data>
+  <data name="Settings_ResetMiniPillPositionDesc" xml:space="preserve">
+    <value>Đưa thanh Mini Now Playing nổi về lại góc mặc định trên màn hình chính</value>
+  </data>
+  <data name="Settings_ResetMiniPillPositionBtn" xml:space="preserve">
+    <value>Đặt lại vị trí</value>
+  </data>
+  <data name="Settings_AudioScenesSection" xml:space="preserve">
+    <value>Bối cảnh âm thanh &amp; Soundboard</value>
+  </data>
+  <data name="Settings_AudioScenesTitle" xml:space="preserve">
+    <value>Bối cảnh âm thanh đã cấu hình</value>
+  </data>
+  <data name="Settings_AudioScenesDesc" xml:space="preserve">
+    <value>Thiết lập 1 chạm kết hợp thiết bị phát/thu, chế độ âm thanh, âm nền và khóa mic</value>
+  </data>
+  <data name="Settings_SoundboardTitle" xml:space="preserve">
+    <value>Tệp âm thanh Soundboard</value>
+  </data>
+  <data name="Settings_SoundboardDesc" xml:space="preserve">
+    <value>Gán tệp .wav hoặc .mp3 trên máy cho 8 nút phát nhanh Soundboard</value>
+  </data>
+  <data name="Settings_SoundboardPickFile" xml:space="preserve">
+    <value>Chọn tệp…</value>
+  </data>
+  <data name="Settings_SoundboardClear" xml:space="preserve">
+    <value>Xóa</value>
+  </data>
+  <data name="Settings_SoundboardEmpty" xml:space="preserve">
+    <value>Chưa gán tệp</value>
+  </data>
+  <data name="Onboarding_LangGerman" xml:space="preserve">
+    <value>Deutsch</value>
+  </data>
+  <data name="Onboarding_LangPortugueseBr" xml:space="preserve">
+    <value>Português (BR)</value>
+  </data>
+  <data name="Lang_German" xml:space="preserve">
+    <value>Deutsch (Deutschland)</value>
+  </data>
+  <data name="Lang_PortugueseBr" xml:space="preserve">
+    <value>Português (Brasil)</value>
+  </data>
 </root>

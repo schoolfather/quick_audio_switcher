@@ -361,6 +361,7 @@ namespace QuickAudioSwitcher.Tests.Suites
             var parser = new CommandLineParser();
             var cmd = parser.Parse(new[] { "--version" });
             Assert.IsTrue(cmd is VersionCommand, "Expected VersionCommand");
+            Assert.IsTrue(parser.GetVersionText().Contains("SoundBar Beta", StringComparison.Ordinal), "Version text should contain SoundBar Beta");
         }
 
         private void Test_EmptyArgs_ReturnsShowFlyout()

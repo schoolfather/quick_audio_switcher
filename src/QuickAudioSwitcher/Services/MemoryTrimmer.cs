@@ -66,14 +66,28 @@ namespace QuickAudioSwitcher.Services
             }
         }
 
-        /// <summary>Compacting collection, then hand the unused physical pages back to Windows.</summary>
+        /// <summary>Skip EmptyWorkingSet unless the process working set exceeds 120 MiB.</summary>
+        public const long EmptyWorkingSetThresholdBytes = 120L * 1024 * 1024;
+
+        /// <summary>Pure threshold check for whether trimming physical pages is worthwhile.</summary>
+        public static bool ShouldTrimWorkingSet(long workingSetBytes) =>
+            workingSetBytes > EmptyWorkingSetThresholdBytes;
+
+        /// <summary>Compacting collection, then hand the unused physical pages back to Windows when above 120 MiB.</summary>
         public static void TrimProcess()
         {
+            using var self = Process.GetCurrentProcess();
+            if (!ShouldTrimWorkingSet(self.WorkingSet64))
+                return;
+
             GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
             GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
             GC.WaitForPendingFinalizers();
-            using var self = Process.GetCurrentProcess();
-            EmptyWorkingSet(self.Handle);
+            self.Refresh();
+            if (ShouldTrimWorkingSet(self.WorkingSet64))
+            {
+                EmptyWorkingSet(self.Handle);
+            }
         }
 
         public void Dispose()

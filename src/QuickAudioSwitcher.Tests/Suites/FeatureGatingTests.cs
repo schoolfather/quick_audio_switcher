@@ -23,6 +23,7 @@ namespace QuickAudioSwitcher.Tests.Suites
 
         private void Test_FeatureGating_AudioRouting_BlockedWhenFree_AllowedWhenPro()
         {
+            // v4 Entitlement: Manual per-app output routing in Mixer is Free (automated rules remain Pro).
             var mockLicense = new MockLicenseService(LicenseStatus.Free);
             var mockWrapper = new MockAudioPolicyConfigWrapper();
             var mockSession = new MockAudioSessionService();
@@ -37,14 +38,8 @@ namespace QuickAudioSwitcher.Tests.Suites
                 mockTree,
                 licenseService: mockLicense);
 
-            // Free tier: routing should be blocked
             routingService.RouteProcess("spotify", "dev_headphones");
-            Assert.IsNull(mockWrapper.GetPersistedDefaultAudioEndpoint(2500, ERole.eMultimedia), "Per-App Routing must be blocked on Free tier");
-
-            // Upgrade to Pro
-            mockLicense.SetLicenseStatus(LicenseStatus.ProLifetime);
-            routingService.RouteProcess("spotify", "dev_headphones");
-            Assert.AreEqual("dev_headphones", mockWrapper.GetPersistedDefaultAudioEndpoint(2500, ERole.eMultimedia), "Per-App Routing must succeed when user is Pro");
+            Assert.AreEqual("dev_headphones", mockWrapper.GetPersistedDefaultAudioEndpoint(2500, ERole.eMultimedia), "v4: Manual Per-App Routing must succeed on Free tier");
         }
 
         private void Test_FeatureGating_AutoSwitchRules_BlockedWhenFree_EvaluatesWhenPro()
@@ -85,6 +80,7 @@ namespace QuickAudioSwitcher.Tests.Suites
 
         private void Test_FeatureGating_DeviceHijackGuard_BlockedWhenFree_RevertsWhenPro()
         {
+            // v4 Entitlement: Ignoring controller auto-hijack is Free.
             var mockLicense = new MockLicenseService(LicenseStatus.Free);
             var settings = new AppSettings();
             settings.General.PreventAutoHijack = true;
@@ -95,7 +91,6 @@ namespace QuickAudioSwitcher.Tests.Suites
             bool reverted = false;
             Action<string, ERole> revertAction = (devId, role) => reverted = true;
 
-            // Free tier: Revert must be blocked
             bool handledFree = guard.HandleDefaultDeviceChanged(
                 EDataFlow.eRender,
                 ERole.eMultimedia,
@@ -103,20 +98,8 @@ namespace QuickAudioSwitcher.Tests.Suites
                 "good-speakers-dev",
                 revertAction);
 
-            Assert.IsFalse(handledFree, "DeviceHijackGuard must return false on Free tier");
-            Assert.IsFalse(reverted, "Revert action must not execute on Free tier");
-
-            // Upgrade to Pro
-            mockLicense.SetLicenseStatus(LicenseStatus.ProLifetime);
-            bool handledPro = guard.HandleDefaultDeviceChanged(
-                EDataFlow.eRender,
-                ERole.eMultimedia,
-                "bad-controller-dev",
-                "good-speakers-dev",
-                revertAction);
-
-            Assert.IsTrue(handledPro, "DeviceHijackGuard must handle hijack when user is Pro");
-            Assert.IsTrue(reverted, "Revert action must execute when user is Pro");
+            Assert.IsTrue(handledFree, "v4: DeviceHijackGuard must handle controller hijack on Free tier");
+            Assert.IsTrue(reverted, "v4: Revert action must execute on Free tier");
         }
 
         private void Test_FeatureGating_SmartDucking_BlockedWhenFree_StepsWhenPro()
@@ -143,20 +126,15 @@ namespace QuickAudioSwitcher.Tests.Suites
 
         private void Test_FeatureGating_ProfileManager_BlockedWhenFree_ActivatesWhenPro()
         {
+            // v4 Entitlement: Manual profile activation is Free (automated rule triggers remain Pro).
             var mockLicense = new MockLicenseService(LicenseStatus.Free);
             var profileA = new AudioProfile { Id = "prof-1", Name = "Profile 1" };
             var profileB = new AudioProfile { Id = "prof-2", Name = "Profile 2" };
 
             var manager = new ProfileManager(initialProfiles: [profileA, profileB], licenseService: mockLicense);
 
-            // Free tier: cannot switch profiles
             bool activatedFree = manager.ActivateProfile("prof-2");
-            Assert.IsFalse(activatedFree, "Profile activation must be rejected on Free tier");
-
-            // Upgrade to Pro
-            mockLicense.SetLicenseStatus(LicenseStatus.ProLifetime);
-            bool activatedPro = manager.ActivateProfile("prof-2");
-            Assert.IsTrue(activatedPro, "Profile activation must succeed when user is Pro");
+            Assert.IsTrue(activatedFree, "v4: Manual profile activation must succeed on Free tier");
             Assert.AreEqual("prof-2", manager.ActiveProfile?.Id, "Active profile should be prof-2");
         }
     }

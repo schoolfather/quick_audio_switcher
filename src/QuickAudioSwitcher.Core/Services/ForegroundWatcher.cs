@@ -9,14 +9,21 @@ namespace QuickAudioSwitcher.Core.Services;
 
 public class ForegroundWatcher : IForegroundWatcher
 {
+    public const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
+    private const int OBJID_WINDOW = 0;
+    private const int CHILDID_SELF = 0;
+
     private readonly IProcessTreeProvider _processTreeProvider;
     private readonly object _syncLock = new();
     private Thread? _hookThread;
     private uint _hookThreadId;
     private nint _hookHandle = nint.Zero;
+    private nint _locationHookHandle = nint.Zero;
+    private uint _locationHookPid;
     private Win32Native.WinEventDelegate? _winEventDelegate;
     private GCHandle _gcHandle;
     private TaskCompletionSource<bool>? _initTcs;
+    private TrailingDebouncer? _locationDebouncer;
     private bool _disposed;
 
     public bool IsRunning => _hookHandle != nint.Zero;
@@ -24,10 +31,16 @@ public class ForegroundWatcher : IForegroundWatcher
     public int CurrentForegroundProcessId { get; private set; }
     public nint CurrentForegroundHwnd { get; private set; }
     public event EventHandler<ForegroundProcessChangedEventArgs>? ForegroundProcessChanged;
+    /// <summary>
+    /// Raised (debounced) when the current foreground window moves or resizes (e.g. Alt+Enter windowed &lt;-&gt; exclusive fullscreen).
+    /// </summary>
+    public event EventHandler<ForegroundProcessChangedEventArgs>? ForegroundWindowLocationChanged;
 
-    public ForegroundWatcher(IProcessTreeProvider? processTreeProvider = null)
+    public ForegroundWatcher(IProcessTreeProvider? processTreeProvider = null, int locationDebounceMs = 200)
     {
         _processTreeProvider = processTreeProvider ?? new WindowsProcessTreeProvider();
+        int quietMs = Math.Clamp(locationDebounceMs, 20, 1000);
+        _locationDebouncer = new TrailingDebouncer(EmitForegroundLocationChanged, quietPeriodMs: quietMs, maxLatencyMs: Math.Max(quietMs * 2, 400));
     }
 
     public void Start()
@@ -125,9 +138,18 @@ public class ForegroundWatcher : IForegroundWatcher
                 0,
                 Win32Native.WINEVENT_OUTOFCONTEXT | Win32Native.WINEVENT_SKIPOWNPROCESS);
 
+            // Scope EVENT_OBJECT_LOCATIONCHANGE strictly to the active foreground PID
+            // instead of installing a global (0, 0) hook across every window in Windows.
+            nint initialFgHwnd = Win32Native.GetForegroundWindow();
+            if (initialFgHwnd != nint.Zero)
+            {
+                Win32Native.GetWindowThreadProcessId(initialFgHwnd, out uint initialPid);
+                UpdateLocationHookPidOnHookThread(initialPid);
+            }
+
             _initTcs?.TrySetResult(_hookHandle != nint.Zero);
 
-            while (Win32Native.GetMessage(out var msg, nint.Zero, 0, 0))
+            while (Win32Native.GetMessage(out var msg, nint.Zero, 0, 0) > 0)
             {
                 Win32Native.TranslateMessage(ref msg);
                 Win32Native.DispatchMessage(ref msg);
@@ -139,6 +161,7 @@ public class ForegroundWatcher : IForegroundWatcher
         }
         finally
         {
+            UnhookLocationOnHookThread();
             if (_hookHandle != nint.Zero)
             {
                 try
@@ -161,7 +184,16 @@ public class ForegroundWatcher : IForegroundWatcher
 
     private void OnWinEventCallback(nint hWinEventHook, uint eventType, nint hwnd, int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
     {
-        if (eventType != Win32Native.EVENT_SYSTEM_FOREGROUND || hwnd == nint.Zero)
+        if (hwnd == nint.Zero)
+            return;
+
+        if (eventType == EVENT_OBJECT_LOCATIONCHANGE)
+        {
+            HandleLocationChangeEvent(hwnd, idObject, idChild);
+            return;
+        }
+
+        if (eventType != Win32Native.EVENT_SYSTEM_FOREGROUND)
             return;
 
         try
@@ -179,6 +211,8 @@ public class ForegroundWatcher : IForegroundWatcher
             CurrentForegroundProcessId = processId;
             CurrentForegroundProcess = procName;
 
+            UpdateLocationHookPidOnHookThread(pid);
+
             ForegroundProcessChanged?.Invoke(this, new ForegroundProcessChangedEventArgs(hwnd, processId, procName));
         }
         catch (System.Exception swallowedEx5)
@@ -188,10 +222,101 @@ public class ForegroundWatcher : IForegroundWatcher
         }
     }
 
+    private void UpdateLocationHookPidOnHookThread(uint targetPid)
+    {
+        if (_disposed || _winEventDelegate == null) return;
+        if (targetPid == _locationHookPid) return;
+
+        UnhookLocationOnHookThread();
+
+        if (targetPid == 0 || targetPid == (uint)Environment.ProcessId)
+            return;
+
+        try
+        {
+            nint hook = Win32Native.SetWinEventHook(
+                EVENT_OBJECT_LOCATIONCHANGE,
+                EVENT_OBJECT_LOCATIONCHANGE,
+                nint.Zero,
+                _winEventDelegate,
+                targetPid,
+                0,
+                Win32Native.WINEVENT_OUTOFCONTEXT | Win32Native.WINEVENT_SKIPOWNPROCESS);
+            if (hook != nint.Zero)
+            {
+                _locationHookHandle = hook;
+                _locationHookPid = targetPid;
+            }
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogger.Instance.LogSwallowed(ex);
+        }
+    }
+
+    private void UnhookLocationOnHookThread()
+    {
+        if (_locationHookHandle != nint.Zero)
+        {
+            try
+            {
+                Win32Native.UnhookWinEvent(_locationHookHandle);
+            }
+            catch (Exception swallowedExLoc)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(swallowedExLoc);
+            }
+            _locationHookHandle = nint.Zero;
+        }
+        _locationHookPid = 0;
+    }
+
+    /// <summary>
+    /// Filters <c>EVENT_OBJECT_LOCATIONCHANGE</c> strictly to top-level window geometry changes on the
+    /// tracked foreground HWND and schedules a debounced notification. Exposed internally/publicly for deterministic tests.
+    /// </summary>
+    public bool HandleLocationChangeEvent(nint hwnd, int idObject, int idChild)
+    {
+        if (_disposed || hwnd == nint.Zero) return false;
+        if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF) return false;
+        if (hwnd != CurrentForegroundHwnd) return false;
+
+        _locationDebouncer?.Trigger();
+        return true;
+    }
+
+    /// <summary>Sets tracked foreground state for deterministic unit tests without requiring a live Win32 hook.</summary>
+    public void SetTrackedForegroundForTest(nint hwnd, int processId, string? processName)
+    {
+        CurrentForegroundHwnd = hwnd;
+        CurrentForegroundProcessId = processId;
+        CurrentForegroundProcess = processName;
+    }
+
+    private void EmitForegroundLocationChanged()
+    {
+        if (_disposed) return;
+        nint hwnd = CurrentForegroundHwnd;
+        int pid = CurrentForegroundProcessId;
+        string? procName = CurrentForegroundProcess;
+        if (hwnd == nint.Zero || string.IsNullOrWhiteSpace(procName)) return;
+
+        try
+        {
+            ForegroundWindowLocationChanged?.Invoke(this, new ForegroundProcessChangedEventArgs(hwnd, pid, procName));
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLogger.Instance.LogSwallowed(ex);
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        _locationDebouncer?.Dispose();
+        _locationDebouncer = null;
         Stop();
         GC.SuppressFinalize(this);
     }

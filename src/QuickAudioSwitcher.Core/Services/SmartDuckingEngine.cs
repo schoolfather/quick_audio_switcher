@@ -15,9 +15,20 @@ namespace QuickAudioSwitcher.Core.Services
         private const int AUDCLNT_E_DEVICE_INVALIDATED = unchecked((int)0x88890004);
         private const int RPC_E_DISCONNECTED = unchecked((int)0x80010108);
 
+        private static readonly string[] BuiltInCallAppNames =
+        [
+            "discord", "zoom", "ms-teams", "teams", "slack", "skype"
+        ];
+
+        private static readonly string[] BrowserProcessNames =
+        [
+            "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc"
+        ];
+
         private readonly IAudioSessionService _audioSessionService;
         private readonly SettingsManager? _settingsManager;
         private readonly ILicenseService? _licenseService;
+        private readonly IMicrophoneWatcher? _microphoneWatcher;
         private SmartDuckingSettings _settings;
 
         private readonly object _lock = new();
@@ -45,11 +56,13 @@ namespace QuickAudioSwitcher.Core.Services
             IAudioSessionService audioSessionService,
             SettingsManager? settingsManager = null,
             SmartDuckingSettings? settings = null,
-            ILicenseService? licenseService = null)
+            ILicenseService? licenseService = null,
+            IMicrophoneWatcher? microphoneWatcher = null)
         {
             _audioSessionService = audioSessionService ?? throw new ArgumentNullException(nameof(audioSessionService));
             _settingsManager = settingsManager;
             _licenseService = licenseService;
+            _microphoneWatcher = microphoneWatcher;
 
             if (settings != null)
             {
@@ -191,11 +204,12 @@ namespace QuickAudioSwitcher.Core.Services
                 }
                 else if (settings.Enabled && _currentState == DuckingState.Ducked)
                 {
+                    int targetPercent = GetEffectiveDuckedPercent();
                     // Dynamically apply new ducked volume percent if currently holding ducked state
                     foreach (var app in _duckedVolumes.Keys.ToList())
                     {
                         int baseP = _baselineVolumes.TryGetValue(app, out int bp) ? bp : 100;
-                        int newDucked = Math.Min(baseP, _settings.DuckedVolumePercent);
+                        int newDucked = Math.Min(baseP, targetPercent);
                         _duckedVolumes[app] = newDucked;
                         ApplyVolumeToApp(app, newDucked);
                     }
@@ -324,11 +338,12 @@ namespace QuickAudioSwitcher.Core.Services
                             _targetCurrentPercents.Clear();
                             _fadeStartPercents.Clear();
 
+                            int effectiveDuckPercent = GetEffectiveDuckedPercent();
                             foreach (var s in targetSessions)
                             {
                                 int currentPercent = AudioMath.AmplitudeToPercent(s.Volume);
                                 _baselineVolumes[s.ProcessName] = currentPercent;
-                                int duckedPercent = Math.Min(currentPercent, _settings.DuckedVolumePercent);
+                                int duckedPercent = Math.Min(currentPercent, effectiveDuckPercent);
                                 _duckedVolumes[s.ProcessName] = duckedPercent;
                                 _targetCurrentPercents[s.ProcessName] = currentPercent;
                                 _fadeStartPercents[s.ProcessName] = currentPercent;
@@ -590,15 +605,45 @@ namespace QuickAudioSwitcher.Core.Services
             return true;
         }
 
+        private int GetEffectiveDuckedPercent()
+        {
+            if (_settingsManager != null)
+            {
+                return Math.Clamp(_settingsManager.CurrentSettings.SoundLab.CallDuckingTargetPercent, 0, 100);
+            }
+            return _settings.DuckedVolumePercent;
+        }
+
         private bool IsVoiceSession(string? processName, string? displayName)
         {
             if (string.IsNullOrWhiteSpace(processName) && string.IsNullOrWhiteSpace(displayName)) return false;
 
-            var voiceApps = _settings.VoiceChatAppNames;
-            if (voiceApps == null || voiceApps.Count == 0) return false;
-
             string cleanProc = (processName ?? string.Empty).Replace(".exe", "", StringComparison.OrdinalIgnoreCase).Trim();
             string cleanDisp = (displayName ?? string.Empty).Trim();
+
+            foreach (var callApp in BuiltInCallAppNames)
+            {
+                if (string.Equals(cleanProc, callApp, StringComparison.OrdinalIgnoreCase) ||
+                    cleanProc.IndexOf(callApp, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            // Recognize browser tabs with an active microphone stream (Google Meet, Web Teams, Zoom Web, etc.)
+            if (_microphoneWatcher != null && _microphoneWatcher.IsMicActive &&
+                BrowserProcessNames.Any(b => string.Equals(cleanProc, b, StringComparison.OrdinalIgnoreCase)))
+            {
+                var micProcs = _microphoneWatcher.ActiveMicProcesses;
+                if (micProcs != null && micProcs.Any(p =>
+                    string.Equals(p.Replace(".exe", "", StringComparison.OrdinalIgnoreCase).Trim(), cleanProc, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return true;
+                }
+            }
+
+            var voiceApps = _settings.VoiceChatAppNames;
+            if (voiceApps == null || voiceApps.Count == 0) return false;
 
             foreach (var v in voiceApps)
             {

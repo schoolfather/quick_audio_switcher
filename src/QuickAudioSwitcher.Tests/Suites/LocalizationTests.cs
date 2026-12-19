@@ -48,7 +48,7 @@ namespace QuickAudioSwitcher.Tests.Suites
         }
 
         private static readonly Regex KeyReference = new(
-            @"\{loc:Tr\s+(?:Key=)?(?<k>[A-Za-z][A-Za-z0-9_]*)|Loc\.(?:Get|Format)\(\s*""(?<k>[A-Za-z][A-Za-z0-9_]*)""|Loc\.Bind\([^,]+,[^,]+,\s*""(?<k>[A-Za-z][A-Za-z0-9_]*)""|CoreText\.Get\(\s*""(?<k>[A-Za-z][A-Za-z0-9_]*)""|""(?<k>(?:SettingsVm|Common|Osd|Pro|Trial|Flyout|MicPill|Hotkey|Routing|Lang)_[A-Za-z0-9_]+)""");
+            @"\{loc:Tr\s+(?:Key=)?(?<k>[A-Za-z][A-Za-z0-9_]*)|Loc\.(?:Get|Format)\(\s*""(?<k>[A-Za-z][A-Za-z0-9_]*)""|Loc\.Bind\([^,]+,[^,]+,\s*""(?<k>[A-Za-z][A-Za-z0-9_]*)""|CoreText\.Get\(\s*""(?<k>[A-Za-z][A-Za-z0-9_]*)""|""(?<k>(?:SettingsVm|Common|Osd|Pro|Trial|Flyout|Hotkey|Routing|Lang|Paywall|Onboarding)_[A-Za-z0-9_]+)""");
 
         /// <summary>A typo in a key would silently show the raw key name in the UI.</summary>
         private static void Test_EveryReferencedKeyExists()
@@ -90,34 +90,75 @@ namespace QuickAudioSwitcher.Tests.Suites
             return set.Cast<DictionaryEntry>().Select(e => (string)e.Key).OrderBy(k => k, StringComparer.Ordinal).ToArray();
         }
 
+        private static readonly Regex FormatPlaceholder = new(@"\{\d+(?:,[^}:]+)?(?::[^}]+)?\}", RegexOptions.Compiled);
+
+        private static System.Collections.Generic.Dictionary<string, string> Entries(CultureInfo culture)
+        {
+            var set = Manager.GetResourceSet(culture, createIfNotExists: true, tryParents: false)
+                      ?? throw new InvalidOperationException($"No resource set for '{culture.Name}'");
+            var dict = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (DictionaryEntry entry in set)
+            {
+                dict[(string)entry.Key] = entry.Value as string ?? string.Empty;
+            }
+            return dict;
+        }
+
         private static void Test_ResourceKeys_Match()
         {
-            // Surface the real reason if the Vietnamese satellite cannot be loaded (e.g. Smart App Control
-            // blocking an unsigned freshly built DLL: 0x800711C7) instead of a vague "no resource set".
-            try
+            // Verify all non-neutral satellite assemblies load cleanly (en-US neutral, vi, de, pt-BR satellites).
+            foreach (string satCulture in new[] { "vi", "de", "pt-BR" })
             {
-                typeof(Loc).Assembly.GetSatelliteAssembly(CultureInfo.GetCultureInfo("vi"));
-            }
-            catch (Exception ex)
-            {
-                Assert.Fail($"Vietnamese satellite assembly failed to load: {ex.GetType().Name}: {ex.Message}");
+                try
+                {
+                    typeof(Loc).Assembly.GetSatelliteAssembly(CultureInfo.GetCultureInfo(satCulture));
+                }
+                catch (Exception ex)
+                {
+                    Assert.Fail($"Satellite assembly '{satCulture}' failed to load: {ex.GetType().Name}: {ex.Message}");
+                }
             }
 
-            var en = Keys(CultureInfo.InvariantCulture);
-            var vi = Keys(CultureInfo.GetCultureInfo("vi"));
+            var enMap = Entries(CultureInfo.InvariantCulture);
+            var en = enMap.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
             Assert.IsTrue(en.Length > 100, $"Expected the English catalog to be loaded, got {en.Length} keys");
-            var missingVi = en.Except(vi).ToArray();
-            var extraVi = vi.Except(en).ToArray();
-            Assert.IsTrue(missingVi.Length == 0, "Missing in vi: " + string.Join(", ", missingVi));
-            Assert.IsTrue(extraVi.Length == 0, "Only in vi: " + string.Join(", ", extraVi));
+
+            foreach (string lang in new[] { "vi", "de", "pt-BR" })
+            {
+                var langMap = Entries(CultureInfo.GetCultureInfo(lang));
+                var langKeys = langMap.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
+
+                var missing = en.Except(langKeys).ToArray();
+                var extra = langKeys.Except(en).ToArray();
+                Assert.IsTrue(missing.Length == 0, $"Missing in {lang}: " + string.Join(", ", missing.Take(30)));
+                Assert.IsTrue(extra.Length == 0, $"Only in {lang}: " + string.Join(", ", extra.Take(30)));
+
+                // Verify format placeholder parity (e.g. {0}, {1}) for every key.
+                var mismatch = new System.Collections.Generic.List<string>();
+                foreach (var key in en)
+                {
+                    var enPh = FormatPlaceholder.Matches(enMap[key]).Select(m => m.Value).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+                    var langPh = FormatPlaceholder.Matches(langMap[key]).Select(m => m.Value).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+                    if (!enPh.SequenceEqual(langPh, StringComparer.Ordinal))
+                    {
+                        mismatch.Add($"{key} (en=[{string.Join(",", enPh)}], {lang}=[{string.Join(",", langPh)}])");
+                    }
+                }
+                Assert.IsTrue(mismatch.Count == 0, $"Placeholder mismatch in {lang}: " + string.Join("; ", mismatch.Take(20)));
+            }
         }
 
         private static void Test_Resolve()
         {
             Assert.AreEqual("en-US", Loc.Resolve("en-US").Name);
             Assert.AreEqual("vi-VN", Loc.Resolve("vi-VN").Name);
+            Assert.AreEqual("de-DE", Loc.Resolve("de-DE").Name);
+            Assert.AreEqual("de-DE", Loc.Resolve("de").Name);
+            Assert.AreEqual("pt-BR", Loc.Resolve("pt-BR").Name);
+            Assert.AreEqual("pt-BR", Loc.Resolve("pt").Name);
             var system = Loc.Resolve("System").Name;
-            Assert.IsTrue(system is "en-US" or "vi-VN", $"System must resolve to a supported culture, got {system}");
+            Assert.IsTrue(system is "en-US" or "vi-VN" or "de-DE" or "pt-BR",
+                $"System must resolve to a supported culture, got {system}");
             Assert.AreEqual(system, Loc.Resolve(null).Name, "Missing setting behaves like System");
         }
 
@@ -131,6 +172,12 @@ namespace QuickAudioSwitcher.Tests.Suites
                 Loc.Instance.SetLanguage(Loc.Vietnamese);
                 Assert.AreEqual("Chưa gán", Loc.Get("Hotkey_NotAssigned"));
                 Assert.AreEqual("Chưa gán", Loc.Instance["Hotkey_NotAssigned"], "XAML indexer must follow the language");
+                Loc.Instance.SetLanguage(Loc.German);
+                string deVal = Loc.Get("Hotkey_NotAssigned");
+                Assert.IsFalse(string.IsNullOrWhiteSpace(deVal) || deVal == "Hotkey_NotAssigned", "German must resolve Hotkey_NotAssigned");
+                Loc.Instance.SetLanguage(Loc.PortugueseBrazil);
+                string ptVal = Loc.Get("Hotkey_NotAssigned");
+                Assert.IsFalse(string.IsNullOrWhiteSpace(ptVal) || ptVal == "Hotkey_NotAssigned", "pt-BR must resolve Hotkey_NotAssigned");
             }
             finally
             {

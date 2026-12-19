@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -7,10 +8,13 @@ namespace QuickAudioSwitcher.Core.Services
     /// <summary>
     /// Pro Call Autopilot: automatically pauses playing media when a microphone call starts
     /// and resumes it after a configurable cooldown once the microphone becomes inactive.
+    /// Integrates with <see cref="SessionOwnershipLedger"/> so headphone disconnects or manual
+    /// playback changes mid-call prevent unintended speaker playback resume.
     /// </summary>
     public sealed class CallAutopilotService : IDisposable
     {
         private static readonly TimeSpan DefaultResumeCooldown = TimeSpan.FromMilliseconds(1500);
+        private const string MediaTargetId = "media-playback";
 
         private readonly IMicrophoneWatcher _micWatcher;
         private readonly SettingsManager _settingsManager;
@@ -18,15 +22,18 @@ namespace QuickAudioSwitcher.Core.Services
         private readonly Func<Task> _pauseMediaAsync;
         private readonly Func<Task> _resumeMediaAsync;
         private readonly ILicenseService? _licenseService;
+        private readonly SessionOwnershipLedger? _ledger;
         private readonly TimeSpan _resumeCooldown;
         private readonly object _sync = new();
 
         private bool _pausedByAutopilot;
+        private string? _activeSessionId;
         private CancellationTokenSource? _resumeCts;
         private bool _disposed;
 
         public event EventHandler? PausedForCall;
         public event EventHandler? ResumedAfterCall;
+        public event EventHandler<string>? ResumeBlocked;
 
         public bool IsPro => _licenseService == null || _licenseService.IsPro;
 
@@ -45,7 +52,8 @@ namespace QuickAudioSwitcher.Core.Services
             Func<Task> pauseMediaAsync,
             Func<Task> resumeMediaAsync,
             ILicenseService? licenseService = null,
-            TimeSpan? resumeCooldown = null)
+            TimeSpan? resumeCooldown = null,
+            SessionOwnershipLedger? ledger = null)
         {
             _micWatcher = micWatcher ?? throw new ArgumentNullException(nameof(micWatcher));
             _settingsManager = settingsManager ?? throw new ArgumentNullException(nameof(settingsManager));
@@ -53,6 +61,7 @@ namespace QuickAudioSwitcher.Core.Services
             _pauseMediaAsync = pauseMediaAsync ?? throw new ArgumentNullException(nameof(pauseMediaAsync));
             _resumeMediaAsync = resumeMediaAsync ?? throw new ArgumentNullException(nameof(resumeMediaAsync));
             _licenseService = licenseService;
+            _ledger = ledger;
             _resumeCooldown = resumeCooldown ?? DefaultResumeCooldown;
 
             _micWatcher.MicActiveStateChanged += OnMicWatcherStateChanged;
@@ -91,10 +100,27 @@ namespace QuickAudioSwitcher.Core.Services
 
                 if (!mediaPlaying) return;
 
+                string? sessionId = null;
                 lock (_sync)
                 {
                     if (_pausedByAutopilot) return;
                     _pausedByAutopilot = true;
+                    if (_ledger != null)
+                    {
+                        sessionId = $"call-autopilot:{Guid.NewGuid():N}";
+                        _activeSessionId = sessionId;
+                    }
+                }
+
+                if (_ledger != null && sessionId != null)
+                {
+                    _ledger.RecordMutation(
+                        sessionId,
+                        ownerRuleId: "call-autopilot",
+                        targetKind: MutationTargetKind.MediaPlayback,
+                        targetId: MediaTargetId,
+                        beforeValue: "Playing",
+                        appliedValue: "Paused");
                 }
 
                 try
@@ -116,6 +142,8 @@ namespace QuickAudioSwitcher.Core.Services
             // Mic became inactive
             CancellationTokenSource? newCts = null;
             bool resumeImmediately = false;
+            string? completedSessionId = null;
+            string? cancelledSessionId = null;
 
             lock (_sync)
             {
@@ -124,25 +152,42 @@ namespace QuickAudioSwitcher.Core.Services
                 if (!IsPro || !devices.AutoResumeMusicAfterCall)
                 {
                     _pausedByAutopilot = false;
-                    return;
-                }
-
-                CancelPendingResumeLocked();
-
-                if (_resumeCooldown <= TimeSpan.Zero)
-                {
-                    _pausedByAutopilot = false;
-                    resumeImmediately = true;
+                    cancelledSessionId = _activeSessionId;
+                    _activeSessionId = null;
                 }
                 else
                 {
-                    newCts = new CancellationTokenSource();
-                    _resumeCts = newCts;
+                    CancelPendingResumeLocked();
+
+                    if (_resumeCooldown <= TimeSpan.Zero)
+                    {
+                        _pausedByAutopilot = false;
+                        completedSessionId = _activeSessionId;
+                        _activeSessionId = null;
+                        resumeImmediately = true;
+                    }
+                    else
+                    {
+                        newCts = new CancellationTokenSource();
+                        _resumeCts = newCts;
+                    }
                 }
+            }
+
+            if (cancelledSessionId != null)
+            {
+                ClearLedgerSessionQuietly(cancelledSessionId);
+                return;
             }
 
             if (resumeImmediately)
             {
+                if (!ShouldResumeFromLedger(completedSessionId, out string? blockReason))
+                {
+                    ResumeBlocked?.Invoke(this, blockReason ?? "blocked_by_ledger");
+                    return;
+                }
+
                 try
                 {
                     var resumeTask = _resumeMediaAsync();
@@ -171,20 +216,35 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 await Task.Delay(_resumeCooldown, cts.Token).ConfigureAwait(false);
 
+                string? completedSessionId;
+                bool skipResume = false;
+
                 lock (_sync)
                 {
                     if (_disposed || cts.IsCancellationRequested || !ReferenceEquals(_resumeCts, cts) || !_pausedByAutopilot)
                         return;
 
                     _resumeCts = null;
+                    completedSessionId = _activeSessionId;
+                    _activeSessionId = null;
+                    _pausedByAutopilot = false;
 
                     if (!IsPro || !_settingsManager.CurrentSettings.Devices.AutoResumeMusicAfterCall)
                     {
-                        _pausedByAutopilot = false;
-                        return;
+                        skipResume = true;
                     }
+                }
 
-                    _pausedByAutopilot = false;
+                if (skipResume)
+                {
+                    ClearLedgerSessionQuietly(completedSessionId);
+                    return;
+                }
+
+                if (!ShouldResumeFromLedger(completedSessionId, out string? blockReason))
+                {
+                    ResumeBlocked?.Invoke(this, blockReason ?? "blocked_by_ledger");
+                    return;
                 }
 
                 await _resumeMediaAsync().ConfigureAwait(false);
@@ -201,6 +261,48 @@ namespace QuickAudioSwitcher.Core.Services
             finally
             {
                 cts.Dispose();
+            }
+        }
+
+        private bool ShouldResumeFromLedger(string? sessionId, out string? blockReason)
+        {
+            blockReason = null;
+            if (_ledger == null || string.IsNullOrWhiteSpace(sessionId))
+                return true;
+
+            var decisions = _ledger.EndSessionAndEvaluateRestore(sessionId, _ =>
+            {
+                try
+                {
+                    return _isMediaPlaying() ? "Playing" : "Paused";
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogSwallowed(ex);
+                    return "Paused";
+                }
+            });
+
+            var blocked = decisions.FirstOrDefault(d => !d.ShouldRestore);
+            if (blocked != null)
+            {
+                blockReason = blocked.Reason;
+                return false;
+            }
+
+            return true;
+        }
+
+        private void ClearLedgerSessionQuietly(string? sessionId)
+        {
+            if (_ledger == null || string.IsNullOrWhiteSpace(sessionId)) return;
+            try
+            {
+                _ledger.EndSessionAndEvaluateRestore(sessionId, _ => "Paused");
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
             }
         }
 
@@ -239,7 +341,17 @@ namespace QuickAudioSwitcher.Core.Services
             if (_disposed) return;
             _disposed = true;
             _micWatcher.MicActiveStateChanged -= OnMicWatcherStateChanged;
-            CancelPendingResume();
+
+            string? activeSessionId;
+            lock (_sync)
+            {
+                CancelPendingResumeLocked();
+                activeSessionId = _activeSessionId;
+                _activeSessionId = null;
+                _pausedByAutopilot = false;
+            }
+
+            ClearLedgerSessionQuietly(activeSessionId);
         }
     }
 }

@@ -2,6 +2,7 @@ using QuickAudioSwitcher.Localization;
 using System;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using QuickAudioSwitcher.Core.Interop;
@@ -11,40 +12,45 @@ using QuickAudioSwitcher.Services;
 
 namespace QuickAudioSwitcher.Views
 {
+    /// <summary>
+    /// Floating macOS Sequoia frosted-glass pill OSD for volume, device switches,
+    /// microphone mute, plug/unplug notices, interactive Undo toasts, and Bluetooth
+    /// low-battery alerts with optional 1-click fallback speaker switch.
+    /// </summary>
     public partial class OsdOverlayWindow : Window
     {
+        private const string Accent = "MacAccentBrush";
+        private const string Critical = "MacDangerBrush";
+        private const string Warning = "MacWarningBrush";
+        private const string Success = "MacSuccessBrush";
+
         private readonly DispatcherTimer _hideTimer;
-        private readonly Storyboard _fadeInStoryboard;
-        private readonly Storyboard _fadeOutStoryboard;
         private readonly AppSettings? _settings;
+        private readonly System.Windows.Media.Effects.Effect? _fallbackShadow;
         private Action? _undo;
+        private bool _isPersistent;
         private bool _isClosed;
+        private bool _isFadingOut;
+        private int _animGeneration;
+
+        /// <summary>True while the OSD pill is in persistent mode (auto-hide timer disabled).</summary>
+        public bool IsPersistent => _isPersistent;
+
+        /// <summary>True while the interactive action pill button (Undo / Unmute / Switch) is visible.</summary>
+        public bool IsActionButtonVisible => UndoButton.Visibility == Visibility.Visible;
+
+        /// <summary>True while the auto-hide timer is actively counting down.</summary>
+        public bool IsAutoHideTimerRunning => _hideTimer.IsEnabled;
+
+        /// <summary>Raised when the user clicks the quick-switch fallback button on a low-battery alert.</summary>
+        public event Action<AudioDeviceInfo>? LowBatteryFallbackSwitchRequested;
 
         public OsdOverlayWindow(AppSettings? settings = null)
         {
             _settings = settings;
             QuickAudioSwitcher.Themes.ThemeResources.EnsureLoaded(this);
             InitializeComponent();
-
-            // Fade in animation
-            var fadeIn = new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(120));
-            Storyboard.SetTarget(fadeIn, RootBorder);
-            Storyboard.SetTargetProperty(fadeIn, new PropertyPath("Opacity"));
-            _fadeInStoryboard = new Storyboard();
-            _fadeInStoryboard.Children.Add(fadeIn);
-
-            // Fade out animation
-            var fadeOut = new DoubleAnimation(1.0, 0.0, TimeSpan.FromMilliseconds(200));
-            Storyboard.SetTarget(fadeOut, RootBorder);
-            Storyboard.SetTargetProperty(fadeOut, new PropertyPath("Opacity"));
-            fadeOut.Completed += (_, _) =>
-            {
-                if (_isClosed) return;
-                try { Visibility = Visibility.Hidden; }
-                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            };
-            _fadeOutStoryboard = new Storyboard();
-            _fadeOutStoryboard.Children.Add(fadeOut);
+            _fallbackShadow = RootBorder.Effect;
 
             _hideTimer = new DispatcherTimer
             {
@@ -56,25 +62,102 @@ namespace QuickAudioSwitcher.Views
                 {
                     _hideTimer.Stop();
                     if (_isClosed) return;
+                    _isPersistent = false;
                     SetUndo(null);
-                    _fadeOutStoryboard.Begin();
+                    BeginFadeOut();
                 }
                 catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
             };
 
-            Loaded += (_, _) => UpdatePosition();
+            Loaded += (_, _) =>
+            {
+                UpdatePosition();
+                ApplyDwmBackdrop();
+            };
+            SizeChanged += OnWindowSizeChanged;
+            ThemeManager.ThemeChanged += OnThemeChanged;
             Closed += (_, _) =>
             {
                 _isClosed = true;
+                _isPersistent = false;
+                _isFadingOut = false;
+                _animGeneration++;
                 _undo = null;
                 _hideTimer.Stop();
+                SizeChanged -= OnWindowSizeChanged;
+                ThemeManager.ThemeChanged -= OnThemeChanged;
                 try
                 {
-                    _fadeInStoryboard.Stop();
-                    _fadeOutStoryboard.Stop();
+                    RootBorder.BeginAnimation(OpacityProperty, null);
+                    SlideTransform.BeginAnimation(TranslateTransform.YProperty, null);
+                    VolumeProgress.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
                 }
                 catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
             };
+        }
+
+        private bool IsBottomAnchored()
+        {
+            string pos = _settings?.Osd?.Position ?? "TopCenter";
+            return pos.StartsWith("Bottom", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void BeginFadeOut()
+        {
+            if (_isClosed) return;
+            _isFadingOut = true;
+            int gen = ++_animGeneration;
+            bool bottom = IsBottomAnchored();
+
+            UiMotionHelper.AnimateFade(
+                RootBorder,
+                toOpacity: 0.0,
+                durationMs: 180,
+                easeIn: true,
+                general: _settings?.General,
+                completed: () =>
+                {
+                    if (_isClosed || gen != _animGeneration) return;
+                    _isFadingOut = false;
+                    try { Visibility = Visibility.Hidden; }
+                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                });
+
+            if (!UiMotionHelper.ShouldReduceMotion(_settings?.General))
+            {
+                UiMotionHelper.AnimateSlideY(
+                    SlideTransform,
+                    toY: bottom ? 8.0 : -8.0,
+                    durationMs: 180,
+                    useSpring: false,
+                    general: _settings?.General);
+            }
+        }
+
+        private void CancelFadeOut()
+        {
+            _animGeneration++;
+            _isFadingOut = false;
+        }
+
+        private void SetProgressValue(double target, bool animate = true)
+        {
+            double clamped = Math.Clamp(target, 0, 100);
+            if (!animate || Visibility != Visibility.Visible || UiMotionHelper.ShouldReduceMotion(_settings?.General))
+            {
+                VolumeProgress.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
+                VolumeProgress.Value = clamped;
+                return;
+            }
+
+            var anim = new DoubleAnimation(clamped, TimeSpan.FromMilliseconds(95))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            VolumeProgress.BeginAnimation(
+                System.Windows.Controls.Primitives.RangeBase.ValueProperty,
+                anim,
+                HandoffBehavior.SnapshotAndReplace);
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -86,7 +169,7 @@ namespace QuickAudioSwitcher.Views
                 if (hwnd == 0) return;
                 int exStyle = Win32Native.GetWindowLong(hwnd, Win32Native.GWL_EXSTYLE);
 
-                // WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT
+                // Click-through & non-activating by default
                 int newExStyle = exStyle |
                                  Win32Native.WS_EX_TOPMOST |
                                  Win32Native.WS_EX_TOOLWINDOW |
@@ -101,6 +184,56 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
+        private void OnThemeChanged(object? sender, bool isDark)
+        {
+            if (_isClosed) return;
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_isClosed) return;
+                ApplyDwmBackdrop();
+            });
+        }
+
+        private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (_isClosed || !IsVisible) return;
+            UpdatePosition();
+            ApplyDwmBackdrop();
+        }
+
+        private void ApplyDwmBackdrop()
+        {
+            if (_isClosed || !IsLoaded) return;
+
+            bool enableBlur = !WindowBackdropHelper.ShouldReduceTransparency(_settings?.General);
+            double w = Math.Max(0, ActualWidth - 24);
+            double h = Math.Max(0, ActualHeight - 24);
+            bool applied = false;
+
+            if (enableBlur && w > 8 && h > 8)
+            {
+                uint tint = WindowBackdropHelper.GetLiquidGlassAcrylicTint(
+                    ThemeManager.IsDarkTheme,
+                    ThemeManager.IsTintedLiquidGlass);
+                double cornerRadius = Math.Min(28.0, h * 0.5);
+                applied = WindowBackdropHelper.ApplyGlassBackdropForRect(
+                    this,
+                    new Rect(12, 12, w, h),
+                    enableBlur: true,
+                    cornerRadiusDip: cornerRadius,
+                    abgrTintColor: tint);
+            }
+            else
+            {
+                WindowBackdropHelper.ApplyGlassBackdrop(this, enableBlur: false);
+            }
+
+            if (RootBorder != null)
+            {
+                RootBorder.Effect = applied ? null : _fallbackShadow;
+            }
+        }
+
         public void PositionTopCenter() => UpdatePosition();
 
         public void Reanchor() => UpdatePosition();
@@ -109,6 +242,7 @@ namespace QuickAudioSwitcher.Views
         {
             base.OnDpiChanged(oldDpi, newDpi);
             UpdatePosition();
+            ApplyDwmBackdrop();
         }
 
         public void UpdatePosition()
@@ -121,11 +255,11 @@ namespace QuickAudioSwitcher.Views
                 var mon = MonitorPlacementHelper.GetMonitorInfo(hMon);
 
                 double wDip = ActualWidth > 0 ? ActualWidth : Width;
-                double hDip = ActualHeight > 0 ? ActualHeight : 88.0;
+                double hDip = ActualHeight > 0 ? ActualHeight : 76.0;
                 int winW = Math.Max(1, (int)Math.Round(wDip * mon.ScaleX));
                 int winH = Math.Max(1, (int)Math.Round(hDip * mon.ScaleY));
-                int padX = (int)Math.Round(40.0 * mon.ScaleX);
-                int padY = (int)Math.Round(60.0 * mon.ScaleY);
+                int padX = (int)Math.Round(36.0 * mon.ScaleX);
+                int padY = (int)Math.Round(48.0 * mon.ScaleY);
 
                 string pos = _settings?.Osd?.Position ?? "TopCenter";
                 int x, y;
@@ -182,8 +316,13 @@ namespace QuickAudioSwitcher.Views
                 UndoButton.Visibility = undo == null ? Visibility.Collapsed : Visibility.Visible;
                 nint hwnd = new WindowInteropHelper(this).Handle;
                 if (hwnd == 0) return;
+
                 int style = Win32Native.GetWindowLong(hwnd, Win32Native.GWL_EXSTYLE);
-                style = undo == null ? style | Win32Native.WS_EX_TRANSPARENT : style & ~Win32Native.WS_EX_TRANSPARENT;
+                // Always keep WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW; only toggle WS_EX_TRANSPARENT for clickable actions.
+                style |= Win32Native.WS_EX_NOACTIVATE | Win32Native.WS_EX_TOOLWINDOW | Win32Native.WS_EX_TOPMOST;
+                style = undo == null
+                    ? style | Win32Native.WS_EX_TRANSPARENT
+                    : style & ~Win32Native.WS_EX_TRANSPARENT;
                 Win32Native.SetWindowLong(hwnd, Win32Native.GWL_EXSTYLE, style);
             }
             catch (Exception ex)
@@ -195,11 +334,12 @@ namespace QuickAudioSwitcher.Views
         private void OnUndoClick(object sender, RoutedEventArgs e)
         {
             var undo = _undo;
+            _isPersistent = false;
             SetUndo(null);
             _hideTimer.Stop();
             try
             {
-                _fadeOutStoryboard.Begin();
+                BeginFadeOut();
                 undo?.Invoke();
             }
             catch (Exception ex)
@@ -208,15 +348,16 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
-        private void BeginDisplay(Action? undo = null, TimeSpan? durationOverride = null)
+        private void BeginDisplay(Action? undo = null, TimeSpan? durationOverride = null, bool persistent = false)
         {
-            if (_isClosed || (_settings != null && !_settings.Osd.Enabled && durationOverride == null))
+            if (_isClosed || (_settings != null && !_settings.Osd.Enabled && durationOverride == null && !persistent))
             {
                 return;
             }
 
             try
             {
+                _isPersistent = persistent;
                 UpdatePosition();
 
                 double ms = durationOverride.HasValue
@@ -224,10 +365,47 @@ namespace QuickAudioSwitcher.Views
                     : Math.Clamp(_settings?.Osd.DurationMs ?? 1500, undo == null ? 500 : 5000, 10000);
                 _hideTimer.Interval = TimeSpan.FromMilliseconds(ms);
 
+                bool alreadyShown = Visibility == Visibility.Visible && !_isFadingOut && RootBorder.Opacity >= 0.85;
+                CancelFadeOut();
+
                 Visibility = Visibility.Visible;
+                ApplyDwmBackdrop();
                 SetUndo(undo);
-                _fadeInStoryboard.Begin();
-                _hideTimer.Start();
+
+                if (alreadyShown)
+                {
+                    // Zero-flicker rapid volume update: keep full opacity and extend display timer
+                    RootBorder.BeginAnimation(OpacityProperty, null);
+                    RootBorder.Opacity = 1.0;
+                    SlideTransform.BeginAnimation(TranslateTransform.YProperty, null);
+                    SlideTransform.Y = 0.0;
+                }
+                else
+                {
+                    double startY = IsBottomAnchored() ? 10.0 : -10.0;
+                    UiMotionHelper.AnimateFade(
+                        RootBorder,
+                        toOpacity: 1.0,
+                        durationMs: 145,
+                        fromOpacity: RootBorder.Opacity < 0.1 ? 0.0 : RootBorder.Opacity,
+                        general: _settings?.General);
+                    UiMotionHelper.AnimateSlideY(
+                        SlideTransform,
+                        toY: 0.0,
+                        durationMs: 175,
+                        fromY: startY,
+                        useSpring: true,
+                        general: _settings?.General);
+                }
+
+                if (persistent)
+                {
+                    _hideTimer.Stop();
+                }
+                else
+                {
+                    _hideTimer.Start();
+                }
             }
             catch (Exception ex)
             {
@@ -235,27 +413,73 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
-        private void SetTone(string brushKey)
+        private Brush ResolveBrush(string key, Brush fallback) =>
+            (TryFindResource(key) as Brush) ?? fallback;
+
+        private void SetCompactLayout(string toneKey, bool showProgress)
         {
-            // Default layout: title left, value right, progress bar below.
-            ProgressTrack.Visibility = Visibility.Visible;
+            ProgressTrack.Visibility = showProgress ? Visibility.Visible : Visibility.Collapsed;
             System.Windows.Controls.Grid.SetRow(ValueText, 0);
             System.Windows.Controls.Grid.SetColumn(ValueText, 1);
             System.Windows.Controls.Grid.SetColumnSpan(ValueText, 1);
             ValueText.HorizontalAlignment = HorizontalAlignment.Right;
-            ValueText.MaxWidth = 190;
+            ValueText.Margin = new Thickness(0);
+            ValueText.MaxWidth = 185;
             ValueText.TextWrapping = TextWrapping.NoWrap;
-            var brush = (TryFindResource(brushKey) as System.Windows.Media.Brush)
-                        ?? System.Windows.Media.Brushes.DodgerBlue;
-            VolumeProgress.Foreground = brush;
-            Icon.Foreground = brushKey == "AccentFillColorDefaultBrush"
-                ? (TryFindResource("TextFillColorPrimaryBrush") as System.Windows.Media.Brush ?? brush)
-                : brush;
+
+            ApplyTone(toneKey);
         }
 
-        private const string Accent = "AccentFillColorDefaultBrush";
-        private const string Critical = "SystemFillColorCriticalBrush";
-        private const string Success = "SystemFillColorSuccessBrush";
+        private void SetWrappedLayout(string toneKey, bool showProgress)
+        {
+            ProgressTrack.Visibility = showProgress ? Visibility.Visible : Visibility.Collapsed;
+            System.Windows.Controls.Grid.SetRow(ValueText, showProgress ? 0 : 1);
+            if (showProgress)
+            {
+                System.Windows.Controls.Grid.SetColumn(ValueText, 1);
+                System.Windows.Controls.Grid.SetColumnSpan(ValueText, 1);
+                ValueText.HorizontalAlignment = HorizontalAlignment.Right;
+                ValueText.Margin = new Thickness(0);
+                ValueText.MaxWidth = 185;
+                ValueText.TextWrapping = TextWrapping.NoWrap;
+            }
+            else
+            {
+                System.Windows.Controls.Grid.SetColumn(ValueText, 0);
+                System.Windows.Controls.Grid.SetColumnSpan(ValueText, 2);
+                ValueText.HorizontalAlignment = HorizontalAlignment.Left;
+                ValueText.Margin = new Thickness(0, 2, 0, 0);
+                ValueText.MaxWidth = 250;
+                ValueText.TextWrapping = TextWrapping.Wrap;
+            }
+
+            ApplyTone(toneKey);
+        }
+
+        private void ApplyTone(string toneKey)
+        {
+            var accentFallback = new SolidColorBrush(Color.FromRgb(0x0A, 0x84, 0xFF));
+            var toneBrush = ResolveBrush(toneKey, accentFallback);
+            VolumeProgress.Foreground = toneKey == Accent
+                ? ResolveBrush("LiquidAccentGradientBrush", toneBrush)
+                : toneBrush;
+            OsdIcon.Foreground = toneKey == Accent
+                ? ResolveBrush("MacTextPrimaryBrush", toneBrush)
+                : toneBrush;
+            IconBadge.BorderBrush = toneKey == Accent
+                ? ResolveBrush("LiquidCardRimBrush", toneBrush)
+                : toneBrush;
+            if (IconBadgeGlow != null)
+            {
+                IconBadgeGlow.Color = toneKey switch
+                {
+                    Critical => Color.FromRgb(0xFF, 0x45, 0x3A),
+                    Warning => Color.FromRgb(0xFF, 0x9F, 0x0A),
+                    Success => Color.FromRgb(0x30, 0xD1, 0x58),
+                    _ => Color.FromRgb(0x0A, 0x84, 0xFF)
+                };
+            }
+        }
 
         private void RunSafeShow(Action action)
         {
@@ -265,7 +489,7 @@ namespace QuickAudioSwitcher.Views
                 if (_isClosed || (_settings != null && !_settings.Osd.Enabled)) return;
                 try
                 {
-                    _fadeOutStoryboard.Stop();
+                    CancelFadeOut();
                     _hideTimer.Stop();
                     action();
                 }
@@ -280,15 +504,16 @@ namespace QuickAudioSwitcher.Views
         {
             RunSafeShow(() =>
             {
+                int clamped = Math.Clamp(percent, 0, 100);
                 TitleText.Text = title;
-                ValueText.Text = isMuted ? Loc.Get("Common_Muted") : $"{percent}%";
-                VolumeProgress.Value = isMuted ? 0 : percent;
-                Icon.Symbol = isMuted || percent == 0
+                ValueText.Text = isMuted ? Loc.Get("Common_Muted") : $"{clamped}%";
+                SetProgressValue(isMuted ? 0 : clamped, animate: true);
+                OsdIcon.Symbol = isMuted || clamped == 0
                     ? Wpf.Ui.Controls.SymbolRegular.SpeakerMute24
-                    : percent < 34 ? Wpf.Ui.Controls.SymbolRegular.Speaker024
-                    : percent < 67 ? Wpf.Ui.Controls.SymbolRegular.Speaker124
+                    : clamped < 34 ? Wpf.Ui.Controls.SymbolRegular.Speaker024
+                    : clamped < 67 ? Wpf.Ui.Controls.SymbolRegular.Speaker124
                     : Wpf.Ui.Controls.SymbolRegular.Speaker224;
-                SetTone(isMuted ? Critical : Accent);
+                SetCompactLayout(isMuted ? Critical : Accent, showProgress: true);
 
                 BeginDisplay();
             });
@@ -298,18 +523,20 @@ namespace QuickAudioSwitcher.Views
         {
             RunSafeShow(() =>
             {
-                Icon.Symbol = isPlayback ? Wpf.Ui.Controls.SymbolRegular.Speaker224 : Wpf.Ui.Controls.SymbolRegular.Mic24;
+                OsdIcon.Symbol = isPlayback
+                    ? Wpf.Ui.Controls.SymbolRegular.Speaker224
+                    : Wpf.Ui.Controls.SymbolRegular.Mic24;
                 TitleText.Text = Loc.Get(isPlayback ? "Osd_Playback" : "Osd_Capture");
                 ValueText.Text = deviceName;
                 VolumeProgress.Value = 100;
                 UndoButton.Content = Loc.Get("Osd_UndoDevice");
-                SetTone(Accent);
+                SetCompactLayout(Accent, showProgress: false);
 
                 BeginDisplay(undo);
             });
         }
 
-        /// <summary>H-10: Shows a warning OSD toast when a COM audio switch or operation fails.</summary>
+        /// <summary>Shows a warning OSD pill when an audio switch or operation fails.</summary>
         public void ShowWarning(string title, string detail)
         {
             if (_isClosed) return;
@@ -318,18 +545,11 @@ namespace QuickAudioSwitcher.Views
                 if (_isClosed) return;
                 try
                 {
-                    _fadeOutStoryboard.Stop();
+                    CancelFadeOut();
                     _hideTimer.Stop();
 
-                    SetTone(Critical);
-                    ProgressTrack.Visibility = Visibility.Collapsed;
-                    System.Windows.Controls.Grid.SetRow(ValueText, 1);
-                    System.Windows.Controls.Grid.SetColumn(ValueText, 0);
-                    System.Windows.Controls.Grid.SetColumnSpan(ValueText, 2);
-                    ValueText.HorizontalAlignment = HorizontalAlignment.Left;
-                    ValueText.MaxWidth = 260;
-                    ValueText.TextWrapping = TextWrapping.Wrap;
-                    Icon.Symbol = Wpf.Ui.Controls.SymbolRegular.Warning24;
+                    SetWrappedLayout(Critical, showProgress: false);
+                    OsdIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Warning24;
                     TitleText.Text = title;
                     ValueText.Text = detail;
 
@@ -342,7 +562,7 @@ namespace QuickAudioSwitcher.Views
             });
         }
 
-        /// <summary>F-1: Shows an interactive toast with a clickable Undo action (e.g. Safe Volume Cap 6s Undo).</summary>
+        /// <summary>Shows an interactive pill toast with a clickable action (e.g. Safe Volume Cap 6s Undo).</summary>
         public void ShowUndoToast(string message, string undoLabel, Action onUndo, TimeSpan duration)
         {
             if (_isClosed) return;
@@ -351,19 +571,12 @@ namespace QuickAudioSwitcher.Views
                 if (_isClosed) return;
                 try
                 {
-                    _fadeOutStoryboard.Stop();
+                    CancelFadeOut();
                     _hideTimer.Stop();
 
-                    SetTone(Accent);
-                    ProgressTrack.Visibility = Visibility.Collapsed;
-                    System.Windows.Controls.Grid.SetRow(ValueText, 1);
-                    System.Windows.Controls.Grid.SetColumn(ValueText, 0);
-                    System.Windows.Controls.Grid.SetColumnSpan(ValueText, 2);
-                    ValueText.HorizontalAlignment = HorizontalAlignment.Left;
-                    ValueText.MaxWidth = 260;
-                    ValueText.TextWrapping = TextWrapping.Wrap;
-                    Icon.Symbol = Wpf.Ui.Controls.SymbolRegular.ShieldCheckmark24;
-                    TitleText.Text = "Quick Audio Switcher";
+                    SetWrappedLayout(Accent, showProgress: false);
+                    OsdIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.ShieldCheckmark24;
+                    TitleText.Text = "SoundBar";
                     ValueText.Text = message;
                     UndoButton.Content = string.IsNullOrWhiteSpace(undoLabel) ? Loc.Get("Osd_Undo") : undoLabel;
 
@@ -376,36 +589,112 @@ namespace QuickAudioSwitcher.Views
             });
         }
 
-        public void ShowMicMute(bool isMuted)
+        /// <summary>
+        /// Shows a Bluetooth low-battery alert pill with an optional 1-click quick-switch button
+        /// to a fallback speaker. Supports both 2-argument and 3-argument callers.
+        /// </summary>
+        public void ShowLowBatteryAlert(AudioDeviceInfo device, AudioDeviceInfo? fallbackSpeaker, Action? switchAction = null)
         {
-            RunSafeShow(() =>
+            if (_isClosed || device == null) return;
+            Dispatcher.BeginInvoke(() =>
             {
-                Icon.Symbol = isMuted ? Wpf.Ui.Controls.SymbolRegular.MicOff24 : Wpf.Ui.Controls.SymbolRegular.Mic24;
-                TitleText.Text = Loc.Get("Common_Microphone");
-                ValueText.Text = Loc.Get(isMuted ? "Osd_MicMuted" : "Osd_MicLive");
-                VolumeProgress.Value = 100;
-                SetTone(isMuted ? Critical : Success);
+                if (_isClosed) return;
+                try
+                {
+                    CancelFadeOut();
+                    _hideTimer.Stop();
 
-                BeginDisplay();
+                    int battery = Math.Clamp(device.BatteryLevelPercent ?? 10, 0, 100);
+                    string tone = battery <= 10 ? Critical : Warning;
+
+                    SetCompactLayout(tone, showProgress: true);
+                    OsdIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.BatteryWarning24;
+                    TitleText.Text = Loc.Get("Osd_LowBatteryTitle");
+                    ValueText.Text = Loc.Format("Osd_LowBatteryMessageFormat", device.DisplayName, battery);
+                    SetProgressValue(battery, animate: false);
+
+                    Action? action = null;
+                    if (fallbackSpeaker != null)
+                    {
+                        UndoButton.Content = Loc.Format("Osd_LowBatterySwitchFormat", fallbackSpeaker.DisplayName);
+                        action = switchAction ?? (() => LowBatteryFallbackSwitchRequested?.Invoke(fallbackSpeaker));
+                    }
+
+                    BeginDisplay(
+                        undo: action,
+                        durationOverride: TimeSpan.FromSeconds(action != null ? 8 : 5));
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogSwallowed(ex);
+                }
             });
+        }
+
+        public void ShowMicMute(bool isMuted, Action? unmuteAction = null, bool persistent = false)
+        {
+            if (_isClosed) return;
+            void Apply()
+            {
+                if (_isClosed) return;
+                if (_settings != null && !_settings.Osd.Enabled && !persistent)
+                {
+                    if (_isPersistent)
+                    {
+                        _isPersistent = false;
+                        SetUndo(null);
+                        _hideTimer.Stop();
+                        Visibility = Visibility.Hidden;
+                    }
+                    return;
+                }
+
+                try
+                {
+                    CancelFadeOut();
+                    _hideTimer.Stop();
+
+                    OsdIcon.Symbol = isMuted
+                        ? Wpf.Ui.Controls.SymbolRegular.MicOff24
+                        : Wpf.Ui.Controls.SymbolRegular.Mic24;
+                    TitleText.Text = Loc.Get("Common_Microphone");
+                    ValueText.Text = Loc.Get(isMuted ? "Osd_MicMuted" : "Osd_MicLive");
+                    VolumeProgress.Value = isMuted ? 0 : 100;
+                    SetCompactLayout(isMuted ? Critical : Success, showProgress: false);
+
+                    Action? action = isMuted ? unmuteAction : null;
+                    if (action != null)
+                    {
+                        UndoButton.Content = Loc.Get("Osd_UnmuteMic");
+                    }
+
+                    bool stayVisible = isMuted && persistent;
+                    BeginDisplay(undo: action, persistent: stayVisible);
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogSwallowed(ex);
+                }
+            }
+
+            if (Dispatcher.CheckAccess())
+            {
+                Apply();
+            }
+            else
+            {
+                Dispatcher.BeginInvoke(Apply);
+            }
         }
 
         public void ShowInfo(string message, Wpf.Ui.Controls.SymbolRegular icon)
         {
             RunSafeShow(() =>
             {
-                SetTone(Accent);
-                ProgressTrack.Visibility = Visibility.Collapsed;
-                // Info layout: app name on top, the message below using the full width (wraps to 2 lines).
-                System.Windows.Controls.Grid.SetRow(ValueText, 1);
-                System.Windows.Controls.Grid.SetColumn(ValueText, 0);
-                System.Windows.Controls.Grid.SetColumnSpan(ValueText, 2);
-                ValueText.HorizontalAlignment = HorizontalAlignment.Left;
-                ValueText.MaxWidth = 260;
-                ValueText.TextWrapping = TextWrapping.Wrap;
-                Icon.Symbol = icon;
-                Icon.Foreground = (TryFindResource(Accent) as System.Windows.Media.Brush) ?? Icon.Foreground;
-                TitleText.Text = "Quick Audio Switcher";
+                SetWrappedLayout(Accent, showProgress: false);
+                OsdIcon.Symbol = icon;
+                OsdIcon.Foreground = ResolveBrush(Accent, OsdIcon.Foreground);
+                TitleText.Text = "SoundBar";
                 ValueText.Text = message;
 
                 BeginDisplay();
@@ -416,7 +705,7 @@ namespace QuickAudioSwitcher.Views
         {
             RunSafeShow(() =>
             {
-                Icon.Symbol = profile.Icon switch
+                OsdIcon.Symbol = profile.Icon switch
                 {
                     "Headset" or "Headphones" => Wpf.Ui.Controls.SymbolRegular.Headphones24,
                     "Speaker" or "Speakers" => Wpf.Ui.Controls.SymbolRegular.Speaker224,
@@ -426,8 +715,8 @@ namespace QuickAudioSwitcher.Views
                 };
                 TitleText.Text = Loc.Get("Osd_Profile");
                 ValueText.Text = profile.Name;
-                VolumeProgress.Value = Math.Clamp(profile.DefaultOutputVolume, 0, 100);
-                SetTone(Accent);
+                SetProgressValue(Math.Clamp(profile.DefaultOutputVolume, 0, 100), animate: true);
+                SetCompactLayout(Accent, showProgress: true);
 
                 BeginDisplay();
             });
@@ -437,11 +726,50 @@ namespace QuickAudioSwitcher.Views
         {
             RunSafeShow(() =>
             {
-                Icon.Symbol = Wpf.Ui.Controls.SymbolRegular.Games24;
+                OsdIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Games24;
                 TitleText.Text = "Chat-Mix";
-                ValueText.Text = $"🎮 {gamePercent}% | {chatPercent}% 🎧";
-                VolumeProgress.Value = Math.Clamp((balance + 1.0f) * 50f, 0, 100);
-                SetTone(Accent);
+                ValueText.Text = $"{gamePercent}% · {chatPercent}%";
+                SetProgressValue(Math.Clamp((balance + 1.0f) * 50f, 0, 100), animate: true);
+                SetCompactLayout(Accent, showProgress: true);
+
+                BeginDisplay();
+            });
+        }
+
+        /// <summary>Shows a Cough Mute or Push-To-Talk state OSD cue.</summary>
+        public void ShowPushToTalkStatus(PushToTalkMode mode, bool isActive)
+        {
+            if (mode == PushToTalkMode.Off) return;
+            RunSafeShow(() =>
+            {
+                bool isCough = mode == PushToTalkMode.CoughMute;
+                string key = isCough
+                    ? (isActive ? "Osd_CoughMuteOn" : "Osd_CoughMuteOff")
+                    : (isActive ? "Osd_PushToTalkOn" : "Osd_PushToTalkOff");
+                bool micMuted = isCough ? isActive : !isActive;
+
+                OsdIcon.Symbol = micMuted
+                    ? Wpf.Ui.Controls.SymbolRegular.MicOff24
+                    : Wpf.Ui.Controls.SymbolRegular.Mic24;
+                TitleText.Text = Loc.Get("Common_Microphone");
+                ValueText.Text = Loc.Get(key);
+                SetCompactLayout(micMuted ? Critical : Success, showProgress: false);
+
+                BeginDisplay();
+            });
+        }
+
+        /// <summary>Shows a Hearing Safety volume cap clamp notification.</summary>
+        public void ShowHearingCapClamped(int capPercent)
+        {
+            int clamped = Math.Clamp(capPercent, 50, 95);
+            RunSafeShow(() =>
+            {
+                OsdIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.ShieldCheckmark24;
+                TitleText.Text = "SoundBar";
+                ValueText.Text = Loc.Format("Osd_HearingCapClamped", clamped);
+                SetProgressValue(clamped, animate: true);
+                SetCompactLayout(Warning, showProgress: true);
 
                 BeginDisplay();
             });

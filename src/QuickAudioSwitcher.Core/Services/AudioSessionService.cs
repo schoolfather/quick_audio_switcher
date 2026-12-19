@@ -21,6 +21,9 @@ namespace QuickAudioSwitcher.Core.Services
         private Task? _initTask;
         private readonly ConcurrentDictionary<string, float> _pendingVolumeMap = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, SessionGroupHolder> _activeGroups = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, long> _recentAudioUtcTicks = new(StringComparer.OrdinalIgnoreCase);
+        private volatile SessionGroupHolder[] _groupsSnapshot = [];
+        private const float ActiveAudioPeakThreshold = 0.001f;
         private readonly object _refreshLock = new();
         private readonly object _peakLock = new();
 
@@ -37,10 +40,11 @@ namespace QuickAudioSwitcher.Core.Services
         private readonly Task _bgWriteTask;
         private IAudioSessionManager2? _currentSessionManager;
         private CancellationTokenSource? _peakCts;
+        private Task? _peakTask;
         private bool _isMonitoringPeak;
         /// <summary>How many parts of the app currently need live peak levels (the flyout, smart ducking...).</summary>
         private int _peakUsers;
-        private bool _disposed;
+        private volatile bool _disposed;
 
         public event EventHandler? SessionsChanged;
         public event EventHandler<(string GroupKey, float Volume, bool IsMuted)>? SessionVolumeChanged;
@@ -197,6 +201,11 @@ namespace QuickAudioSwitcher.Core.Services
                     Interlocked.Exchange(ref _managerRefreshQueued, 0);
                     return;
                 }
+                catch (ObjectDisposedException)
+                {
+                    Interlocked.Exchange(ref _managerRefreshQueued, 0);
+                    return;
+                }
 
                 Interlocked.Exchange(ref _managerRefreshQueued, 0);
                 if (_disposed) return;
@@ -224,6 +233,11 @@ namespace QuickAudioSwitcher.Core.Services
                     await Task.Delay(100, _globalCts.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
+                {
+                    Interlocked.Exchange(ref _sessionRefreshQueued, 0);
+                    return;
+                }
+                catch (ObjectDisposedException)
                 {
                     Interlocked.Exchange(ref _sessionRefreshQueued, 0);
                     return;
@@ -389,6 +403,13 @@ namespace QuickAudioSwitcher.Core.Services
                             isSystemSounds = (control2.IsSystemSoundsSession() == 0);
                         }
 
+                        // v5.0.1 (EarTrumpet-inspired): prune zombie sessions whose owning process has already exited.
+                        if (IsZombieSession(pid, isSystemSounds))
+                        {
+                            _processInfoCache.TryRemove(pid, out _);
+                            continue;
+                        }
+
                         string groupKey;
                         string procName;
                         string dispName;
@@ -425,9 +446,12 @@ namespace QuickAudioSwitcher.Core.Services
                         if (!newGroups.TryGetValue(groupKey, out var holder))
                         {
                             float existingPeak = 0.0f;
+                            long existingLastActiveTicks = _recentAudioUtcTicks.TryGetValue(groupKey, out long cachedTicks) ? cachedTicks : 0;
                             if (_activeGroups.TryGetValue(groupKey, out var existingHolder))
                             {
                                 existingPeak = existingHolder.SmoothedPeak;
+                                long holderTicks = existingHolder.LastActiveAudioUtcTicks;
+                                if (holderTicks > existingLastActiveTicks) existingLastActiveTicks = holderTicks;
                             }
 
                             holder = new SessionGroupHolder
@@ -441,6 +465,7 @@ namespace QuickAudioSwitcher.Core.Services
                                 IsMuted = isMuted,
                                 SmoothedPeak = existingPeak
                             };
+                            holder.LastActiveAudioUtcTicks = existingLastActiveTicks;
                             newGroups[groupKey] = holder;
                         }
 
@@ -479,12 +504,16 @@ namespace QuickAudioSwitcher.Core.Services
                     }
                 }
 
-                // Swap groups cleanly
+                // Swap groups cleanly and refresh immutable snapshot for zero-alloc peak loop
                 DisposeActiveGroups();
+                var nextSnapshot = new SessionGroupHolder[newGroups.Count];
+                int idx = 0;
                 foreach (var kvp in newGroups)
                 {
                     _activeGroups[kvp.Key] = kvp.Value;
+                    nextSnapshot[idx++] = kvp.Value;
                 }
+                _groupsSnapshot = nextSnapshot;
             }
             catch (Exception ex)
             {
@@ -501,6 +530,7 @@ namespace QuickAudioSwitcher.Core.Services
 
         private void DisposeActiveGroups()
         {
+            _groupsSnapshot = [];
             foreach (var g in _activeGroups.Values)
             {
                 g.Dispose();
@@ -510,37 +540,51 @@ namespace QuickAudioSwitcher.Core.Services
 
         public IReadOnlyList<AudioSessionGroupInfo> GetActiveSessions()
         {
-            return _activeGroups.Values.Select(g => new AudioSessionGroupInfo(
-                GroupKey: g.GroupKey,
-                PrimaryProcessId: g.PrimaryProcessId,
-                ProcessName: g.ProcessName,
-                DisplayName: g.DisplayName,
-                IconPath: g.IconPath,
-                Volume: g.Volume,
-                IsMuted: g.IsMuted,
-                PeakValue: g.SmoothedPeak,
-                ProcessIds: g.ProcessIds.ToArray()
-            )).ToList();
+            var snapshot = _groupsSnapshot;
+            if (snapshot.Length == 0 && _activeGroups.IsEmpty)
+                return Array.Empty<AudioSessionGroupInfo>();
+
+            var list = new List<AudioSessionGroupInfo>(snapshot.Length);
+            foreach (var g in snapshot)
+            {
+                list.Add(new AudioSessionGroupInfo(
+                    GroupKey: g.GroupKey,
+                    PrimaryProcessId: g.PrimaryProcessId,
+                    ProcessName: g.ProcessName,
+                    DisplayName: g.DisplayName,
+                    IconPath: g.IconPath,
+                    Volume: g.Volume,
+                    IsMuted: g.IsMuted,
+                    PeakValue: g.SmoothedPeak,
+                    ProcessIds: g.ProcessIds.ToArray(),
+                    LastActiveAudioUtc: g.LastActiveAudioUtc
+                ));
+            }
+            return list;
         }
 
         public IReadOnlyList<AudioSessionGroupInfo> GetActiveGroups() => GetActiveSessions();
 
         public AudioSessionGroupInfo? GetSessionByProcessId(int processId)
         {
-            var group = _activeGroups.Values.FirstOrDefault(g => g.PrimaryProcessId == processId || g.ProcessIds.Contains(processId));
-            if (group != null)
+            var snapshot = _groupsSnapshot;
+            foreach (var group in snapshot)
             {
-                return new AudioSessionGroupInfo(
-                    GroupKey: group.GroupKey,
-                    PrimaryProcessId: group.PrimaryProcessId,
-                    ProcessName: group.ProcessName,
-                    DisplayName: group.DisplayName,
-                    IconPath: group.IconPath,
-                    Volume: group.Volume,
-                    IsMuted: group.IsMuted,
-                    PeakValue: group.SmoothedPeak,
-                    ProcessIds: group.ProcessIds.ToArray()
-                );
+                if (group.PrimaryProcessId == processId || group.ProcessIds.Contains(processId))
+                {
+                    return new AudioSessionGroupInfo(
+                        GroupKey: group.GroupKey,
+                        PrimaryProcessId: group.PrimaryProcessId,
+                        ProcessName: group.ProcessName,
+                        DisplayName: group.DisplayName,
+                        IconPath: group.IconPath,
+                        Volume: group.Volume,
+                        IsMuted: group.IsMuted,
+                        PeakValue: group.SmoothedPeak,
+                        ProcessIds: group.ProcessIds.ToArray(),
+                        LastActiveAudioUtc: group.LastActiveAudioUtc
+                    );
+                }
             }
             return null;
         }
@@ -768,18 +812,22 @@ namespace QuickAudioSwitcher.Core.Services
 
         public void StartPeakMonitoring()
         {
+            if (_disposed) return;
             lock (_peakLock)
             {
+                if (_disposed) return;
                 _peakUsers++;
                 if (_isMonitoringPeak) return;
                 _isMonitoringPeak = true;
-                _peakCts = new CancellationTokenSource();
-                _ = RunPeakMonitoringLoopAsync(_peakCts.Token);
+                var cts = new CancellationTokenSource();
+                _peakCts = cts;
+                _peakTask = RunPeakMonitoringLoopAsync(cts);
             }
         }
 
         public void StopPeakMonitoring()
         {
+            CancellationTokenSource? ctsToCancel = null;
             lock (_peakLock)
             {
                 // Reference counted: closing the flyout must not stop the measuring that smart ducking still needs.
@@ -787,47 +835,46 @@ namespace QuickAudioSwitcher.Core.Services
                 if (_peakUsers > 0) return;
                 if (!_isMonitoringPeak) return;
                 _isMonitoringPeak = false;
-                _peakCts?.Cancel();
-                _peakCts?.Dispose();
+                ctsToCancel = _peakCts;
                 _peakCts = null;
 
-                foreach (var group in _activeGroups.Values)
+                var snapshot = _groupsSnapshot;
+                for (int i = 0; i < snapshot.Length; i++)
                 {
-                    group.SmoothedPeak = 0.0f;
+                    snapshot[i].SmoothedPeak = 0.0f;
                 }
+            }
+
+            if (ctsToCancel != null)
+            {
+                try { ctsToCancel.Cancel(); } catch (ObjectDisposedException) { }
             }
         }
 
-        private async Task RunPeakMonitoringLoopAsync(CancellationToken ct)
+        private async Task RunPeakMonitoringLoopAsync(CancellationTokenSource cts)
         {
+            var ct = cts.Token;
             using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(16.666));
             try
             {
-                while (await timer.WaitForNextTickAsync(ct))
+                while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
                 {
                     try
                     {
-                        var groups = _activeGroups.Values.ToArray();
-                        foreach (var group in groups)
+                        var groups = _groupsSnapshot;
+                        long nowTicks = 0;
+                        for (int i = 0; i < groups.Length; i++)
                         {
-                            float maxRaw = 0.0f;
-                            var meters = group.GetMetersSnapshot();
-                            foreach (var meter in meters)
-                            {
-                                try
-                                {
-                                    if (meter.GetPeakValue(out float raw) == 0 && raw > maxRaw)
-                                    {
-                                        maxRaw = raw;
-                                    }
-                                }
-                                catch (System.Exception swallowedEx10)
-                                {
-                                    QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx10);
-                                    // COM error or session ended
-                                }
-                            }
+                            if (ct.IsCancellationRequested || _disposed) break;
+                            var group = groups[i];
+                            float maxRaw = group.ReadMaxPeak();
                             group.SmoothedPeak = AudioMath.SmoothPeakValue(maxRaw, group.SmoothedPeak);
+                            if (maxRaw > ActiveAudioPeakThreshold)
+                            {
+                                if (nowTicks == 0) nowTicks = DateTime.UtcNow.Ticks;
+                                group.LastActiveAudioUtcTicks = nowTicks;
+                                _recentAudioUtcTicks[group.GroupKey] = nowTicks;
+                            }
                         }
                     }
                     catch (OperationCanceledException)
@@ -841,6 +888,10 @@ namespace QuickAudioSwitcher.Core.Services
                 }
             }
             catch (OperationCanceledException) { }
+            finally
+            {
+                try { cts.Dispose(); } catch (ObjectDisposedException) { }
+            }
         }
 
         public int OnSessionCreated(IAudioSessionControl newSession)
@@ -876,10 +927,115 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 LogComException("OnSessionCreated", ex);
             }
+            finally
+            {
+                if (newSession != null)
+                {
+                    try { Marshal.ReleaseComObject(newSession); } catch { }
+                }
+            }
             return AudioHResults.S_OK;
         }
 
         private static readonly ConcurrentDictionary<int, (string ProcName, string DispName, string? IconPath)> _processInfoCache = new();
+        private static readonly ConcurrentDictionary<int, (bool IsAlive, long CheckedAtTickMs)> _processLivenessCache = new();
+        private const long ProcessLivenessCacheTtlMs = 2000;
+        private const int ERROR_ACCESS_DENIED = 5;
+        private const int ERROR_INVALID_PARAMETER = 87;
+
+        /// <summary>
+        /// Returns true when a non-system audio session belongs to a process that has already exited (zombie session).
+        /// Accepts an optional probe for deterministic unit testing.
+        /// </summary>
+        public static bool IsZombieSession(int pid, bool isSystemSounds, Func<int, bool>? isAliveProbe = null)
+        {
+            if (isSystemSounds || pid <= 0) return false;
+            return !(isAliveProbe ?? IsProcessAlive)(pid);
+        }
+
+        /// <summary>
+        /// Clears the short-lived PID liveness cache (used by tests and diagnostics).
+        /// </summary>
+        public static void ClearProcessLivenessCache() => _processLivenessCache.Clear();
+
+        /// <summary>
+        /// Checks whether a process with the given PID is still running, using a short-lived cache
+        /// (2 s TTL) and disposing all <see cref="Process"/> / kernel handles cleanly.
+        /// Access-denied (elevated/protected) processes are conservatively treated as alive.
+        /// </summary>
+        public static bool IsProcessAlive(int pid)
+        {
+            if (pid <= 0) return false;
+
+            long now = Environment.TickCount64;
+            if (_processLivenessCache.TryGetValue(pid, out var cached) &&
+                now - cached.CheckedAtTickMs < ProcessLivenessCacheTtlMs)
+            {
+                return cached.IsAlive;
+            }
+
+            bool alive = ProbeProcessAlive(pid);
+
+            if (_processLivenessCache.Count > 512)
+            {
+                _processLivenessCache.Clear();
+            }
+            _processLivenessCache[pid] = (alive, now);
+            return alive;
+        }
+
+        private static bool ProbeProcessAlive(int pid)
+        {
+            try
+            {
+                using var proc = Process.GetProcessById(pid);
+                try
+                {
+                    return !proc.HasExited;
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    // Protected/elevated process: Process.HasExited requires higher access; fall back to limited query.
+                    return ProbeProcessAliveViaKernel(pid);
+                }
+                catch (InvalidOperationException)
+                {
+                    return false;
+                }
+            }
+            catch (ArgumentException)
+            {
+                // Process with this PID is not running.
+                return false;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+                return true;
+            }
+        }
+
+        private static bool ProbeProcessAliveViaKernel(int pid)
+        {
+            nint hProcess = Win32Native.OpenProcess(Win32Native.PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
+            if (hProcess != nint.Zero)
+            {
+                Win32Native.CloseHandle(hProcess);
+                return true;
+            }
+
+            int err = Marshal.GetLastWin32Error();
+            if (err == ERROR_INVALID_PARAMETER)
+            {
+                return false;
+            }
+            // ERROR_ACCESS_DENIED or other transient kernel error: never falsely prune a live protected process.
+            return err == ERROR_ACCESS_DENIED || true;
+        }
 
         private static (string ProcName, string DispName, string? IconPath) ResolveProcessInfo(int pid)
         {
@@ -971,7 +1127,6 @@ namespace QuickAudioSwitcher.Core.Services
             try
             {
                 _globalCts.Cancel();
-                _globalCts.Dispose();
             }
             catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
 
@@ -986,36 +1141,72 @@ namespace QuickAudioSwitcher.Core.Services
             _deviceService.DefaultDeviceChanged -= OnDefaultDeviceChanged;
             _deviceService.DevicesChanged -= OnDevicesChanged;
 
-            // Unregister outside _refreshLock under _managerSwapLock so in-flight OnSessionCreated callbacks cannot deadlock.
-            lock (_managerSwapLock)
+            // Never unregister/release MTA COM RCWs on the STA UI thread or before background tasks finish.
+            if (NeedsMta)
             {
-                IAudioSessionManager2? oldManager;
+                _ = Task.Run(TeardownComOnMta);
+            }
+            else
+            {
+                TeardownComOnMta();
+            }
+        }
+
+        private void TeardownComOnMta()
+        {
+            try
+            {
+                var bgTasks = new List<Task>(3) { _bgWriteTask };
+                lock (_initLock)
+                {
+                    if (_initTask != null) bgTasks.Add(_initTask);
+                }
+                lock (_peakLock)
+                {
+                    if (_peakTask != null) bgTasks.Add(_peakTask);
+                }
+
+                if (bgTasks.Count > 0)
+                {
+                    try { Task.WhenAll(bgTasks).Wait(TimeSpan.FromSeconds(2)); }
+                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                }
+
+                // Unregister outside _refreshLock under _managerSwapLock so in-flight OnSessionCreated callbacks cannot deadlock.
+                lock (_managerSwapLock)
+                {
+                    IAudioSessionManager2? oldManager;
+                    lock (_refreshLock)
+                    {
+                        oldManager = _currentSessionManager;
+                        _currentSessionManager = null;
+                    }
+
+                    if (oldManager != null)
+                    {
+                        try { oldManager.UnregisterSessionNotification(this); } catch (Exception swallowedEx7) { DiagnosticLogger.Instance.LogSwallowed(swallowedEx7); }
+                        try { Marshal.ReleaseComObject(oldManager); } catch (Exception releaseEx) { DiagnosticLogger.Instance.LogSwallowed(releaseEx); }
+                    }
+                }
+
                 lock (_refreshLock)
                 {
-                    oldManager = _currentSessionManager;
-                    _currentSessionManager = null;
+                    DisposeActiveGroups();
                 }
 
-                if (oldManager != null)
+                var enumerator = Interlocked.Exchange(ref _deviceEnumerator, null);
+                if (enumerator != null)
                 {
-                    try { oldManager.UnregisterSessionNotification(this); } catch (System.Exception swallowedEx7) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx7); }
-                    try { Marshal.ReleaseComObject(oldManager); } catch (System.Exception releaseEx) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(releaseEx); }
+                    try
+                    {
+                        Marshal.ReleaseComObject(enumerator);
+                    }
+                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
                 }
             }
-
-            lock (_refreshLock)
+            finally
             {
-                DisposeActiveGroups();
-            }
-
-            var enumerator = Interlocked.Exchange(ref _deviceEnumerator, null);
-            if (enumerator != null)
-            {
-                try
-                {
-                    Marshal.ReleaseComObject(enumerator);
-                }
-                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                try { _globalCts.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
             }
         }
 
@@ -1029,6 +1220,20 @@ namespace QuickAudioSwitcher.Core.Services
             public float Volume { get; set; } = 1.0f;
             public bool IsMuted { get; set; }
             public float SmoothedPeak { get; set; }
+            private long _lastActiveAudioUtcTicks;
+            public long LastActiveAudioUtcTicks
+            {
+                get => Interlocked.Read(ref _lastActiveAudioUtcTicks);
+                set => Interlocked.Exchange(ref _lastActiveAudioUtcTicks, value);
+            }
+            public DateTime? LastActiveAudioUtc
+            {
+                get
+                {
+                    long ticks = Interlocked.Read(ref _lastActiveAudioUtcTicks);
+                    return ticks > 0 ? new DateTime(ticks, DateTimeKind.Utc) : null;
+                }
+            }
 
             public object MeterLock { get; } = new();
             public List<ISimpleAudioVolume> Volumes { get; } = [];
@@ -1052,17 +1257,45 @@ namespace QuickAudioSwitcher.Core.Services
                 }
             }
 
-            public void Dispose()
+            private bool _disposed;
+
+            public float ReadMaxPeak()
             {
-                foreach (var c in Controls)
-                {
-                    try { Marshal.ReleaseComObject(c); } catch (System.Exception swallowedEx8) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx8); }
-                }
-                Controls.Clear();
-                Volumes.Clear();
+                float maxRaw = 0.0f;
                 lock (MeterLock)
                 {
+                    if (_disposed) return 0.0f;
+                    foreach (var meter in Meters)
+                    {
+                        try
+                        {
+                            if (meter.GetPeakValue(out float raw) == 0 && raw > maxRaw)
+                            {
+                                maxRaw = raw;
+                            }
+                        }
+                        catch (System.Exception swallowedEx10)
+                        {
+                            QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx10);
+                        }
+                    }
+                }
+                return maxRaw;
+            }
+
+            public void Dispose()
+            {
+                lock (MeterLock)
+                {
+                    if (_disposed) return;
+                    _disposed = true;
                     Meters.Clear();
+                    foreach (var c in Controls)
+                    {
+                        try { Marshal.ReleaseComObject(c); } catch (System.Exception swallowedEx8) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx8); }
+                    }
+                    Controls.Clear();
+                    Volumes.Clear();
                 }
             }
         }

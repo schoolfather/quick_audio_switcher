@@ -4,55 +4,43 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:loc="clr-namespace:QuickAudioSwitcher.Localization"
         Title="{loc:Tr Support_Title}"
-        Width="440" SizeToContent="Height"
+        Width="416" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
         ResizeMode="NoResize"
-        ShowInTaskbar="False">
+        ShowInTaskbar="False"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
 
-    <Border Margin="16" CornerRadius="22" BorderThickness="1" MouseLeftButtonDown="OnDragWindow">
-        <Border.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#F6161B26" Offset="0"/>
-                <GradientStop Color="#FA0C0F17" Offset="0.55"/>
-                <GradientStop Color="#FC080A10" Offset="1"/>
-            </LinearGradientBrush>
-        </Border.Background>
-        <Border.BorderBrush>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#38FFFFFF" Offset="0"/>
-                <GradientStop Color="#1AFFFFFF" Offset="0.45"/>
-                <GradientStop Color="#14FFFFFF" Offset="1"/>
-            </LinearGradientBrush>
-        </Border.BorderBrush>
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Color="#000000" Opacity="0.55"/>
-        </Border.Effect>
+    <!-- macOS 26 Tahoe Liquid Glass Support Dialog (Auto Light & Dark) -->
+    <Border x:Name="WindowShell"
+            Margin="0"
+            CornerRadius="18"
+            BorderThickness="1.25"
+            Background="{DynamicResource LiquidShellBrush}"
+            BorderBrush="{DynamicResource LiquidRimBrush}"
+            MouseLeftButtonDown="OnDragWindow"
+            SnapsToDevicePixels="True">
 
         <Grid>
-            <!-- Top specular rim -->
-            <Border Height="1" VerticalAlignment="Top" Margin="28,0,28,0" IsHitTestVisible="False">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#00FFFFFF" Offset="0"/>
-                        <GradientStop Color="#44FFFFFF" Offset="0.5"/>
-                        <GradientStop Color="#00FFFFFF" Offset="1"/>
-                    </LinearGradientBrush>
-                </Border.Background>
-            </Border>
+            <!-- Non-hit-testable top-edge Liquid Glass curved sheen -->
+            <Border CornerRadius="17" Background="{DynamicResource LiquidSheenBrush}" IsHitTestVisible="False"/>
 
             <!-- Close button -->
             <ui:Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0"
                        Appearance="Transparent" BorderThickness="0" Padding="8"
                        Click="OnCloseClicked" ToolTip="{loc:Tr Paywall_001}">
-                <ui:Button.Icon><ui:SymbolIcon Symbol="Dismiss24" FontSize="15" Foreground="#CBD5E1"/></ui:Button.Icon>
+                <ui:Button.Icon>
+                    <ui:SymbolIcon Symbol="Dismiss24" FontSize="15" Foreground="{DynamicResource MacTextSecondaryBrush}"/>
+                </ui:Button.Icon>
             </ui:Button>
 
-            <StackPanel Margin="28,26,28,22">
+            <StackPanel Margin="26,24,26,22">
                 <!-- Heart Hero Badge -->
-                <Border Width="54" Height="54" CornerRadius="16" HorizontalAlignment="Center" BorderThickness="1" BorderBrush="#44FFFFFF">
+                <Border Width="52" Height="52" CornerRadius="14" HorizontalAlignment="Center"
+                        BorderThickness="1" BorderBrush="{DynamicResource LiquidCardRimBrush}">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                             <GradientStop Color="#F43F5E" Offset="0"/>
@@ -60,38 +48,55 @@
                             <GradientStop Color="#8B5CF6" Offset="1"/>
                         </LinearGradientBrush>
                     </Border.Background>
-                    <Border.Effect>
-                        <DropShadowEffect BlurRadius="18" ShadowDepth="0" Color="#F43F5E" Opacity="0.42"/>
-                    </Border.Effect>
-                    <ui:SymbolIcon Symbol="Heart24" Filled="True" FontSize="26" Foreground="#FFFFFF"/>
+                    <ui:SymbolIcon Symbol="Heart24" Filled="True" FontSize="24" Foreground="#FFFFFF"/>
                 </Border>
 
-                <TextBlock Text="{loc:Tr Support_Title}" FontSize="19" FontWeight="SemiBold" TextAlignment="Center"
-                           Foreground="#F8FAFC" Margin="0,14,0,4"/>
+                <!-- SoundBar brand pill -->
+                <Border CornerRadius="10" Padding="10,2.5" Margin="0,12,0,0" HorizontalAlignment="Center"
+                        Background="{DynamicResource LiquidPillBrush}"
+                        BorderBrush="{DynamicResource LiquidCardRimBrush}"
+                        BorderThickness="1">
+                    <TextBlock Text="SoundBar" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{DynamicResource MacAccentBrush}"/>
+                </Border>
+
+                <TextBlock Text="{loc:Tr Support_Title}" FontSize="18.5" FontWeight="SemiBold" TextAlignment="Center"
+                           Foreground="{DynamicResource MacTextPrimaryBrush}" Margin="0,8,0,4"/>
                 <TextBlock Text="{loc:Tr Support_Subtitle}" FontSize="12.5" TextAlignment="Center"
-                           TextWrapping="Wrap" Foreground="#94A3B8"/>
+                           TextWrapping="Wrap" Foreground="{DynamicResource MacTextSecondaryBrush}"/>
 
                 <!-- Primary: Rate on Microsoft Store -->
-                <ui:Button Appearance="Primary" HorizontalAlignment="Stretch" Height="42" Margin="0,18,0,0"
-                           CornerRadius="12" Click="OnRateStoreClicked">
+                <ui:Button Appearance="Primary" HorizontalAlignment="Stretch" Height="40" Margin="0,18,0,0"
+                           CornerRadius="10" Click="OnRateStoreClicked">
                     <ui:Button.Icon><ui:SymbolIcon Symbol="Star24" Filled="True" FontSize="16" Foreground="#FBBF24"/></ui:Button.Icon>
                     <TextBlock Text="{loc:Tr Support_RateBtn}" FontSize="13.5" FontWeight="SemiBold"/>
                 </ui:Button>
 
                 <!-- Secondary: Upgrade to Pro (hidden when already Pro) -->
                 <ui:Button x:Name="BtnUpgradePro" Appearance="Secondary" HorizontalAlignment="Stretch" Height="38" Margin="0,8,0,0"
-                           CornerRadius="12" Background="#12FFFFFF" BorderBrush="#24FFFFFF" Foreground="#E2E8F0"
+                           CornerRadius="10"
+                           Background="{DynamicResource LiquidCardBrush}"
+                           BorderBrush="{DynamicResource LiquidCardRimBrush}"
+                           Foreground="{DynamicResource MacTextPrimaryBrush}"
                            Click="OnUpgradeProClicked">
-                    <ui:Button.Icon><ui:SymbolIcon Symbol="Sparkle24" Filled="True" FontSize="15" Foreground="#60A5FA"/></ui:Button.Icon>
+                    <ui:Button.Icon>
+                        <ui:SymbolIcon Symbol="Sparkle24" Filled="True" FontSize="15" Foreground="{DynamicResource MacAccentBrush}"/>
+                    </ui:Button.Icon>
                     <TextBlock Text="{loc:Tr Support_UpgradeProBtn}" FontSize="13"/>
                 </ui:Button>
 
                 <!-- Microsoft Store Policy Compliant Note -->
-                <Border CornerRadius="10" Padding="12,9" Margin="0,14,0,0"
-                        Background="#0AFFFFFF" BorderBrush="#18FFFFFF" BorderThickness="1">
+                <Border CornerRadius="12" Padding="12,9" Margin="0,14,0,0"
+                        Background="{DynamicResource LiquidCardBrush}"
+                        BorderBrush="{DynamicResource LiquidCardRimBrush}"
+                        BorderThickness="1">
                     <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="Info24" FontSize="14" Foreground="#64748B" Margin="0,1,8,0" VerticalAlignment="Top"/>
-                        <TextBlock Text="{loc:Tr Support_Disclaimer}" FontSize="11" Foreground="#7C8BA1" TextWrapping="Wrap"/>
+                        <ui:SymbolIcon Symbol="Info24" FontSize="14"
+                                       Foreground="{DynamicResource MacTextSecondaryBrush}"
+                                       Margin="0,1,8,0" VerticalAlignment="Top"/>
+                        <TextBlock Text="{loc:Tr Support_Disclaimer}" FontSize="11"
+                                   Foreground="{DynamicResource MacTextSecondaryBrush}"
+                                   TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
             </StackPanel>

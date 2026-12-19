@@ -175,6 +175,14 @@ namespace QuickAudioSwitcher.Views.Controls
             {
                 Loc.Instance.LanguageChanged -= OnAppearanceChanged;
                 QuickAudioSwitcher.Services.ThemeManager.ThemeChanged -= OnThemeChanged;
+                if (IsRecording)
+                {
+                    CancelRecording();
+                }
+                else
+                {
+                    UpdateGlobalRecordingState(this, false);
+                }
             };
             MouseEnter += (s, e) => OnHoverStateChanged(true);
             MouseLeave += (s, e) => OnHoverStateChanged(false);
@@ -216,10 +224,47 @@ namespace QuickAudioSwitcher.Views.Controls
             }
         }
 
+        /// <summary>
+        /// Notifies the host (GlobalHotkeyService) whenever the aggregate recording state transitions
+        /// between 0 active recorders and &gt;=1 active recorders so global hotkey execution is suspended
+        /// throughout recording (including focus handoff between two recorders and Unloaded cleanup).
+        /// </summary>
+        public static event Action<bool>? AnyRecordingStateChanged;
+
+        private static readonly HashSet<HotKeyRecorderControl> _activeRecorders = new();
+        private static readonly object _activeRecordersLock = new();
+
+        public static bool IsAnyRecording
+        {
+            get
+            {
+                lock (_activeRecordersLock) return _activeRecorders.Count > 0;
+            }
+        }
+
+        private static void UpdateGlobalRecordingState(HotKeyRecorderControl control, bool isRecording)
+        {
+            bool? transitionTo = null;
+            lock (_activeRecordersLock)
+            {
+                bool wasAny = _activeRecorders.Count > 0;
+                if (isRecording) _activeRecorders.Add(control);
+                else _activeRecorders.Remove(control);
+                bool isAny = _activeRecorders.Count > 0;
+                if (wasAny != isAny) transitionTo = isAny;
+            }
+
+            if (transitionTo.HasValue)
+            {
+                AnyRecordingStateChanged?.Invoke(transitionTo.Value);
+            }
+        }
+
         private static void OnIsRecordingChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             if (d is HotKeyRecorderControl c)
             {
+                UpdateGlobalRecordingState(c, c.IsRecording);
                 if (c.IsRecording)
                 {
                     c.Focus();

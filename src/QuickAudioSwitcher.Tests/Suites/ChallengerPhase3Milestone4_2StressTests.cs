@@ -819,7 +819,7 @@ namespace QuickAudioSwitcher.Tests.Suites
 
             Assert.IsTrue(process.HasExited, "Process should have exited");
             Assert.AreEqual(0, process.ExitCode, "Version command should exit with code 0");
-            Assert.IsTrue(output.Contains("Quick Audio Switcher"), "Output should contain application name");
+            Assert.IsTrue(output.Contains("SoundBar Beta"), "Output should contain application name");
             Assert.IsTrue(sw.ElapsedMilliseconds < 500, $"Live process turnaround (including full OS process creation, CoreCLR runtime boot, and WPF initialization) must be < 500ms. Actual: {sw.ElapsedMilliseconds}ms");
         }
 

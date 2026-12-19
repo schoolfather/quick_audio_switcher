@@ -16,11 +16,9 @@ public class MockInputHookService : IInputHookService, IGlobalHotkeyService
     public event EventHandler? CycleCaptureShortcutTriggered;
     public event EventHandler? MicMuteShortcutTriggered;
     public event EventHandler? SwapPlaybackShortcutTriggered;
-    public event EventHandler? FocusModeShortcutTriggered;
-    public event EventHandler? CommandPaletteShortcutTriggered;
-    public event EventHandler? RadialWheelShortcutTriggered;
-    public event EventHandler? IslandSwitchShortcutTriggered;
     public void RaiseSwapPlayback() => SwapPlaybackShortcutTriggered?.Invoke(this, EventArgs.Empty);
+    public event EventHandler? CycleForegroundAppOutputShortcutTriggered;
+    public void RaiseCycleForegroundAppOutputShortcut() => CycleForegroundAppOutputShortcutTriggered?.Invoke(this, EventArgs.Empty);
     public event EventHandler<(int ProcessId, int DeltaWheels)>? ActiveWindowScrollTriggered;
 
     public Dictionary<string, bool> MockRegisteredHotkeys { get; } = new(StringComparer.OrdinalIgnoreCase)
@@ -83,6 +81,9 @@ public class MockInputHookService : IInputHookService, IGlobalHotkeyService
                 break;
             case GlobalHotkeyService.HOTKEY_MIC_MUTE_ID:
                 RaiseMicMuteShortcut();
+                break;
+            case GlobalHotkeyService.HOTKEY_CYCLE_FOREGROUND_OUTPUT_ID:
+                RaiseCycleForegroundAppOutputShortcut();
                 break;
         }
     }

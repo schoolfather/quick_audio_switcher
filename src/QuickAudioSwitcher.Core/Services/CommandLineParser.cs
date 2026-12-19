@@ -504,7 +504,7 @@ namespace QuickAudioSwitcher.Core.Services
 
             return command switch
             {
-                "switch" => @"Quick Audio Switcher - Switch Command Usage:
+                "switch" => @"SoundBar Beta - Switch Command Usage:
   QuickAudioSwitcher.exe switch --device <DeviceNameOrId>   (or -d)
   QuickAudioSwitcher.exe switch --profile <ProfileName>     (or -p)
 
@@ -514,7 +514,7 @@ Examples:
   QuickAudioSwitcher.exe switch --profile ""Gaming""
   QuickAudioSwitcher.exe switch -p ""Work""",
 
-                "mute" => @"Quick Audio Switcher - Mute Command Usage:
+                "mute" => @"SoundBar Beta - Mute Command Usage:
   QuickAudioSwitcher.exe mute --mic [toggle|on|off]
   QuickAudioSwitcher.exe mute toggle | on | off
 
@@ -523,7 +523,7 @@ Examples:
   QuickAudioSwitcher.exe mute --mic on
   QuickAudioSwitcher.exe mute --mic off",
 
-                "volume" => @"Quick Audio Switcher - Volume Command Usage:
+                "volume" => @"SoundBar Beta - Volume Command Usage:
   QuickAudioSwitcher.exe volume --app <AppName> --step <+/-N>   (or -a, -s)
   QuickAudioSwitcher.exe volume --app <AppName> --level <0-100> (or -a, -l)
 
@@ -532,7 +532,7 @@ Examples:
   QuickAudioSwitcher.exe volume --app ""Spotify"" --step -10
   QuickAudioSwitcher.exe volume --app ""Spotify"" --level 50",
 
-                _ => @"Quick Audio Switcher (QAS) Command Line & URI Interface:
+                _ => @"SoundBar Beta (QAS) Command Line & URI Interface:
 
 Usage:
   QuickAudioSwitcher.exe <command> [options]
@@ -566,7 +566,7 @@ URI Scheme:
 
         public string GetVersionText()
         {
-            return $"{AppInfo.ProductName} v{AppInfo.Version}";
+            return $"SoundBar Beta v{AppInfo.Version}";
         }
 
         private static string[] TokenizeCommandLine(string commandLine)

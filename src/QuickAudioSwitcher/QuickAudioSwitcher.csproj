@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <StartupObject>QuickAudioSwitcher.Program</StartupObject>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -13,7 +14,7 @@
     <Platforms>x64;AnyCPU</Platforms>
 
     <!-- Version/Company/Copyright come from Directory.Build.props -->
-    <Description>Keyboard-first audio controller and per-app volume manager for Windows 10/11</Description>
+    <Description>SoundBar — macOS-inspired audio switcher and per-app volume mixer for Windows 10/11</Description>
 
     <!-- MSIX Packaging -->
     <EnableMsixTooling>true</EnableMsixTooling>
@@ -30,7 +31,7 @@
     <!-- Self-contained is set at publish time by build/package.ps1 (the Tests project references this exe,
          so it cannot be self-contained at build time). Never ship a framework-dependent MSIX. -->
     <!-- Only ship framework satellite resources for languages the app supports -->
-    <SatelliteResourceLanguages>en;vi</SatelliteResourceLanguages>
+    <SatelliteResourceLanguages>en;vi;de;pt-BR</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
@@ -60,6 +61,9 @@
     <PublishReadyToRunExclude Include="System.Private.DataContractSerialization.dll" />
     <PublishReadyToRunExclude Include="System.Net.Http.dll" />
     <PublishReadyToRunExclude Include="System.Net.Quic.dll" />
+    <PublishReadyToRunExclude Include="System.Linq.Expressions.dll" />
+    <PublishReadyToRunExclude Include="System.Security.Cryptography.dll" />
+    <PublishReadyToRunExclude Include="ReachFramework.dll" />
   </ItemGroup>
 
   <!-- Step A: Strip unused WinForms/VB/diagnostic runtime files from self-contained publish.

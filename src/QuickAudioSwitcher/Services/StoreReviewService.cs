@@ -19,8 +19,10 @@ namespace QuickAudioSwitcher.Services
     }
 
     /// <summary>
-    /// Asks for a Store rating at most once, either via the 5-switch Dynamic Island prompt
-    /// (<see cref="RequestReviewNowAsync"/>) or the legacy action threshold.
+    /// Asks for a Store rating via the native Rate &amp; Review dialog (<see cref="RequestReviewNowAsync"/>)
+    /// once the user has switched devices at least <see cref="DeviceSwitchesThreshold"/> times (or completed
+    /// the Flyout tour), used the app on at least <see cref="MinDistinctUsageDays"/> distinct day(s), and had
+    /// no crash in the previous session, respecting a <see cref="ReviewCooldownDays"/>-day cooldown.
     ///
     /// Uses the system Rate &amp; Review dialog (StoreContext.RequestRateAndReviewAppAsync): it is localized by
     /// Windows, neutral (no "please give 5 stars", which Store policy treats as rating manipulation), and
@@ -29,14 +31,14 @@ namespace QuickAudioSwitcher.Services
     public class StoreReviewService : IStoreReviewService
     {
         public const string ProductId = StoreConstants.ProductId;
-        public const int DeviceSwitchesThreshold = 5;
-        public const int MinDistinctUsageDays = 2;
+        public const int DeviceSwitchesThreshold = 3;
+        public const int MinDistinctUsageDays = 1;
         public const int ReviewCooldownDays = 60;
         public const int ActionsThreshold = 30;
         public static readonly TimeSpan MinimumUsage = TimeSpan.FromDays(3);
 
         /// <summary>
-        /// Strict Prompt 3 eligibility check for requesting a native Microsoft Store rating dialog.
+        /// Eligibility check for requesting a native Microsoft Store rating dialog.
         /// Pure and deterministic for unit testing.
         /// </summary>
         public static bool ShouldRequestReview(AppSettings settings, bool isFullscreen, bool isNotchExpanded, DateTime utcNow)
@@ -46,7 +48,7 @@ namespace QuickAudioSwitcher.Services
 
             var general = settings.General;
             if (general.LastSessionCrashed) return false;
-            if (general.DeviceSwitchCount < DeviceSwitchesThreshold) return false;
+            if (general.DeviceSwitchCount < DeviceSwitchesThreshold && !general.HasCompletedFlyoutTour) return false;
             if ((general.DistinctUsageDays?.Count ?? 0) < MinDistinctUsageDays) return false;
 
             if (general.LastReviewPromptUtc.HasValue &&

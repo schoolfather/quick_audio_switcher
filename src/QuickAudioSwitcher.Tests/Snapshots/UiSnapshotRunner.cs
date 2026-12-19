@@ -9,6 +9,7 @@ using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
 using QuickAudioSwitcher.Localization;
+using QuickAudioSwitcher.Services;
 using QuickAudioSwitcher.Tests.Mocks;
 using QuickAudioSwitcher.ViewModels;
 using QuickAudioSwitcher.Views;
@@ -62,29 +63,21 @@ namespace QuickAudioSwitcher.Tests.Snapshots
             var targets = new Dictionary<string, Func<Window>>(StringComparer.OrdinalIgnoreCase)
             {
                 ["flyout"] = CreateFlyout,
+                ["flyout-apps"] = CreateFlyoutApps,
+                ["flyout-focus"] = CreateFlyoutFocus,
+                ["bt-popup"] = CreateBtPopup,
+                ["mini-pill"] = CreateMiniPill,
                 ["settings"] = () => CreateSettings(SettingsTab.General),
                 ["settings-hotkeys"] = () => CreateSettings(SettingsTab.Hotkeys),
-                ["settings-devices"] = () => CreateSettings(SettingsTab.Devices),
-                ["settings-profiles"] = () => CreateSettings(SettingsTab.ProfilesAndRules),
-                ["profile-editor"] = () => CreateSettings(SettingsTab.ProfilesAndRules, w => w.ViewModel.ProfilesAndRulesTab.EditProfileCommand.Execute("p_game")),
-                ["rule-editor"] = () => CreateSettings(SettingsTab.ProfilesAndRules, w => w.ViewModel.ProfilesAndRulesTab.EditRuleCommand.Execute("r1")),
-                ["rule-editor-time"] = () => CreateSettings(SettingsTab.ProfilesAndRules, w => w.ViewModel.ProfilesAndRulesTab.EditRuleCommand.Execute("r3")),
+                ["settings-audio"] = () => CreateSettings(SettingsTab.AudioRouting),
+                ["settings-automation"] = () => CreateSettings(SettingsTab.Automation),
+                ["profile-editor"] = () => CreateSettings(SettingsTab.Automation, w => w.ViewModel.ProfilesAndRulesTab.EditProfileCommand.Execute("p_game")),
+                ["rule-editor"] = () => CreateSettings(SettingsTab.Automation, w => w.ViewModel.ProfilesAndRulesTab.EditRuleCommand.Execute("r1")),
+                ["rule-editor-time"] = () => CreateSettings(SettingsTab.Automation, w => w.ViewModel.ProfilesAndRulesTab.EditRuleCommand.Execute("r3")),
                 ["paywall"] = () => new PaywallWindow(new MockLicenseService(LicenseStatus.Free)),
                 ["onboarding-1"] = () => CreateOnboarding(1),
                 ["onboarding-2"] = () => CreateOnboarding(2),
                 ["onboarding-3"] = () => CreateOnboarding(3),
-                ["palette"] = () =>
-                {
-                    var L = QuickAudioSwitcher.Localization.Loc.Instance;
-                    var vm = new CommandPaletteViewModel(
-                    [
-                        new CommandPaletteItem(QuickAudioSwitcher.Localization.Loc.Format("Palette_OutputTo", "Speakers (Realtek(R) Audio)"), QuickAudioSwitcher.Localization.Loc.Get("Palette_KindOutput") + " · " + QuickAudioSwitcher.Localization.Loc.Get("Palette_Current"), Wpf.Ui.Controls.SymbolRegular.Speaker224, () => { }),
-                        new CommandPaletteItem(QuickAudioSwitcher.Localization.Loc.Format("Palette_OutputTo", "WH-1000XM5"), QuickAudioSwitcher.Localization.Loc.Get("Palette_KindOutput"), Wpf.Ui.Controls.SymbolRegular.Headphones24, () => { }),
-                        new CommandPaletteItem(QuickAudioSwitcher.Localization.Loc.Format("Palette_Profile", "Gaming"), QuickAudioSwitcher.Localization.Loc.Get("Palette_KindProfile"), Wpf.Ui.Controls.SymbolRegular.Flash24, () => { }),
-                        new CommandPaletteItem(QuickAudioSwitcher.Localization.Loc.Get("Settings_FocusTitle"), QuickAudioSwitcher.Localization.Loc.Get("Palette_KindAction"), Wpf.Ui.Controls.SymbolRegular.SpeakerMute24, () => { }),
-                    ]);
-                    return new CommandPaletteWindow(vm);
-                },
                 ["osd"] = CreateOsd,
                 ["osd-info"] = () =>
                 {
@@ -92,7 +85,6 @@ namespace QuickAudioSwitcher.Tests.Snapshots
                     osd.ShowInfo(QuickAudioSwitcher.Localization.Loc.Get("Osd_Ready"), Wpf.Ui.Controls.SymbolRegular.Headphones24);
                     return osd;
                 },
-                ["micpill"] = CreateMicPill,
                 ["dialog-volume"] = () => new NoticeDialog(new DialogOptions
                 {
                     Title = Loc.Get("VolMem_NoticeTitle"), Message = Loc.Get("VolMem_NoticeText"),
@@ -115,28 +107,6 @@ namespace QuickAudioSwitcher.Tests.Snapshots
                     Title = Loc.Get("SettingsWin_UnsavedTitle"), Message = Loc.Get("SettingsWin_UnsavedPrompt"),
                     Buttons = System.Windows.MessageBoxButton.YesNoCancel, Image = System.Windows.MessageBoxImage.Question,
                 }),
-                ["island-volume"] = () => CreateIsland(i => i.ShowVolume("Speakers", 62, false)),
-                ["island-device"] = () => CreateIsland(i => i.ShowDeviceSwitch("WH-1000XM5", true)),
-                ["island-mic"] = () => CreateIsland(i => i.ShowMicMute(true)),
-                ["island-compact"] = () => CreateIsland(null, playing: true),
-                ["island-media"] = () => CreateIsland(i => i.ExpandMedia(), playing: true),
-                ["island-mic"] = () => CreateIsland(null, micApp: "zoom.exe"),
-                ["island-compact-mic"] = () => CreateIsland(null, playing: true, micApp: "zoom.exe"),
-                ["island-battery"] = () => CreateIsland(i => i.ShowDeviceSwitch("WH-1000XM5", true, 80)),
-                ["island-rest-minimal"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); }, style: "minimal"),
-                ["island-compact-minimal"] = () => CreateIsland(null, playing: true, style: "minimal"),
-                ["island-panel-minimal"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, style: "minimal"),
-                ["island-controls-minimal"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, playing: true, style: "minimal", tab: "Controls"),
-                ["island-controls"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, playing: true, style: "glass", tab: "Controls"),
-                ["island-calendar-minimal"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, playing: true, style: "minimal", tab: "Calendar"),
-                ["island-calendar"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, playing: true, style: "glass", tab: "Calendar"),
-                ["island-music-minimal"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, playing: true, style: "minimal", tab: "Media"),
-                ["island-music"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }, playing: true, style: "glass", tab: "Media"),
-                ["island-rest"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); }),
-                ["island-peek"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPeek(); }),
-                ["island-panel"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.Refresh(); i.ExpandPanel(); }),
-                ["radial"] = () => { var w = new RadialWheelWindow(0x52, a => Loc.Get(a switch { RadialAction.Headphones => "Radial_Headphones", RadialAction.Speakers => "Radial_Speakers", RadialAction.MicMute => "Radial_MicMute", _ => "Radial_AppDown" })); w.PreviewHover(RadialAction.Headphones); return w; },
-                ["island-plug"] = () => CreateIsland(i => { i.AttachDeviceService(CreateDevices()); i.ShowPlugged("AirPods Pro", "{ap}", EDataFlow.eRender); }),
             };
             var selected = only?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -207,10 +177,86 @@ namespace QuickAudioSwitcher.Tests.Snapshots
             var devices = CreateDevices();
             var sessions = CreateSessions();
             var settings = new AppSettings();
+            var license = new MockLicenseService(LicenseStatus.ProLifetime);
             var vm = new FlyoutViewModel(devices, sessions, new MockAudioRoutingService(),
-                new MockLicenseService(LicenseStatus.Free), null, settings);
+                license, null, settings);
+            var np = new MockNowPlayingService();
+            np.Set(new NowPlayingInfo("Midnight City", "M83", "Spotify", true, true, true));
+            vm.AttachNowPlaying(np);
             vm.Refresh();
-            return new FlyoutWindow(vm, new MockLicenseService(LicenseStatus.Free), settings);
+            return new FlyoutWindow(vm, license, settings);
+        }
+
+        private static Window CreateFlyoutApps()
+        {
+            var devices = CreateDevices();
+            var sessions = new MockAudioSessionService();
+            sessions.AddSession("spotify", 4100, "Spotify", 0.72f);
+            sessions.AddSession("discord", Environment.ProcessId, "Discord", 0.85f);
+            sessions.AddSession("chrome", 4300, "Google Chrome", 0.45f);
+            sessions.AddSession("valorant", 4400, "VALORANT", 0.90f);
+            sessions.AddSession("obs64", 4500, "OBS Studio", 0.60f);
+            sessions.SetSessionPeakValue("spotify", 0.55f);
+            sessions.SetSessionPeakValue("discord", 0.30f);
+            sessions.SetSessionPeakValue("valorant", 0.75f);
+            var settings = new AppSettings();
+            settings.General.PinnedMixerApps.Add("discord");
+            var license = new MockLicenseService(LicenseStatus.ProLifetime);
+            var focusMixer = new AppFocusMixerService(sessions);
+            var vm = new FlyoutViewModel(devices, sessions, new MockAudioRoutingService(),
+                license, null, settings, appFocusMixer: focusMixer);
+            vm.Refresh();
+            vm.ActiveTabIndex = 1;
+            focusMixer.ToggleFocus("discord", "Discord");
+            vm.RefreshSessions();
+            var win = new FlyoutWindow(vm, license, settings);
+            return win;
+        }
+
+        private static Window CreateFlyoutFocus()
+        {
+            var devices = CreateDevices();
+            var sessions = CreateSessions();
+            var settingsMgr = new SettingsManager(Path.Combine(Path.GetTempPath(), "qas_snap_focus_" + Guid.NewGuid().ToString("N")));
+            var settings = settingsMgr.CurrentSettings;
+            settings.Soundscape.Enabled = true;
+            settings.Soundscape.RainVolume = 0.55;
+            settings.Soundscape.BrownVolume = 0.40;
+            settings.Soundscape.Gamma40HzVolume = 0.25;
+            settings.Soundscape.EnableOscillation = true;
+            settings.Soundscape.TaskHeadline = "Deep Work Sprint";
+            settings.HearingSafety.EnableMaxVolumeCap = true;
+            settings.HearingSafety.MaxVolumeCapPercent = 85;
+            var license = new MockLicenseService(LicenseStatus.ProLifetime);
+            var vm = new FlyoutViewModel(devices, sessions, new MockAudioRoutingService(),
+                license, null, settings);
+            var soundscape = new AmbientSoundscapeService(settingsMgr, enableAudioOutput: false);
+            var hearing = new HearingSafetyService(devices, settingsMgr, license);
+            var soundboard = new SoundboardService(settingsMgr, devices, soundscapeService: soundscape, licenseService: license, playClipHandler: (_, _) => { }, stopAllHandler: () => { });
+            vm.AttachFocusServices(soundscape, hearing);
+            vm.AttachSoundboardService(soundboard);
+            vm.Refresh();
+            vm.ActiveTabIndex = 2;
+            return new FlyoutWindow(vm, license, settings);
+        }
+
+        private static Window CreateBtPopup()
+        {
+            var settings = new AppSettings();
+            var win = new BluetoothConnectPopupWindow(settings);
+            win.ShowPreview();
+            return win;
+        }
+
+        private static Window CreateMiniPill()
+        {
+            var settings = new AppSettings();
+            settings.DeskVisuals.EnableMiniNowPlayingPill = true;
+            var np = new MockNowPlayingService();
+            np.Set(new NowPlayingInfo("Midnight City", "M83", "Spotify", true, true, true));
+            var win = new MiniNowPlayingPillWindow(settings, np);
+            win.SetEnabled(true);
+            return win;
         }
 
         private static Window CreateSettings(SettingsTab tab, Action<SettingsWindow>? afterOpen = null)
@@ -261,70 +307,11 @@ namespace QuickAudioSwitcher.Tests.Snapshots
             return window;
         }
 
-        private sealed class FakeMicWatcher : QuickAudioSwitcher.Core.Services.IMicrophoneWatcher
-        {
-            public bool IsRunning => true;
-            public bool IsMicActive { get; set; }
-            public IReadOnlyList<string> ActiveMicProcesses { get; set; } = [];
-            public event EventHandler<bool>? MicActiveStateChanged { add { } remove { } }
-            public void Start() { }
-            public void Stop() { }
-            public void Dispose() { }
-        }
-
-        /// <summary>A small gradient "album cover" as PNG bytes.</summary>
-        private static byte[] MakeCoverArt()
-        {
-            var dv = new DrawingVisual();
-            using (var dc = dv.RenderOpen())
-            {
-                var bg = new LinearGradientBrush(Color.FromRgb(0xFF, 0x5E, 0x62), Color.FromRgb(0x6A, 0x11, 0xCB), 45);
-                dc.DrawRectangle(bg, null, new Rect(0, 0, 128, 128));
-                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(150, 255, 255, 255)), null, new Point(64, 64), 34, 34);
-                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0x2B, 0x10, 0x55)), null, new Point(64, 64), 12, 12);
-            }
-            var bmp = new RenderTargetBitmap(128, 128, 96, 96, PixelFormats.Pbgra32);
-            bmp.Render(dv);
-            var enc = new PngBitmapEncoder();
-            enc.Frames.Add(BitmapFrame.Create(bmp));
-            using var ms = new MemoryStream();
-            enc.Save(ms);
-            return ms.ToArray();
-        }
-
-        private static Window CreateIsland(Action<DynamicIslandWindow>? show, bool playing = false, string? micApp = null, string style = "glass", string tab = "Devices")
-        {
-            var settings = new AppSettings();
-            settings.DynamicIsland.Enabled = true;
-            settings.DynamicIsland.VisualStyle = style;
-            settings.DynamicIsland.DefaultExpandedTab = tab;
-            var nowPlaying = new Mocks.MockNowPlayingService();
-            // Set before the window exists so no queued change notification can override the state we pose below.
-            if (playing)
-                nowPlaying.Set(new QuickAudioSwitcher.Services.NowPlayingInfo(
-                    "Blinding Lights", "The Weeknd", "Spotify", true, true, true,
-                    MakeCoverArt(), TimeSpan.FromSeconds(225), TimeSpan.FromSeconds(72), DateTime.UtcNow, true));
-            var mic = micApp == null ? null : new FakeMicWatcher { IsMicActive = true, ActiveMicProcesses = [micApp] };
-            var island = new DynamicIslandWindow(settings, new MockLicenseService(LicenseStatus.ProLifetime), nowPlaying, mic);
-            if (playing || micApp != null) island.Refresh();
-            show?.Invoke(island);
-            return island;
-        }
-
         private static Window CreateOsd()
         {
             var osd = new OsdOverlayWindow(new AppSettings());
             osd.ShowVolume("Spotify", 55, false);
             return osd;
-        }
-
-        private static Window CreateMicPill()
-        {
-            string dir = Path.Combine(Path.GetTempPath(), "qas_snapshot_" + Guid.NewGuid().ToString("N"));
-            var settingsMgr = new SettingsManager(dir);
-            var devices = CreateDevices();
-            var vm = new MicStatusPillViewModel(devices, new MicrophoneWatcher(devices), settingsMgr);
-            return new MicStatusPillWindow(vm);
         }
 
         // ---------- rendering ----------
@@ -338,19 +325,19 @@ namespace QuickAudioSwitcher.Tests.Snapshots
             window.Top = -32000;
             window.Show();
             DoEvents();
-            if (window is DynamicIslandWindow island)
-            {
-                island.SkipAnimations();
-                // A VisualBrush stretches to the bounds of what is drawn; give the transparent canvas a faint fill so the
-                // snapshot keeps the island's real size and position instead of zooming in on the pill.
-                if (island.Content is System.Windows.Controls.Panel canvas)
-                    canvas.Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
-            }
             // Overlays fade in from Opacity 0; snapshot them fully visible.
-            if (window.FindName("RootBorder") is UIElement fading)
+            foreach (var elemName in new[] { "RootBorder", "RootCard", "RootPillBorder" })
             {
-                fading.BeginAnimation(UIElement.OpacityProperty, null);
-                fading.Opacity = 1;
+                if (window.FindName(elemName) is UIElement fading)
+                {
+                    fading.BeginAnimation(UIElement.OpacityProperty, null);
+                    fading.Opacity = 1;
+                }
+            }
+            if (window.FindName("TxtPrice") is System.Windows.Controls.TextBlock txtPrice &&
+                txtPrice.Text.Contains("Loading", StringComparison.OrdinalIgnoreCase))
+            {
+                txtPrice.Text = "$4.99";
             }
             window.UpdateLayout();
 
@@ -363,13 +350,18 @@ namespace QuickAudioSwitcher.Tests.Snapshots
             double scale = double.TryParse(Environment.GetEnvironmentVariable("QAS_SNAPSHOT_SCALE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var envScale) && envScale is >= 1 and <= 4 ? envScale : 1.5;
             var bmp = new RenderTargetBitmap((int)(w * scale), (int)(h * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
 
-            // Paint the window background first (acrylic/mica is not captured by RenderTargetBitmap).
+            // Paint the window background first (acrylic/mica is not captured by RenderTargetBitmap),
+            // except for floating transparent-window shells when QAS_SNAPSHOT_TRANSPARENT=1.
+            bool keepTransparent = string.Equals(Environment.GetEnvironmentVariable("QAS_SNAPSHOT_TRANSPARENT"), "1", StringComparison.Ordinal);
             var dv = new DrawingVisual();
             using (var dc = dv.RenderOpen())
             {
-                var bg = window.Background is SolidColorBrush { Color.A: > 0 } b ? b
-                       : (Application.Current.TryFindResource("ThemeWindowBackground") as Brush ?? Brushes.Black);
-                dc.DrawRectangle(bg, null, new Rect(0, 0, w, h));
+                if (!keepTransparent)
+                {
+                    var bg = window.Background is SolidColorBrush { Color.A: > 0 } b ? b
+                           : (Application.Current.TryFindResource("ThemeWindowBackground") as Brush ?? Brushes.Black);
+                    dc.DrawRectangle(bg, null, new Rect(0, 0, w, h));
+                }
                 dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, w, h));
             }
             bmp.Render(dv);

@@ -3,15 +3,16 @@
   Builds a self-contained MSIX for Quick Audio Switcher.
 
 .DESCRIPTION
-  1. dotnet publish (Release, win-x64, self-contained, ReadyToRun, no PDBs)
-  2. Syncs QuickAudioSwitcher.deps.json with pruned runtime files and verifies all listed assets exist
-  3. Scans src/ and layout/ for forbidden third-party payment links (Store policy 10.8.2)
-  4. Copies Store assets + manifest into a clean layout, stamping version from Directory.Build.props
-  5. Runs QuickAudioSwitcher.exe --smoke-test before packing
-  6. makepri -> resources.pri
-  7. makeappx -> artifacts\QuickAudioSwitcher_<version>_x64.msix (Store)
+  1. dotnet publish (Release, win-x64, self-contained, ReadyToRun; Store mode emits portable PDBs for .appxsym)
+  2. In Store mode, moves all *.pdb out of layout into artifacts\QuickAudioSwitcher_<version>_x64.appxsym
+  3. Syncs QuickAudioSwitcher.deps.json with pruned runtime files and verifies all listed assets exist
+  4. Scans src/ and layout/ for forbidden third-party payment links (Store policy 10.8.2)
+  5. Copies Store assets + manifest into a clean layout, stamping version from Directory.Build.props
+  6. Runs QuickAudioSwitcher.exe --smoke-test before packing
+  7. makepri -> resources.pri
+  8. makeappx -> artifacts\QuickAudioSwitcher_<version>_x64.msix (Store) + .msixupload (containing .msix and .appxsym)
                  or artifacts\QuickAudioSwitcher_<version>_x64_SIDELOAD_DO_NOT_SUBMIT.msix (Sideload)
-  8. Prints top 15 largest files in MSIX and enforces -SizeBudgetMiB
+  9. Prints top 15 largest files in MSIX and enforces -SizeBudgetMiB
 
   The source Package.appxmanifest is never modified.
 
@@ -42,7 +43,7 @@ if ($Mode -eq "Sideload" -and [string]::IsNullOrWhiteSpace($CertThumbprint)) {
 }
 
 # --- Version (single source of truth: QasVersion, fallback Version) ---
-[xml]$props = Get-Content (Join-Path $root "Directory.Build.props") -Raw
+[xml]$props = [System.IO.File]::ReadAllText((Join-Path $root "Directory.Build.props"), [System.Text.Encoding]::UTF8)
 $version = ($props.Project.PropertyGroup | ForEach-Object { $_.QasVersion } | Where-Object { $_ } | Select-Object -First 1)
 if (-not $version) {
     $version = ($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1)
@@ -76,8 +77,13 @@ if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
 New-Item -ItemType Directory -Force $layout | Out-Null
 
 Write-Host "==> dotnet publish (self-contained)" -ForegroundColor Cyan
+if ($Mode -eq "Store") {
+    $debugArgs = @("-p:DebugType=portable", "-p:DebugSymbols=true")
+} else {
+    $debugArgs = @("-p:DebugType=none", "-p:DebugSymbols=false")
+}
 dotnet publish $appProj -c $Configuration -r win-x64 --self-contained true `
-    -p:Platform=x64 -p:PublishReadyToRun=true -p:DebugType=none -p:DebugSymbols=false `
+    -p:Platform=x64 -p:PublishReadyToRun=true @debugArgs `
     -o $layout -nologo
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
 
@@ -85,7 +91,43 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
 if (-not (Test-Path (Join-Path $layout "coreclr.dll")))   { throw "coreclr.dll missing - publish is not self-contained" }
 if (-not (Test-Path (Join-Path $layout "PresentationFramework.dll"))) { throw "WPF runtime missing - publish is not self-contained" }
 if (-not (Test-Path (Join-Path $layout "vi\QuickAudioSwitcher.resources.dll"))) { throw "Vietnamese satellite missing from layout" }
-Get-ChildItem $layout -Filter *.pdb -Recurse | Remove-Item -Force
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$appxsym = $null
+if ($Mode -eq "Store") {
+    $appxsym = Join-Path $artifacts "QuickAudioSwitcher_${packageVersion}_x64.appxsym"
+    if (Test-Path $appxsym) { Remove-Item $appxsym -Force }
+    $pdbFiles = Get-ChildItem $layout -Filter *.pdb -Recurse -File
+    if ($pdbFiles.Count -gt 0) {
+        $symStage = Join-Path $artifacts "appxsym_stage"
+        if (Test-Path $symStage) { Remove-Item $symStage -Recurse -Force }
+        New-Item -ItemType Directory -Force $symStage | Out-Null
+        try {
+            $layoutFull = (Resolve-Path $layout).Path.TrimEnd('\') + '\'
+            foreach ($pdb in $pdbFiles) {
+                $relPath = $pdb.FullName.Substring($layoutFull.Length)
+                $destPath = Join-Path $symStage $relPath
+                $destDir = Split-Path -Parent $destPath
+                if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Force $destDir | Out-Null }
+                Move-Item $pdb.FullName $destPath -Force
+            }
+            [System.IO.Compression.ZipFile]::CreateFromDirectory($symStage, $appxsym)
+            Write-Host "  packed $($pdbFiles.Count) PDB(s) into $appxsym" -ForegroundColor DarkGray
+        } finally {
+            if (Test-Path $symStage) { Remove-Item $symStage -Recurse -Force }
+        }
+    } else {
+        Write-Warning "No PDB files emitted in Store publish; .appxsym was not created."
+        $appxsym = $null
+    }
+} else {
+    Get-ChildItem $layout -Filter *.pdb -Recurse -File | Remove-Item -Force
+}
+
+$remainingPdbs = Get-ChildItem $layout -Filter *.pdb -Recurse -File -ErrorAction SilentlyContinue
+if ($remainingPdbs.Count -gt 0) {
+    throw "Layout still contains $($remainingPdbs.Count) PDB file(s) before packaging."
+}
 
 # --- 2. Sync QuickAudioSwitcher.deps.json with pruned runtime files ---
 $depsPath = Join-Path $layout "QuickAudioSwitcher.deps.json"
@@ -268,7 +310,7 @@ if (Test-Path $pluginArtifact) {
     Copy-Item $pluginArtifact $layout -Force
 }
 
-[xml]$m = Get-Content $manifest -Raw
+[xml]$m = [System.IO.File]::ReadAllText($manifest, [System.Text.Encoding]::UTF8)
 $m.Package.Identity.Version = $packageVersion
 if ($Mode -eq "Sideload") {
     $cert = Get-Item "Cert:\CurrentUser\My\$CertThumbprint" -ErrorAction SilentlyContinue
@@ -320,7 +362,6 @@ if ($Mode -eq "Sideload") {
 }
 
 # --- 10. Report top 15 largest files in MSIX & enforce size budget ---
-Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [System.IO.Compression.ZipFile]::OpenRead($msix)
 try {
     Write-Host "==> Top 15 largest files in MSIX (by compressed size):" -ForegroundColor Cyan
@@ -341,4 +382,26 @@ if ($sizeMiB -gt $SizeBudgetMiB) {
     throw "MSIX size $sizeMiB MiB exceeds budget of $SizeBudgetMiB MiB ($msix)"
 }
 
-Write-Host "SUCCESS: $msix ($sizeMiB MiB / budget $SizeBudgetMiB MiB)" -ForegroundColor Green
+# --- 11. Build .msixupload bundle for Microsoft Store submission ---
+if ($Mode -eq "Store") {
+    $msixUpload = Join-Path $artifacts "QuickAudioSwitcher_${packageVersion}_x64.msixupload"
+    if (Test-Path $msixUpload) { Remove-Item $msixUpload -Force }
+    $uploadStage = Join-Path $artifacts "msixupload_stage"
+    if (Test-Path $uploadStage) { Remove-Item $uploadStage -Recurse -Force }
+    New-Item -ItemType Directory -Force $uploadStage | Out-Null
+    try {
+        Copy-Item $msix (Join-Path $uploadStage (Split-Path -Leaf $msix)) -Force
+        if ($appxsym -and (Test-Path $appxsym)) {
+            Copy-Item $appxsym (Join-Path $uploadStage (Split-Path -Leaf $appxsym)) -Force
+        }
+        [System.IO.Compression.ZipFile]::CreateFromDirectory($uploadStage, $msixUpload)
+    } finally {
+        if (Test-Path $uploadStage) { Remove-Item $uploadStage -Recurse -Force }
+    }
+    $uploadSizeMiB = [math]::Round((Get-Item $msixUpload).Length / 1MB, 2)
+    Write-Host "SUCCESS: $msix ($sizeMiB MiB / budget $SizeBudgetMiB MiB)" -ForegroundColor Green
+    if ($appxsym) { Write-Host "SYMBOLS: $appxsym" -ForegroundColor Green }
+    Write-Host "UPLOAD:  $msixUpload ($uploadSizeMiB MiB)" -ForegroundColor Green
+} else {
+    Write-Host "SUCCESS: $msix ($sizeMiB MiB / budget $SizeBudgetMiB MiB)" -ForegroundColor Green
+}

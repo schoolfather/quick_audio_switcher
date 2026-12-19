@@ -3,6 +3,7 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
 using QuickAudioSwitcher.Services;
@@ -22,43 +23,125 @@ namespace QuickAudioSwitcher.Views
             QuickAudioSwitcher.Themes.ThemeResources.EnsureLoaded(this);
             InitializeComponent();
             _licenseService = licenseService;
+            ApplySafeInitialPriceLabel();
             UpdateTrialUi();
-            Loaded += async (s, e) => await LoadStorePriceAsync();
-
-            MouseDown += (s, e) =>
+            Loaded += async (_, _) =>
             {
-                if (e.ChangedButton == MouseButton.Left)
+                ApplyBackdrop();
+                try
                 {
-                    DragMove();
+                    await LoadStorePriceAsync();
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLogger.Instance.LogError("[Paywall] Loaded price refresh failed", ex);
                 }
             };
+            SizeChanged += (_, _) => ApplyBackdrop();
+            ThemeManager.ThemeChanged += OnThemeChanged;
+            Closed += (_, _) => ThemeManager.ThemeChanged -= OnThemeChanged;
+        }
+
+        private void OnThemeChanged(object? sender, bool isDark)
+        {
+            Dispatcher.BeginInvoke(ApplyBackdrop);
+        }
+
+        private void ApplyBackdrop()
+        {
+            if (!IsLoaded) return;
+
+            bool enableBlur = !WindowBackdropHelper.ShouldReduceTransparency();
+            WindowBackdropHelper.ApplyGlassBackdrop(
+                this,
+                enableBlur,
+                cornerRadiusDip: 20.0,
+                abgrTintColor: WindowBackdropHelper.GetLiquidGlassAcrylicTint(
+                    ThemeManager.IsDarkTheme,
+                    ThemeManager.IsTintedLiquidGlass));
+        }
+
+        private void OnDragWindow(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Left) return;
+
+            var dep = e.OriginalSource as DependencyObject;
+            while (dep != null)
+            {
+                if (dep is System.Windows.Controls.Primitives.ButtonBase)
+                    return;
+                dep = dep is Visual or System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(dep)
+                    : LogicalTreeHelper.GetParent(dep);
+            }
+
+            try { DragMove(); }
+            catch (InvalidOperationException ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+        }
+
+        private static string GetLocOrFallback(string key, string fallback)
+        {
+            string value = Loc.Get(key);
+            return string.Equals(value, key, StringComparison.Ordinal) ? fallback : value;
+        }
+
+        private static string FormatLocOrFallback(string key, string fallbackFormat, params object[] args)
+        {
+            string template = Loc.Get(key);
+            if (string.Equals(template, key, StringComparison.Ordinal))
+            {
+                return string.Format(Loc.Instance.Culture, fallbackFormat, args);
+            }
+            return Loc.Format(key, args);
+        }
+
+        private void ApplySafeInitialPriceLabel()
+        {
+            TxtPrice.Text = GetLocOrFallback("Paywall_PriceLoading", "Loading price...");
+            TxtPrice.FontSize = 13.5;
+            TxtPrice.FontWeight = FontWeights.SemiBold;
+            TxtPrice.SetResourceReference(TextBlock.ForegroundProperty, "MacTextSecondaryBrush");
+            TxtBuyButton.Text = GetLocOrFallback("Pro_UnlockButton", "Unlock Pro");
         }
 
         private void UpdateTrialUi()
         {
-            if (_licenseService == null) return;
+            if (_licenseService == null)
+            {
+                TrialStatusBanner.Visibility = Visibility.Collapsed;
+                return;
+            }
 
             if (_licenseService.IsTrialActive)
             {
-                TxtTrialButton.Text = Loc.Format("Trial_Active", _licenseService.DaysRemainingInTrial);
+                int days = Math.Max(1, _licenseService.TrialDaysRemaining);
+                string daysText = FormatLocOrFallback("Paywall_TrialDaysLeft", "{0} days left in trial", days);
+                TxtTrialStatus.Text = _licenseService.IsReturningBetaTrial
+                    ? $"{GetLocOrFallback("Paywall_BetaThankYouTrial", "14-day Pro Thank-You Trial")} · {daysText}"
+                    : daysText;
+                TrialStatusBanner.Visibility = Visibility.Visible;
+
+                TxtTrialButton.Text = daysText;
                 BtnStartTrial.IsEnabled = false;
-                BtnStartTrial.Opacity = 0.7;
+                BtnStartTrial.Opacity = 0.72;
             }
-            else if (_licenseService.IsTrialExpired || FreeProProgram.IsOver(_licenseService.FreeProEndsUtc, DateTime.UtcNow))
+            else if (_licenseService.IsTrialExpired)
             {
-                TxtTrialButton.Text = Loc.Get("Trial_Expired");
+                TrialStatusBanner.Visibility = Visibility.Collapsed;
+                TxtTrialButton.Text = GetLocOrFallback("Trial_Expired", "Trial ended");
                 BtnStartTrial.IsEnabled = false;
                 BtnStartTrial.Opacity = 0.5;
             }
             else
             {
-                TxtTrialButton.Text = Loc.Get("Paywall_015");
+                TrialStatusBanner.Visibility = Visibility.Collapsed;
+                TxtTrialButton.Text = GetLocOrFallback("Paywall_015", "Start free trial");
                 BtnStartTrial.IsEnabled = true;
                 BtnStartTrial.Opacity = 1.0;
             }
         }
 
-        /// <summary>Shows the real, localized Store price instead of a hardcoded "$3.99".</summary>
+        /// <summary>Loads the live, localized price from the Microsoft Store (no hardcoded price strings).</summary>
         private async System.Threading.Tasks.Task LoadStorePriceAsync()
         {
             if (_licenseService is not StoreLicenseService store) return;
@@ -68,7 +151,10 @@ namespace QuickAudioSwitcher.Views
                 if (!string.IsNullOrWhiteSpace(price))
                 {
                     TxtPrice.Text = price;
-                    TxtBuyButton.Text = TxtBuyButton.Text.Replace("$3.99", price);
+                    TxtPrice.FontSize = 22;
+                    TxtPrice.FontWeight = FontWeights.Bold;
+                    TxtPrice.SetResourceReference(TextBlock.ForegroundProperty, "MacTextPrimaryBrush");
+                    TxtBuyButton.Text = $"{GetLocOrFallback("Pro_UnlockButton", "Unlock Pro")} · {price}";
                 }
             }
             catch (Exception ex)
@@ -107,7 +193,6 @@ namespace QuickAudioSwitcher.Views
 
         private async void OnPurchaseClicked(object sender, RoutedEventArgs e)
         {
-            // Fix UI-09: Re-entrancy guard to prevent parallel Store purchases and 0x803F6107 errors
             if (_isPurchasing) return;
             _isPurchasing = true;
 
@@ -119,7 +204,6 @@ namespace QuickAudioSwitcher.Views
                 PurchaseRequested?.Invoke(this, EventArgs.Empty);
                 if (_licenseService != null)
                 {
-                    // The Store purchase dialog must be owned by this window (desktop apps).
                     if (_licenseService is StoreLicenseService store)
                     {
                         store.SetWindowHandle(StoreWindowInterop.GetHandle(this));
@@ -136,7 +220,6 @@ namespace QuickAudioSwitcher.Views
                     }
                     else if (res.Status == PurchaseStatus.NotAvailable)
                     {
-                        // Not on sale yet: say so in plain words instead of a raw error.
                         AppDialog.Show(
                             Loc.Get("Pro_NotYetAvailable"),
                             Loc.Get("Pro_Title"),
@@ -161,6 +244,10 @@ namespace QuickAudioSwitcher.Views
                         MessageBoxImage.Information);
                 }
             }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[Paywall] OnPurchaseClicked failed", ex);
+            }
             finally
             {
                 _isPurchasing = false;
@@ -170,35 +257,42 @@ namespace QuickAudioSwitcher.Views
 
         private async void OnRestorePurchasesClicked(object sender, RoutedEventArgs e)
         {
-            RestoreRequested?.Invoke(this, EventArgs.Empty);
-            if (_licenseService != null)
+            try
             {
-                bool ok = await _licenseService.RestorePurchasesAsync();
-                if (ok && _licenseService.IsPro)
+                RestoreRequested?.Invoke(this, EventArgs.Empty);
+                if (_licenseService != null)
                 {
-                    AppDialog.Show(
-                        Loc.Get("Pro_RestoreSuccess"),
-                        Loc.Get("Pro_RestoreTitle"),
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information);
-                    Close();
+                    bool ok = await _licenseService.RestorePurchasesAsync();
+                    if (ok && _licenseService.IsPro)
+                    {
+                        AppDialog.Show(
+                            Loc.Get("Pro_RestoreSuccess"),
+                            Loc.Get("Pro_RestoreTitle"),
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                        Close();
+                    }
+                    else
+                    {
+                        AppDialog.Show(
+                            Loc.Get("Pro_RestoreNotFound"),
+                            Loc.Get("Pro_RestoreTitle"),
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                    }
                 }
                 else
                 {
                     AppDialog.Show(
-                        Loc.Get("Pro_RestoreNotFound"),
+                        Loc.Get("Pro_StoreUnavailable"),
                         Loc.Get("Pro_RestoreTitle"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
                 }
             }
-            else
+            catch (Exception ex)
             {
-                AppDialog.Show(
-                    Loc.Get("Pro_StoreUnavailable"),
-                    Loc.Get("Pro_RestoreTitle"),
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                DiagnosticLogger.Instance.LogError("[Paywall] OnRestorePurchasesClicked failed", ex);
             }
         }
     }

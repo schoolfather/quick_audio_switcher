@@ -118,11 +118,45 @@ namespace QuickAudioSwitcher.Core.Services
                         AutoFlush = true
                     };
 
-                    string? line = await reader.ReadLineAsync(token).ConfigureAwait(false);
-                    if (string.IsNullOrWhiteSpace(line))
-                        return;
+                    using var readCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    readCts.CancelAfter(TimeSpan.FromSeconds(5));
 
-                    if (line.Length > 4096)
+                    var sb = new StringBuilder(256);
+                    var charBuf = new char[1024];
+                    bool exceeded = false;
+                    int discarded = 0;
+                    const int maxDiscard = 256 * 1024;
+                    while (true)
+                    {
+                        int read = await reader.ReadAsync(charBuf.AsMemory(0, charBuf.Length), readCts.Token).ConfigureAwait(false);
+                        if (read <= 0) break;
+                        int nl = Array.IndexOf(charBuf, '\n', 0, read);
+                        if (!exceeded)
+                        {
+                            int toAppend = nl >= 0 ? nl : read;
+                            if (sb.Length + toAppend > 4096)
+                            {
+                                exceeded = true;
+                                discarded += read;
+                            }
+                            else
+                            {
+                                sb.Append(charBuf, 0, toAppend);
+                            }
+                        }
+                        else
+                        {
+                            discarded += read;
+                            if (discarded > maxDiscard)
+                            {
+                                // Drop runaway stream without allocating RAM
+                                return;
+                            }
+                        }
+                        if (nl >= 0) break;
+                    }
+
+                    if (exceeded)
                     {
                         var errResp = IpcResponse.Fail("Payload exceeds maximum allowable message size of 4096 bytes.");
                         string errJson = JsonSerializer.Serialize(errResp, JsonOptions);
@@ -130,6 +164,10 @@ namespace QuickAudioSwitcher.Core.Services
                         await writer.FlushAsync().ConfigureAwait(false);
                         return;
                     }
+
+                    string line = sb.ToString().TrimEnd('\r');
+                    if (string.IsNullOrWhiteSpace(line))
+                        return;
 
                     IpcRequest? request;
                     try

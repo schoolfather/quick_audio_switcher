@@ -3,146 +3,178 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:loc="clr-namespace:QuickAudioSwitcher.Localization"
-        Title="Quick Audio Switcher Pro"
-        Width="500" SizeToContent="Height"
+        Title="SoundBar Pro"
+        Width="492" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
         ResizeMode="NoResize"
-        ShowInTaskbar="False">
+        ShowInTaskbar="False"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
 
     <Window.Resources>
-        <Style x:Key="BenefitTitle" TargetType="TextBlock">
+        <Style x:Key="PillarTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextPrimary}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MacTextPrimaryBrush}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
-        <Style x:Key="BenefitDesc" TargetType="TextBlock">
+        <Style x:Key="PillarDesc" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource ThemeTextSecondary}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MacTextSecondaryBrush}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Margin" Value="0,1,0,0"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
         </Style>
-        <Style x:Key="BenefitIconBadge" TargetType="Border">
-            <Setter Property="Width" Value="30"/>
-            <Setter Property="Height" Value="30"/>
+        <Style x:Key="PillarIconBadge" TargetType="Border">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
             <Setter Property="CornerRadius" Value="9"/>
-            <Setter Property="Background" Value="#1C38BDF8"/>
-            <Setter Property="BorderBrush" Value="#2A38BDF8"/>
+            <Setter Property="Background" Value="{DynamicResource LiquidPillBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LiquidCardRimBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Margin" Value="0,1,12,0"/>
             <Setter Property="VerticalAlignment" Value="Top"/>
         </Style>
+        <Style x:Key="PillarDivider" TargetType="Border">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource MacDividerBrush}"/>
+            <Setter Property="Margin" Value="44,9,0,9"/>
+        </Style>
     </Window.Resources>
 
-    <Border Margin="16" CornerRadius="22" BorderThickness="1"
-            Background="{DynamicResource ThemeWindowBackground}"
-            BorderBrush="{DynamicResource ThemeCardBorder}">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Color="#000000" Opacity="0.55"/>
-        </Border.Effect>
-
+    <!-- macOS 26 Tahoe Liquid Glass Paywall Shell -->
+    <Border x:Name="WindowShell" Margin="0" CornerRadius="20" BorderThickness="1.25"
+            Background="{DynamicResource LiquidShellBrush}"
+            BorderBrush="{DynamicResource LiquidRimBrush}"
+            SnapsToDevicePixels="True"
+            MouseLeftButtonDown="OnDragWindow">
         <Grid>
-            <!-- Top specular rim -->
-            <Border Height="1" VerticalAlignment="Top" Margin="28,0,28,0" IsHitTestVisible="False">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#00FFFFFF" Offset="0"/>
-                        <GradientStop Color="#44FFFFFF" Offset="0.5"/>
-                        <GradientStop Color="#00FFFFFF" Offset="1"/>
-                    </LinearGradientBrush>
-                </Border.Background>
-            </Border>
+            <!-- Non-hit-testable top-edge Liquid Glass curved sheen -->
+            <Border CornerRadius="19" Background="{DynamicResource LiquidSheenBrush}" IsHitTestVisible="False"/>
 
             <!-- Close button -->
             <ui:Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0"
                        Appearance="Transparent" BorderThickness="0" Padding="8"
-                       Foreground="#94A3B8"
                        Click="OnCloseClicked" ToolTip="{loc:Tr Paywall_001}" AutomationProperties.Name="{loc:Tr Paywall_001}">
-                <ui:Button.Icon><ui:SymbolIcon Symbol="Dismiss24" FontSize="15" Foreground="#CBD5E1"/></ui:Button.Icon>
+                <ui:Button.Icon>
+                    <ui:SymbolIcon Symbol="Dismiss24" FontSize="15" Foreground="{DynamicResource MacTextSecondaryBrush}"/>
+                </ui:Button.Icon>
             </ui:Button>
 
-            <StackPanel Margin="28,24,28,22">
+            <StackPanel Margin="26,22,26,20">
                 <!-- Hero -->
-                <Border Width="52" Height="52" CornerRadius="15" HorizontalAlignment="Center" BorderThickness="1" BorderBrush="#44FFFFFF">
-                    <Border.Background>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#38BDF8" Offset="0"/>
-                            <GradientStop Color="#2563EB" Offset="1"/>
-                        </LinearGradientBrush>
-                    </Border.Background>
-                    <Border.Effect>
-                        <DropShadowEffect BlurRadius="18" ShadowDepth="0" Color="#38BDF8" Opacity="0.4"/>
-                    </Border.Effect>
-                    <ui:SymbolIcon Symbol="Premium24" Filled="True" FontSize="27" Foreground="#FFFFFF"/>
+                <Border Width="48" Height="48" CornerRadius="14" HorizontalAlignment="Center"
+                        Background="{DynamicResource LiquidAccentGradientBrush}"
+                        BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
+                    <ui:SymbolIcon Symbol="Premium24" Filled="True" FontSize="24" Foreground="#FFFFFF"/>
                 </Border>
                 <TextBlock Text="{loc:Tr Paywall_002}" FontSize="19" FontWeight="SemiBold" TextAlignment="Center"
-                           TextWrapping="Wrap" Margin="0,12,0,4" Foreground="#F8FAFC"/>
+                           TextWrapping="Wrap" Margin="0,11,0,3"
+                           Foreground="{DynamicResource MacTextPrimaryBrush}"/>
                 <TextBlock Text="{loc:Tr Paywall_003}" FontSize="12.5" TextAlignment="Center"
-                           TextWrapping="Wrap" Foreground="#94A3B8"/>
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource MacTextSecondaryBrush}"/>
 
-                <!-- Scannable Free vs Pro Comparison -->
-                <Border CornerRadius="16" Padding="14,12" Margin="0,16,0,0"
-                        Background="#0BFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="12"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-
-                        <!-- Free Column -->
-                        <Border Grid.Column="0" CornerRadius="12" Padding="12,10"
-                                Background="#08FFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1">
-                            <StackPanel>
-                                <TextBlock Text="{loc:Tr Pro_ComparisonFreeHeader}" FontSize="12.5" FontWeight="Bold"
-                                           Foreground="#CBD5E1" Margin="0,0,0,8"/>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                    <ui:SymbolIcon Symbol="Checkmark16" FontSize="12" Foreground="#4ADE80" Margin="0,2,7,0" VerticalAlignment="Top"/>
-                                    <TextBlock Text="{loc:Tr Pro_FreeItem1}" FontSize="11.5" Foreground="#CBD5E1" TextWrapping="Wrap" Width="155"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                    <ui:SymbolIcon Symbol="Checkmark16" FontSize="12" Foreground="#4ADE80" Margin="0,2,7,0" VerticalAlignment="Top"/>
-                                    <TextBlock Text="{loc:Tr Pro_FreeItem2}" FontSize="11.5" Foreground="#CBD5E1" TextWrapping="Wrap" Width="155"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <ui:SymbolIcon Symbol="Checkmark16" FontSize="12" Foreground="#4ADE80" Margin="0,2,7,0" VerticalAlignment="Top"/>
-                                    <TextBlock Text="{loc:Tr Pro_FreeItem3}" FontSize="11.5" Foreground="#CBD5E1" TextWrapping="Wrap" Width="155"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Pro Column -->
-                        <Border Grid.Column="2" CornerRadius="12" Padding="12,10"
-                                Background="#1438BDF8" BorderBrush="#4438BDF8" BorderThickness="1">
-                            <StackPanel>
-                                <TextBlock Text="{loc:Tr Pro_ComparisonProHeader}" FontSize="12.5" FontWeight="Bold"
-                                           Foreground="#38BDF8" Margin="0,0,0,8"/>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                    <ui:SymbolIcon Symbol="Sparkle16" FontSize="12" Foreground="#38BDF8" Margin="0,2,7,0" VerticalAlignment="Top"/>
-                                    <TextBlock Text="{loc:Tr Pro_ProItem1}" FontSize="11.5" Foreground="#F8FAFC" TextWrapping="Wrap" Width="155"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                    <ui:SymbolIcon Symbol="Sparkle16" FontSize="12" Foreground="#38BDF8" Margin="0,2,7,0" VerticalAlignment="Top"/>
-                                    <TextBlock Text="{loc:Tr Pro_ProItem2}" FontSize="11.5" Foreground="#F8FAFC" TextWrapping="Wrap" Width="155"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <ui:SymbolIcon Symbol="Sparkle16" FontSize="12" Foreground="#38BDF8" Margin="0,2,7,0" VerticalAlignment="Top"/>
-                                    <TextBlock Text="{loc:Tr Pro_ProItem3}" FontSize="11.5" Foreground="#F8FAFC" TextWrapping="Wrap" Width="155"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
+                <!-- Active Trial Status Pill (7d new install / 14d returning Beta Thank-You Trial) -->
+                <Border x:Name="TrialStatusBanner" Visibility="Collapsed" HorizontalAlignment="Center"
+                        CornerRadius="10" Padding="12,5" Margin="0,10,0,0"
+                        Background="{DynamicResource LiquidPillBrush}"
+                        BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:SymbolIcon Symbol="Clock20" FontSize="13" Margin="0,0,6,0"
+                                       Foreground="{DynamicResource MacAccentBrush}"/>
+                        <TextBlock x:Name="TxtTrialStatus" FontSize="11.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource MacTextPrimaryBrush}"/>
+                    </StackPanel>
                 </Border>
 
-                <TextBlock Text="{loc:Tr Paywall_FreeNote}" FontSize="11.5" Foreground="#7C8BA1"
+                <!-- 4 Core Pro Pillars (scannable in 5 seconds) -->
+                <Border CornerRadius="16" Padding="14,12" Margin="0,14,0,0"
+                        Background="{DynamicResource LiquidCardBrush}"
+                        BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
+                    <StackPanel>
+                        <!-- Pillar 1: Per-App Audio Routing -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource PillarIconBadge}">
+                                <ui:SymbolIcon Symbol="Apps24" FontSize="16" Foreground="{DynamicResource MacAccentBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{loc:Tr Paywall_Pillar1Title}" Style="{StaticResource PillarTitle}"/>
+                                <TextBlock Text="{loc:Tr Paywall_Pillar1Desc}" Style="{StaticResource PillarDesc}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Style="{StaticResource PillarDivider}"/>
+
+                        <!-- Pillar 2: Smart Auto-Switch & Profiles -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource PillarIconBadge}">
+                                <ui:SymbolIcon Symbol="Sparkle24" FontSize="16" Foreground="{DynamicResource MacAccentBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{loc:Tr Paywall_Pillar2Title}" Style="{StaticResource PillarTitle}"/>
+                                <TextBlock Text="{loc:Tr Paywall_Pillar2Desc}" Style="{StaticResource PillarDesc}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Style="{StaticResource PillarDivider}"/>
+
+                        <!-- Pillar 3: Game / Chat Mix & Auto-Ducking -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource PillarIconBadge}">
+                                <ui:SymbolIcon Symbol="Games24" FontSize="16" Foreground="{DynamicResource MacAccentBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{loc:Tr Paywall_Pillar3Title}" Style="{StaticResource PillarTitle}"/>
+                                <TextBlock Text="{loc:Tr Paywall_Pillar3Desc}" Style="{StaticResource PillarDesc}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Style="{StaticResource PillarDivider}"/>
+
+                        <!-- Pillar 4: Smart Audio Guard -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource PillarIconBadge}">
+                                <ui:SymbolIcon Symbol="ShieldCheckmark24" FontSize="16" Foreground="{DynamicResource MacAccentBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{loc:Tr Paywall_Pillar4Title}" Style="{StaticResource PillarTitle}"/>
+                                <TextBlock Text="{loc:Tr Paywall_Pillar4Desc}" Style="{StaticResource PillarDesc}"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="{loc:Tr Paywall_FreeNote}" FontSize="11.5"
+                           Foreground="{DynamicResource MacTextTertiaryBrush}"
                            TextAlignment="Center" TextWrapping="Wrap" Margin="6,10,6,0"/>
 
                 <!-- Price Card -->
-                <Border CornerRadius="14" Padding="15,11" Margin="0,12,0,0"
-                        Background="#1438BDF8" BorderBrush="#5238BDF8" BorderThickness="1">
+                <Border CornerRadius="16" Padding="15,11" Margin="0,12,0,0"
+                        Background="{DynamicResource LiquidCardBrush}"
+                        BorderBrush="{DynamicResource LiquidAccentGradientBrush}" BorderThickness="1.25">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -150,18 +182,20 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
                             <WrapPanel Orientation="Horizontal">
-                                <TextBlock Text="{loc:Tr Paywall_011}" Style="{StaticResource BenefitTitle}" FontSize="14"/>
+                                <TextBlock Text="{loc:Tr Paywall_011}" Style="{StaticResource PillarTitle}" FontSize="14"/>
                                 <Border CornerRadius="6" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center"
-                                        Background="#2563EB">
+                                        Background="{DynamicResource LiquidAccentGradientBrush}">
                                     <TextBlock Text="{loc:Tr Paywall_012}" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                                 </Border>
                             </WrapPanel>
-                            <TextBlock Text="{loc:Tr Paywall_013}" FontSize="11.5" Foreground="#CBD5E1" Margin="0,2,0,0"/>
+                            <TextBlock Text="{loc:Tr Paywall_013}" FontSize="11.5"
+                                       Foreground="{DynamicResource MacTextSecondaryBrush}" Margin="0,2,0,0"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <TextBlock x:Name="TxtPrice" Text="$3.99" FontSize="22" FontWeight="Bold" HorizontalAlignment="Right"
-                                       Foreground="#F8FAFC"/>
-                            <TextBlock Text="{loc:Tr Paywall_014}" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right"/>
+                            <TextBlock x:Name="TxtPrice" Text="{loc:Tr Paywall_PriceLoading}" FontSize="13.5" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                       Foreground="{DynamicResource MacTextSecondaryBrush}"/>
+                            <TextBlock Text="{loc:Tr Paywall_014}" FontSize="11"
+                                       Foreground="{DynamicResource MacTextSecondaryBrush}" HorizontalAlignment="Right"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -170,19 +204,22 @@
                 <ui:Button Appearance="Primary" HorizontalAlignment="Stretch" Height="42" Margin="0,14,0,0"
                            CornerRadius="12" Click="OnPurchaseClicked">
                     <ui:Button.Icon><ui:SymbolIcon Symbol="Premium24" FontSize="16"/></ui:Button.Icon>
-                    <TextBlock x:Name="TxtBuyButton" Text="{loc:Tr Paywall_016}" FontSize="14" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="TxtBuyButton" Text="{loc:Tr Pro_UnlockButton}" FontSize="14" FontWeight="SemiBold"/>
                 </ui:Button>
                 <ui:Button x:Name="BtnStartTrial" Appearance="Secondary" HorizontalAlignment="Stretch" Height="36" Margin="0,8,0,0"
-                           CornerRadius="12" Background="#12FFFFFF" BorderBrush="#24FFFFFF" Foreground="#E2E8F0"
-                           Click="OnStartTrialClicked">
+                           CornerRadius="12" Click="OnStartTrialClicked">
                     <TextBlock x:Name="TxtTrialButton" Text="{loc:Tr Paywall_015}" FontSize="13.5"/>
                 </ui:Button>
 
                 <Grid Margin="0,10,0,0">
-                    <ui:HyperlinkButton Content="{loc:Tr Paywall_017}" Padding="4" Foreground="#38BDF8" Click="OnRestorePurchasesClicked"/>
+                    <ui:HyperlinkButton Content="{loc:Tr Paywall_017}" Padding="4"
+                                        Foreground="{DynamicResource MacAccentBrush}"
+                                        Click="OnRestorePurchasesClicked"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <ui:SymbolIcon Symbol="LockClosed24" FontSize="12" Margin="0,0,5,0" Foreground="#64748B"/>
-                        <TextBlock Text="{loc:Tr Paywall_018}" FontSize="11.5" Foreground="#64748B"/>
+                        <ui:SymbolIcon Symbol="LockClosed24" FontSize="12" Margin="0,0,5,0"
+                                       Foreground="{DynamicResource MacTextTertiaryBrush}"/>
+                        <TextBlock Text="{loc:Tr Paywall_018}" FontSize="11.5"
+                                   Foreground="{DynamicResource MacTextTertiaryBrush}"/>
                     </StackPanel>
                 </Grid>
             </StackPanel>

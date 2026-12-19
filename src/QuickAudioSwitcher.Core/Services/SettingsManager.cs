@@ -84,6 +84,7 @@ namespace QuickAudioSwitcher.Core.Services
             }
             var copy = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
             copy.License = new LicenseSettings();
+            copy.LocalApiToken = string.Empty;
             AtomicFile.WriteAllText(path, JsonSerializer.Serialize(copy, JsonOptions));
         }
 

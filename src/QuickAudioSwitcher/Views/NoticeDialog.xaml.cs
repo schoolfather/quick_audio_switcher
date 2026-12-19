@@ -1,4 +1,5 @@
 using QuickAudioSwitcher.Localization;
+using QuickAudioSwitcher.Services;
 using System;
 using System.Windows;
 using System.Windows.Input;
@@ -26,11 +27,12 @@ namespace QuickAudioSwitcher.Views
     }
 
     /// <summary>
-    /// A Fluent dialog in the style of the Pro window, used instead of the plain Windows MessageBox so notices look
+    /// A macOS Sequoia Glassmorphism dialog used instead of the plain Windows MessageBox so notices look
     /// like part of the app in both themes and both languages. Enter = primary button, Esc = the "no / cancel" answer.
     /// </summary>
     public partial class NoticeDialog : Window
     {
+        private readonly DialogOptions _options;
         private readonly MessageBoxResult _primary;
         private readonly MessageBoxResult _secondary;
         private readonly MessageBoxResult _cancel;
@@ -40,10 +42,11 @@ namespace QuickAudioSwitcher.Views
 
         public NoticeDialog(DialogOptions options)
         {
+            _options = options;
             QuickAudioSwitcher.Themes.ThemeResources.EnsureLoaded(this);
             InitializeComponent();
 
-            Title = string.IsNullOrWhiteSpace(options.Title) ? "Quick Audio Switcher" : options.Title;
+            Title = string.IsNullOrWhiteSpace(options.Title) ? "SoundBar Beta" : options.Title;
             TitleText.Text = Title;
             MessageText.Text = options.Message;
             TitleText.Visibility = string.IsNullOrWhiteSpace(options.Title) ? Visibility.Collapsed : Visibility.Visible;
@@ -79,15 +82,46 @@ namespace QuickAudioSwitcher.Views
             }
             Result = _cancel;
 
+            Loaded += (_, _) => ApplyBackdrop();
+            SizeChanged += (_, _) => ApplyBackdrop();
+            ThemeManager.ThemeChanged += OnThemeChanged;
+            Closed += (_, _) => ThemeManager.ThemeChanged -= OnThemeChanged;
+
             // Drag by the card, close with Esc.
             MouseDown += (_, e) =>
             {
-                if (e.ChangedButton == MouseButton.Left && e.OriginalSource is not System.Windows.Controls.Primitives.ButtonBase) DragMove();
+                if (e.ChangedButton == MouseButton.Left && e.OriginalSource is not System.Windows.Controls.Primitives.ButtonBase)
+                {
+                    try { DragMove(); } catch { }
+                }
             };
             PreviewKeyDown += (_, e) =>
             {
                 if (e.Key == Key.Escape) { Result = _cancel; Close(); e.Handled = true; }
             };
+        }
+
+        private void OnThemeChanged(object? sender, bool isDark)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                ApplyBackdrop();
+                ApplyIcon(_options);
+            });
+        }
+
+        private void ApplyBackdrop()
+        {
+            if (!IsLoaded) return;
+
+            bool enableBlur = !WindowBackdropHelper.ShouldReduceTransparency();
+            WindowBackdropHelper.ApplyGlassBackdrop(
+                this,
+                enableBlur,
+                cornerRadiusDip: 18.0,
+                abgrTintColor: WindowBackdropHelper.GetLiquidGlassAcrylicTint(
+                    ThemeManager.IsDarkTheme,
+                    ThemeManager.IsTintedLiquidGlass));
         }
 
         private void ApplyIcon(DialogOptions o)
@@ -96,12 +130,12 @@ namespace QuickAudioSwitcher.Views
             {
                 MessageBoxImage.Error => (SymbolRegular.ErrorCircle24, "SystemFillColorCriticalBrush"),
                 MessageBoxImage.Warning => (SymbolRegular.Warning24, "SystemFillColorCautionBrush"),
-                MessageBoxImage.Question => (SymbolRegular.QuestionCircle24, "AccentFillColorDefaultBrush"),
-                _ => (SymbolRegular.Info24, "AccentFillColorDefaultBrush"),
+                MessageBoxImage.Question => (SymbolRegular.QuestionCircle24, "MacGlassAccentBrush"),
+                _ => (SymbolRegular.Info24, "MacGlassAccentBrush"),
             };
             IconSymbol.Symbol = o.Icon ?? symbol;
 
-            var tone = TryFindResource(toneKey) as SolidColorBrush ?? new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF));
+            var tone = TryFindResource(toneKey) as SolidColorBrush ?? new SolidColorBrush(Color.FromRgb(0x0A, 0x84, 0xFF));
             IconSymbol.Foreground = tone;
             // A soft tint of the same colour behind the icon.
             var tint = new SolidColorBrush(tone.Color) { Opacity = 0.16 };

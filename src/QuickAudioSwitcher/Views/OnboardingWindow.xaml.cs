@@ -12,7 +12,9 @@ using System.Windows.Media;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Core.Services.Ui;
 using QuickAudioSwitcher.Localization;
+using QuickAudioSwitcher.Services;
 using QuickAudioSwitcher.ViewModels;
 using QuickAudioSwitcher.Views.Controls;
 using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
@@ -20,23 +22,26 @@ using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
 namespace QuickAudioSwitcher.Views
 {
     /// <summary>
-    /// Crisp 3-step first-run onboarding:
-    /// (1) Choose favorite Output &amp; Input devices,
-    /// (2) Set/confirm global favorite-cycle hotkey (default Ctrl+Alt+Q) with conflict detection,
-    /// (3) Try expanding the Dynamic Island notch &amp; learn where the bottom-right Flyout lives.
+    /// Crisp 4-step first-run onboarding for SoundBar:
+    /// (1) Welcome + instant Language &amp; Liquid Glass selector,
+    /// (2) Choose favorite Output &amp; Input devices,
+    /// (3) Set/confirm global favorite-cycle hotkey (default Ctrl+Alt+Q) with conflict detection,
+    /// (4) Preview the Control Center Flyout + macOS Pill OSD &amp; launch Interactive Flyout Tour.
     /// Completing or closing it marks onboarding as done.
     /// </summary>
     public partial class OnboardingWindow : Window
     {
-        private const int TotalSteps = 3;
+        private const int TotalSteps = 4;
 
         private readonly SettingsManager _settingsManager;
         private readonly IAudioDeviceService? _deviceService;
         private readonly OnboardingViewModel _vm;
         private int _step = 1;
+        private bool _startTourOnClose;
 
-        public event Action? DemoDynamicIslandRequested;
+        public event Action? DemoFlyoutOsdRequested;
         public event Action? HotkeyChanged;
+        public event Action? StartTourRequested;
 
         public OnboardingWindow(
             SettingsManager settingsManager,
@@ -53,13 +58,93 @@ namespace QuickAudioSwitcher.Views
             _vm = new OnboardingViewModel(_settingsManager, () => HotkeyChanged?.Invoke());
             DataContext = _vm;
 
+            ThemeManager.ThemeChanged += OnThemeChanged;
             Loaded += OnWindowLoaded;
+            SizeChanged += (_, _) => ApplyBackdrop();
+            SyncWelcomeChoices();
             ShowStep(1);
+        }
+
+        private void SyncWelcomeChoices()
+        {
+            var general = _settingsManager.CurrentSettings.General;
+            string lang = general.Language ?? "en-US";
+            bool isVi = lang.StartsWith("vi", StringComparison.OrdinalIgnoreCase);
+            bool isDe = lang.StartsWith("de", StringComparison.OrdinalIgnoreCase);
+            bool isPt = lang.StartsWith("pt", StringComparison.OrdinalIgnoreCase);
+            bool isEn = !isVi && !isDe && !isPt;
+
+            RadLangEn.IsChecked = isEn;
+            RadLangVi.IsChecked = isVi;
+            RadLangDe.IsChecked = isDe;
+            RadLangPtBr.IsChecked = isPt;
+
+            bool isTinted = string.Equals(general.LiquidGlassStyle, "Tinted", StringComparison.OrdinalIgnoreCase);
+            RadGlassTinted.IsChecked = isTinted;
+            RadGlassClear.IsChecked = !isTinted;
+        }
+
+        private void OnLanguageSelected(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement fe || fe.Tag is not string lang) return;
+            var settings = _settingsManager.CurrentSettings;
+            if (!string.Equals(settings.General.Language, lang, StringComparison.OrdinalIgnoreCase))
+            {
+                settings.General.Language = lang;
+                Loc.Instance.SetLanguage(lang);
+                TxtStepCounter.Text = Loc.Format("Onboarding_StepIndicatorFormat", _step, TotalSteps);
+                UiMotionHelper.PlayUiSound(UiSound.Tap, settings);
+                _ = _settingsManager.SaveSettingsAsync(settings);
+            }
+        }
+
+        private void OnLiquidGlassSelected(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement fe || fe.Tag is not string style) return;
+            var settings = _settingsManager.CurrentSettings;
+            if (!string.Equals(settings.General.LiquidGlassStyle, style, StringComparison.OrdinalIgnoreCase))
+            {
+                settings.General.LiquidGlassStyle = style;
+                ThemeManager.ApplyLiquidGlassStyle(style);
+                ApplyBackdrop();
+                _ = _settingsManager.SaveSettingsAsync(settings);
+            }
+        }
+
+        private void OnThemeChanged(object? sender, bool isDark)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                ApplyBackdrop();
+                UpdateStepDots();
+            });
+        }
+
+        private void ApplyBackdrop()
+        {
+            if (!IsLoaded) return;
+
+            bool enableBlur = !WindowBackdropHelper.ShouldReduceTransparency(_settingsManager.CurrentSettings.General);
+            WindowBackdropHelper.ApplyGlassBackdrop(
+                this,
+                enableBlur,
+                cornerRadiusDip: 20.0,
+                abgrTintColor: WindowBackdropHelper.GetLiquidGlassAcrylicTint(
+                    ThemeManager.IsDarkTheme,
+                    ThemeManager.IsTintedLiquidGlass));
         }
 
         private async void OnWindowLoaded(object sender, RoutedEventArgs e)
         {
-            await LoadAudioDevicesAsync();
+            ApplyBackdrop();
+            try
+            {
+                await LoadAudioDevicesAsync();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[Onboarding] OnWindowLoaded failed", ex);
+            }
         }
 
         private async Task LoadAudioDevicesAsync()
@@ -114,36 +199,64 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
-        /// <summary>Jump straight to a step (1..3).</summary>
+        /// <summary>Jump straight to a step (1..4) with directional horizontal slide.</summary>
         public void ShowStep(int step)
         {
+            int previousStep = _step;
             _step = Math.Clamp(step, 1, TotalSteps);
+            bool movingForward = _step >= previousStep;
+
             Step1.Visibility = _step == 1 ? Visibility.Visible : Visibility.Collapsed;
             Step2.Visibility = _step == 2 ? Visibility.Visible : Visibility.Collapsed;
             Step3.Visibility = _step == 3 ? Visibility.Visible : Visibility.Collapsed;
+            Step4.Visibility = _step == 4 ? Visibility.Visible : Visibility.Collapsed;
 
             BtnBack.Visibility = _step == 1 ? Visibility.Hidden : Visibility.Visible;
-            Loc.Bind(BtnNext, ContentProperty, _step == TotalSteps ? "Onboarding_Finish" : "Onboarding_Next");
+            BtnSkipTour.Visibility = _step == TotalSteps ? Visibility.Visible : Visibility.Collapsed;
+            Loc.Bind(BtnNext, ContentProperty, _step == TotalSteps ? "Onboarding_StartTour" : "Onboarding_Next");
             TxtStepCounter.Text = Loc.Format("Onboarding_StepIndicatorFormat", _step, TotalSteps);
 
-            var on = new SolidColorBrush(Color.FromRgb(56, 189, 248));
-            var off = new SolidColorBrush(Color.FromArgb(64, 255, 255, 255));
-            foreach (var (dot, index) in new[] { (Dot1, 1), (Dot2, 2), (Dot3, 3) })
-            {
-                dot.Fill = index == _step ? on : off;
-                dot.Width = index == _step ? 18 : 8;
-            }
+            UpdateStepDots();
 
             if (IsLoaded && StepHost != null)
             {
-                StepHost.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.2, 1.0, TimeSpan.FromMilliseconds(140))
+                UiMotionHelper.PlayUiSound(UiSound.Tap, _settingsManager.CurrentSettings);
+                UiMotionHelper.AnimateFade(
+                    StepHost,
+                    toOpacity: 1.0,
+                    durationMs: 185,
+                    fromOpacity: 0.18,
+                    general: _settingsManager.CurrentSettings.General);
+                UiMotionHelper.AnimateSlideX(
+                    StepSlideTransform,
+                    toX: 0,
+                    durationMs: 220,
+                    fromX: movingForward ? 28.0 : -28.0,
+                    useSpring: true,
+                    general: _settingsManager.CurrentSettings.General);
+            }
+        }
+
+        private void UpdateStepDots()
+        {
+            var on = (TryFindResource("LiquidAccentGradientBrush") as Brush)
+                ?? (TryFindResource("MacAccentBrush") as Brush)
+                ?? new SolidColorBrush(Color.FromRgb(0x0A, 0x84, 0xFF));
+            var off = (TryFindResource("LiquidPillBrush") as Brush)
+                ?? (TryFindResource("MacPillTrackBrush") as Brush)
+                ?? new SolidColorBrush(Color.FromArgb(64, 128, 128, 128));
+            foreach (var (dot, index) in new[] { (Dot1, 1), (Dot2, 2), (Dot3, 3), (Dot4, 4) })
+            {
+                dot.Background = index == _step ? on : off;
+                double targetW = index == _step ? 18 : 8;
+                if (IsLoaded)
                 {
-                    EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
-                });
-                StepSlideTransform.BeginAnimation(TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(140))
+                    UiMotionHelper.AnimateWidth(dot, targetW, durationMs: 200, useSpring: true, general: _settingsManager.CurrentSettings.General);
+                }
+                else
                 {
-                    EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
-                });
+                    dot.Width = targetW;
+                }
             }
         }
 
@@ -181,12 +294,20 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
-        private void OnDemoDynamicIslandClick(object sender, RoutedEventArgs e) =>
-            DemoDynamicIslandRequested?.Invoke();
+        private void OnDemoFlyoutOsdClick(object sender, RoutedEventArgs e) =>
+            DemoFlyoutOsdRequested?.Invoke();
 
         private void OnCloseClicked(object sender, RoutedEventArgs e) => Close();
 
         private void OnBack(object sender, RoutedEventArgs e) => ShowStep(_step - 1);
+
+        private void OnSkipTourClick(object sender, RoutedEventArgs e)
+        {
+            _startTourOnClose = false;
+            var settings = _settingsManager.CurrentSettings;
+            settings.General.HasCompletedFlyoutTour = true;
+            Close();
+        }
 
         private void OnNext(object sender, RoutedEventArgs e)
         {
@@ -196,15 +317,21 @@ namespace QuickAudioSwitcher.Views
                 return;
             }
 
+            _startTourOnClose = true;
             Close();
         }
 
         protected override void OnClosed(EventArgs e)
         {
+            ThemeManager.ThemeChanged -= OnThemeChanged;
             var settings = _settingsManager.CurrentSettings;
             settings.General.HasCompletedOnboarding = true;
             _settingsManager.SaveSettings(settings);
             base.OnClosed(e);
+            if (_startTourOnClose)
+            {
+                StartTourRequested?.Invoke();
+            }
         }
 
         private void OnDragWindow(object sender, MouseButtonEventArgs e)
@@ -293,13 +420,13 @@ namespace QuickAudioSwitcher.Views
                     var h = _settingsManager.CurrentSettings.Hotkeys;
                     var list = new List<HotkeyBinding>();
                     if (h.OpenFlyout != null) list.Add(h.OpenFlyout);
+                    if (h.CycleFavoriteOutputDevices != null) list.Add(h.CycleFavoriteOutputDevices);
                     if (h.CycleInputDevices != null) list.Add(h.CycleInputDevices);
                     if (h.ToggleGlobalMicMute != null) list.Add(h.ToggleGlobalMicMute);
+                    if (h.ToggleMasterMute != null) list.Add(h.ToggleMasterMute);
                     if (h.SwapPreviousPlayback != null) list.Add(h.SwapPreviousPlayback);
-                    if (h.FocusMode != null) list.Add(h.FocusMode);
-                    if (h.CommandPalette != null) list.Add(h.CommandPalette);
-                    if (h.RadialWheel != null) list.Add(h.RadialWheel);
-                    if (h.IslandQuickSwitch != null) list.Add(h.IslandQuickSwitch);
+                    if (h.GameChatPriority != null) list.Add(h.GameChatPriority);
+                    if (h.ToggleSelectedMedia != null) list.Add(h.ToggleSelectedMedia);
                     return list;
                 }
             }
@@ -346,8 +473,8 @@ namespace QuickAudioSwitcher.Views
 
         public sealed class OnboardingDeviceItem : INotifyPropertyChanged
         {
-            private static readonly Brush FavoriteBrush = new SolidColorBrush(Color.FromRgb(251, 191, 36));
-            private static readonly Brush UnfavoriteBrush = new SolidColorBrush(Color.FromRgb(100, 116, 139));
+            private static readonly Brush FavoriteBrush = new SolidColorBrush(Color.FromRgb(0xF5, 0x9E, 0x0B));
+            private static readonly Brush UnfavoriteBrush = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93));
 
             private bool _isFavorite;
 

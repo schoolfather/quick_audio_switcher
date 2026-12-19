@@ -23,16 +23,22 @@ public interface IGlobalHotkeyService : IDisposable
 {
     event EventHandler? FlyoutShortcutTriggered;
     event EventHandler? CyclePlaybackShortcutTriggered;
+    event EventHandler? CycleFavoritePlaybackShortcutTriggered { add { } remove { } }
     event EventHandler? CycleCaptureShortcutTriggered;
     event EventHandler? MicMuteShortcutTriggered;
+    event EventHandler? MasterMuteShortcutTriggered { add { } remove { } }
     event EventHandler? SwapPlaybackShortcutTriggered;
-    event EventHandler? FocusModeShortcutTriggered;
-    event EventHandler? CommandPaletteShortcutTriggered;
-    event EventHandler? RadialWheelShortcutTriggered;
-    event EventHandler? IslandSwitchShortcutTriggered;
     event EventHandler? GameChatPriorityShortcutTriggered { add { } remove { } }
+    event EventHandler? ToggleSelectedMediaShortcutTriggered { add { } remove { } }
+    event EventHandler? CycleForegroundAppOutputShortcutTriggered { add { } remove { } }
+    event EventHandler? FocusActiveAppShortcutTriggered { add { } remove { } }
     event EventHandler<IReadOnlyList<HotkeyStatus>>? HotkeysRebound { add { } remove { } }
     event EventHandler<string>? ProfileHotkeyTriggered { add { } remove { } }
+    event EventHandler<string>? SceneHotkeyTriggered { add { } remove { } }
+    event EventHandler<string>? SoundboardPadHotkeyTriggered { add { } remove { } }
+
+    bool IsRecordingSuspended { get => false; set { } }
+    bool IsProEntitled { get => true; set { } }
 
     IReadOnlyDictionary<string, bool> RegisteredHotkeys { get; }
     IReadOnlyDictionary<string, HotkeyStatus> HotkeyDetails { get; }
@@ -42,6 +48,7 @@ public interface IGlobalHotkeyService : IDisposable
     void UnregisterAll();
     void Rebind(HotkeysSettings settings);
     void Rebind(HotkeysSettings settings, IReadOnlyList<AudioProfile>? profiles) => Rebind(settings);
+    void Rebind(HotkeysSettings settings, IReadOnlyList<AudioProfile>? profiles, IReadOnlyList<AudioSceneItem>? scenes, IReadOnlyList<SoundboardPadItem>? soundboardPads) => Rebind(settings, profiles);
     Task<int> TestRegisterHotkeyAsync(HotkeyBinding binding, CancellationToken ct = default) => Task.FromResult(0);
     void TriggerHotkey(int hotkeyId);
     bool ProcessWindowMessage(nint hwnd, int msg, nint wParam, nint lParam);

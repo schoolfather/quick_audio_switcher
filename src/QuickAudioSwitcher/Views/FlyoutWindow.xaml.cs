@@ -11,6 +11,7 @@ using System.Windows.Threading;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Core.Services.Ui;
 using QuickAudioSwitcher.Services;
 using QuickAudioSwitcher.ViewModels;
 
@@ -52,10 +53,14 @@ namespace QuickAudioSwitcher.Views
             DataContext = ViewModel;
 
             ViewModel.RequestPaywall += OnViewModelRequestPaywall;
+            ViewModel.FloatingLyricsPillToggled += OnViewModelFloatingLyricsPillToggled;
+            ViewModel.MiniNowPlayingPillToggled += OnViewModelMiniNowPlayingPillToggled;
+            ViewModel.EdgeVisualizerToggled += OnViewModelEdgeVisualizerToggled;
+            ThemeManager.ThemeChanged += OnThemeChanged;
 
-            _peakTimer = new DispatcherTimer(DispatcherPriority.Render)
+            _peakTimer = new DispatcherTimer(DispatcherPriority.Background)
             {
-                Interval = TimeSpan.FromMilliseconds(33) // ~30-60 FPS
+                Interval = TimeSpan.FromMilliseconds(50) // 20 FPS, never starves mouse/slider input
             };
             _peakTimer.Tick += OnPeakTimerTick;
 
@@ -68,10 +73,14 @@ namespace QuickAudioSwitcher.Views
             // Note: Deactivated="OnWindowDeactivated" is already wired in FlyoutWindow.xaml; do not double-subscribe.
 
             // The flyout sizes to its content and the app list fills in after it opens, so the first placement can
-            // be too high/low. Re-anchor to the taskbar whenever the size changes so it never spills off screen.
+            // be too high/low. Re-anchor to the taskbar and refresh the rounded DWM Acrylic region whenever the size changes.
             SizeChanged += (_, _) =>
             {
-                if (IsVisible) PositionNextToTaskbar(updateLayout: false);
+                if (IsVisible)
+                {
+                    PositionNextToTaskbar(updateLayout: false);
+                    ApplyDwmBackdrop();
+                }
             };
 
             // While a volume slider is being dragged, device-list refreshes wait (the row must not be rebuilt
@@ -106,6 +115,109 @@ namespace QuickAudioSwitcher.Views
             _routingService = routingService;
         }
 
+        public void AttachNowPlaying(INowPlayingService? nowPlaying) => ViewModel.AttachNowPlaying(nowPlaying);
+
+        public void SetPresentationPrivacyActive(bool isActive) => ViewModel.SetPresentationPrivacyActive(isActive);
+
+        public void AttachProfileManager(IProfileManager? profileManager) => ViewModel.AttachProfileManager(profileManager);
+
+        public void AttachSoundLabServices(
+            ISoundEnhancerService? soundEnhancer,
+            BluetoothStereoGuardService? btGuard = null,
+            PublicSafeModeService? publicSafe = null) =>
+            ViewModel.AttachSoundLabServices(soundEnhancer, btGuard, publicSafe);
+
+        public void AttachSyncedLyrics(SyncedLyricsService? syncedLyrics, Action<bool>? onFloatingLyricsPillToggled = null) =>
+            ViewModel.AttachSyncedLyrics(syncedLyrics, onFloatingLyricsPillToggled);
+
+        public void AttachAppFocusMixer(IAppFocusMixerService? appFocusMixer) =>
+            ViewModel.AttachAppFocusMixer(appFocusMixer);
+
+        public void AttachFocusServices(IAmbientSoundscapeService? soundscape, IHearingSafetyService? hearingSafety = null) =>
+            ViewModel.AttachFocusServices(soundscape, hearingSafety);
+
+        public void AttachSoundboardService(ISoundboardService? soundboard) =>
+            ViewModel.AttachSoundboardService(soundboard);
+
+        public event Action? TourPreviewBluetoothRequested;
+
+        public void StartInteractiveTour()
+        {
+            ViewModel.StartInteractiveTour();
+            SyncTourTabRadioButtons();
+        }
+
+        public void StopInteractiveTour(bool markCompleted = true)
+        {
+            ViewModel.StopInteractiveTour(markCompleted);
+        }
+
+        private void SyncTourTabRadioButtons()
+        {
+            TabFlyoutDevices.IsChecked = ViewModel.ActiveTabIndex == 0;
+            TabFlyoutMixer.IsChecked = ViewModel.ActiveTabIndex == 1;
+            TabFlyoutFocus.IsChecked = ViewModel.ActiveTabIndex == 2;
+            TabFlyoutChatMix.IsChecked = ViewModel.ActiveTabIndex == 3;
+            UpdateTabCapsulePosition(animate: IsLoaded && IsVisible);
+        }
+
+        private void OnSegmentedTabBarSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateTabCapsulePosition(animate: false);
+        }
+
+        private void UpdateTabCapsulePosition(bool animate)
+        {
+            if (_disposed || TabActiveCapsule == null || SegmentedTabBar == null || TabCapsuleTranslate == null)
+                return;
+
+            double innerWidth = SegmentedTabBar.ActualWidth - SegmentedTabBar.Padding.Left - SegmentedTabBar.Padding.Right -
+                                (SegmentedTabBar.BorderThickness.Left + SegmentedTabBar.BorderThickness.Right);
+            if (innerWidth <= 0) return;
+
+            const int tabCount = 4;
+            double tabWidth = innerWidth / tabCount;
+            TabActiveCapsule.Width = Math.Max(1, tabWidth);
+            double targetX = Math.Clamp(ViewModel.ActiveTabIndex, 0, tabCount - 1) * tabWidth;
+
+            if (animate)
+            {
+                UiMotionHelper.AnimateSlideX(
+                    TabCapsuleTranslate,
+                    targetX,
+                    durationMs: 200,
+                    useSpring: true,
+                    general: _settings?.General);
+            }
+            else
+            {
+                TabCapsuleTranslate.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
+                TabCapsuleTranslate.X = targetX;
+            }
+        }
+
+        private void OnTourNextClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.NextTourStep();
+            SyncTourTabRadioButtons();
+        }
+
+        private void OnTourBackClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.PrevTourStep();
+            SyncTourTabRadioButtons();
+        }
+
+        private void OnTourSkipClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.StopInteractiveTour(markCompleted: true);
+        }
+
+        private void OnTourPreviewBluetoothClick(object sender, RoutedEventArgs e)
+        {
+            TourPreviewBluetoothRequested?.Invoke();
+        }
+
         public void ShowPaywall()
         {
             var paywall = new PaywallWindow(_licenseService);
@@ -114,12 +226,47 @@ namespace QuickAudioSwitcher.Views
             paywall.ShowDialog();
         }
 
+        private void OnThemeChanged(object? sender, bool isDark)
+        {
+            if (_disposed) return;
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_disposed) return;
+                ApplyDwmBackdrop();
+                ViewModel.RefreshThemeAdaptiveBrushes();
+            });
+        }
+
         private void ApplyDwmBackdrop()
         {
-            // FlyoutWindow uses AllowsTransparency="True" with a 12px shadow margin and Smoked Liquid Glass
-            // WPF visuals. Applying DWMSBT_TRANSIENTWINDOW (Windows 11 Acrylic) on a layered transparent
-            // window causes Windows to draw an unwanted light-gray 12px frame behind the shadow margin.
-            // Keep pure WPF layered transparency so the rounded glass shell and soft shadow render cleanly.
+            if (_disposed || !IsLoaded) return;
+
+            bool enableBlur = !WindowBackdropHelper.ShouldReduceTransparency(_settings?.General);
+            double w = Math.Max(0, ActualWidth - 20);
+            double h = Math.Max(0, ActualHeight - 20);
+            bool applied = false;
+
+            if (enableBlur && w > 8 && h > 8)
+            {
+                uint tint = WindowBackdropHelper.GetLiquidGlassAcrylicTint(
+                    ThemeManager.IsDarkTheme,
+                    ThemeManager.IsTintedLiquidGlass);
+                applied = WindowBackdropHelper.ApplyGlassBackdropForRect(
+                    this,
+                    new Rect(10, 10, w, h),
+                    enableBlur: true,
+                    cornerRadiusDip: 24.0,
+                    abgrTintColor: tint);
+            }
+            else
+            {
+                WindowBackdropHelper.ApplyGlassBackdrop(this, enableBlur: false);
+            }
+
+            if (ShadowBackdrop != null)
+            {
+                ShadowBackdrop.Visibility = applied ? Visibility.Collapsed : Visibility.Visible;
+            }
         }
 
         /// <summary>Re-anchors the flyout to the active monitor's taskbar work area (H-8 DisplaySettingsChanged / DPI).</summary>
@@ -137,6 +284,7 @@ namespace QuickAudioSwitcher.Views
             if (!_disposed && IsVisible)
             {
                 PositionNextToTaskbar(updateLayout: false);
+                ApplyDwmBackdrop();
             }
         }
 
@@ -164,11 +312,7 @@ namespace QuickAudioSwitcher.Views
                 var taskbar = MonitorPlacementHelper.GetTaskbarEdge(hMonitor);
                 _opensDownward = taskbar.Edge == TaskbarEdge.Top;
 
-                double marginDip = 4;
-                if (taskbar.Edge == TaskbarEdge.Bottom && _settings?.DynamicIsland.TaskbarSpectrumDockEnabled == true)
-                {
-                    marginDip = 36;
-                }
+                double marginDip = 6;
 
                 nint hwnd = new WindowInteropHelper(this).EnsureHandle();
                 if (hwnd != nint.Zero)
@@ -190,19 +334,23 @@ namespace QuickAudioSwitcher.Views
         }
 
         private bool _opensDownward;
+        private int _visibilityTransitionId;
 
-        /// <summary>Short fade + slide from the taskbar edge (Windows 11 flyout feel).</summary>
+        /// <summary>Spring scale + slide + fade from the taskbar edge (macOS 26 Control Center feel).</summary>
         private void PlayOpenAnimation()
         {
-            if (!SystemParameters.ClientAreaAnimation) return; // respect "Animation effects" off
-            var transform = new System.Windows.Media.TranslateTransform(0, _opensDownward ? -12 : 12);
-            Surface.RenderTransform = transform;
-            var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
-            var duration = TimeSpan.FromMilliseconds(160);
-            transform.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
-                new System.Windows.Media.Animation.DoubleAnimation(0, duration) { EasingFunction = ease });
-            Surface.BeginAnimation(OpacityProperty,
-                new System.Windows.Media.Animation.DoubleAnimation(0, 1, duration) { EasingFunction = ease });
+            UiMotionHelper.AnimateScaleAndFade(
+                Surface,
+                fromScale: 0.96,
+                toScale: 1.0,
+                fromOpacity: 0.0,
+                toOpacity: 1.0,
+                fromY: _opensDownward ? -10 : 10,
+                toY: 0,
+                durationMs: 185,
+                useSpring: true,
+                easeIn: false,
+                general: _settings?.General);
         }
 
         public void ToggleVisibility()
@@ -226,6 +374,7 @@ namespace QuickAudioSwitcher.Views
 
         public void ShowFlyout()
         {
+            _visibilityTransitionId++;
             ViewModel.Refresh();
 
             // H-6: Position via MonitorPlacementHelper BEFORE showing to eliminate 1-frame flash.
@@ -237,24 +386,67 @@ namespace QuickAudioSwitcher.Views
             else
             {
                 Visibility = Visibility.Visible;
+                ApplyDwmBackdrop();
             }
+            UpdateTabCapsulePosition(animate: false);
             PlayOpenAnimation();
+            UiMotionHelper.PlayUiSound(UiSound.Expand, _settings);
             Activate();
             Focus();
 
-            ViewModel.StartPeakMonitoring();
-            _peakTimer.Start();
+            bool glowEnabled = (_settings?.General ?? App.Settings?.General)?.EnableFluentAudioGlow ?? true;
+            if (glowEnabled || ViewModel.ShowAlbumArtVisualizer)
+            {
+                ViewModel.StartPeakMonitoring();
+                _peakTimer.Start();
+            }
         }
 
         public void HideFlyout()
         {
-            Visibility = Visibility.Hidden;
+            if (_disposed || Visibility != Visibility.Visible)
+            {
+                return;
+            }
+
             _peakTimer.Stop();
             ViewModel.StopPeakMonitoring();
             ViewModel.ResetSessionSoftTrialGrants();
+            UiMotionHelper.PlayUiSound(UiSound.Collapse, _settings);
+
+            int transitionId = ++_visibilityTransitionId;
+            bool reduce = UiMotionHelper.ShouldReduceMotion(_settings?.General);
+            if (reduce)
+            {
+                Visibility = Visibility.Hidden;
+                return;
+            }
+
+            UiMotionHelper.AnimateScaleAndFade(
+                Surface,
+                fromScale: 1.0,
+                toScale: 0.97,
+                fromOpacity: Surface.Opacity,
+                toOpacity: 0.0,
+                fromY: 0,
+                toY: _opensDownward ? -8 : 8,
+                durationMs: 110,
+                useSpring: false,
+                easeIn: true,
+                general: _settings?.General,
+                completed: () =>
+                {
+                    if (_disposed || transitionId != _visibilityTransitionId) return;
+                    Visibility = Visibility.Hidden;
+                    Surface.Opacity = 1.0;
+                    Surface.RenderTransform = null;
+                });
         }
 
         private void OnViewModelRequestPaywall(object? sender, EventArgs e) => ShowPaywall();
+        private void OnViewModelFloatingLyricsPillToggled(object? sender, bool enabled) => FloatingLyricsPillToggled?.Invoke(this, enabled);
+        private void OnViewModelMiniNowPlayingPillToggled(bool enabled) => MiniNowPlayingPillToggled?.Invoke(enabled);
+        private void OnViewModelEdgeVisualizerToggled(bool enabled) => EdgeVisualizerToggled?.Invoke(enabled);
         private void OnPeakTimerTick(object? sender, EventArgs e) => UpdatePeakMeters();
 
         public void RouteSessionToDevice(string groupKey, string? deviceId)
@@ -283,7 +475,7 @@ namespace QuickAudioSwitcher.Views
             {
                 var gen = _settings?.General ?? App.Settings?.General;
                 bool enabled = gen?.EnableFluentAudioGlow ?? true;
-                if (!enabled)
+                if (!enabled && !ViewModel.ShowNowPlayingVisualizer)
                 {
                     return;
                 }
@@ -298,9 +490,9 @@ namespace QuickAudioSwitcher.Views
                 }
                 else
                 {
-                    if (_peakTimer.Interval != TimeSpan.FromMilliseconds(33))
+                    if (_peakTimer.Interval != TimeSpan.FromMilliseconds(50))
                     {
-                        _peakTimer.Interval = TimeSpan.FromMilliseconds(33);
+                        _peakTimer.Interval = TimeSpan.FromMilliseconds(50);
                     }
                 }
 
@@ -382,6 +574,29 @@ namespace QuickAudioSwitcher.Views
             ViewModel.ResetChatMix();
         }
 
+        private void OnMediaPreviousClick(object sender, RoutedEventArgs e)
+        {
+            _ = ViewModel.PreviousMediaAsync();
+        }
+
+        private void OnMediaPlayPauseClick(object sender, RoutedEventArgs e)
+        {
+            _ = ViewModel.TogglePlayPauseAsync();
+        }
+
+        private void OnMediaNextClick(object sender, RoutedEventArgs e)
+        {
+            _ = ViewModel.NextMediaAsync();
+        }
+
+        private void OnProfilePillClick(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { Tag: string profileId })
+            {
+                ViewModel.ActivateProfile(profileId);
+            }
+        }
+
         // ---- Drag an app onto an output device to route it there (the ComboBox stays for keyboard users) ----
         private const string SessionDragFormat = "QAS.Session";
         private Point _sessionDragOrigin;
@@ -403,7 +618,12 @@ namespace QuickAudioSwitcher.Views
         {
             bool ok = e.Data.GetDataPresent(SessionDragFormat);
             e.Effects = ok ? DragDropEffects.Move : DragDropEffects.None;
-            if (ok && sender is Border b) b.BorderBrush = (System.Windows.Media.Brush)FindResource("AccentFillColorDefaultBrush");
+            if (ok && sender is Border b)
+            {
+                var accent = TryFindResource("MacAccentBrush") as System.Windows.Media.Brush
+                    ?? TryFindResource("AccentFillColorDefaultBrush") as System.Windows.Media.Brush;
+                if (accent != null) b.BorderBrush = accent;
+            }
             e.Handled = true;
         }
 
@@ -467,7 +687,7 @@ namespace QuickAudioSwitcher.Views
 
         private void OnSpatialAudioClick(object sender, RoutedEventArgs e)
         {
-            if (_licenseService != null && !_licenseService.IsPro)
+            if (_licenseService != null && !_licenseService.HasFeatureAccess(ProFeature.AudioStudio))
             {
                 ShowPaywall();
                 return;
@@ -477,6 +697,22 @@ namespace QuickAudioSwitcher.Views
         }
 
         public event EventHandler? OpenSettingsRequested;
+        public event EventHandler? RateOnStoreRequested;
+        public event EventHandler<bool>? FloatingLyricsPillToggled;
+        public event Action<bool>? MiniNowPlayingPillToggled;
+        public event Action<bool>? EdgeVisualizerToggled;
+
+        private void OnRateOnStoreClick(object sender, RoutedEventArgs e)
+        {
+            if (RateOnStoreRequested != null)
+            {
+                RateOnStoreRequested.Invoke(this, EventArgs.Empty);
+            }
+            else
+            {
+                ViewModel.RequestRateOnStore();
+            }
+        }
 
         private void OnSettingsClick(object sender, RoutedEventArgs e)
         {
@@ -507,10 +743,48 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
+        private void OnFlyoutTabDevicesClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.ActiveTabIndex = 0;
+            UpdateTabCapsulePosition(animate: true);
+        }
+
+        private void OnFlyoutTabMixerClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.ActiveTabIndex = 1;
+            UpdateTabCapsulePosition(animate: true);
+        }
+
+        private void OnFlyoutTabFocusClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.ActiveTabIndex = 2;
+            UpdateTabCapsulePosition(animate: true);
+        }
+
+        private void OnFlyoutTabChatMixClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.ActiveTabIndex = 3;
+            UpdateTabCapsulePosition(animate: true);
+        }
+
+        private void OnFlyoutDevicesTabDragEnter(object sender, DragEventArgs e)
+        {
+            // Spring-loaded tab switch when dragging an app row onto the Devices tab
+            TabFlyoutDevices.IsChecked = true;
+            ViewModel.ActiveTabIndex = 0;
+            UpdateTabCapsulePosition(animate: true);
+        }
+
         private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape)
             {
+                if (ViewModel.HasAppSearchQuery && AppsSearchBox != null && AppsSearchBox.IsKeyboardFocusWithin)
+                {
+                    ViewModel.AppSearchQuery = "";
+                    e.Handled = true;
+                    return;
+                }
                 HideFlyout();
                 e.Handled = true;
                 return;
@@ -534,7 +808,7 @@ namespace QuickAudioSwitcher.Views
         {
             bool overTray = IsCursorOverTrayIcon?.Invoke() ?? IsCursorInsideTaskbar();
             _deactivatedOnTrayTimestamp = overTray ? Stopwatch.GetTimestamp() : 0;
-            if (!ViewModel.IsPinned)
+            if (!ViewModel.IsPinned && !ViewModel.IsTourActive)
             {
                 HideFlyout();
             }
@@ -562,7 +836,11 @@ namespace QuickAudioSwitcher.Views
 
             _peakTimer.Stop();
             _peakTimer.Tick -= OnPeakTimerTick;
+            ThemeManager.ThemeChanged -= OnThemeChanged;
             ViewModel.RequestPaywall -= OnViewModelRequestPaywall;
+            ViewModel.FloatingLyricsPillToggled -= OnViewModelFloatingLyricsPillToggled;
+            ViewModel.MiniNowPlayingPillToggled -= OnViewModelMiniNowPlayingPillToggled;
+            ViewModel.EdgeVisualizerToggled -= OnViewModelEdgeVisualizerToggled;
             ViewModel.StopPeakMonitoring();
             ViewModel.Dispose();
         }

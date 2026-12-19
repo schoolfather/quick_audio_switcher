@@ -1,3 +1,4 @@
+using System;
 using QuickAudioSwitcher.Core.Models;
 
 namespace QuickAudioSwitcher.Services
@@ -18,8 +19,9 @@ namespace QuickAudioSwitcher.Services
         void ShowMicMute(bool isMuted);
         void ShowProfileSwitch(AudioProfile profile);
         void ShowChatMix(float balance, int gamePercent, int chatPercent);
+        void ShowLowBatteryAlert(AudioDeviceInfo device, AudioDeviceInfo? fallbackSpeaker, Action? switchAction = null) { }
 
-        /// <summary>General notification (no level bar): app ready, focus mode, updates, errors...</summary>
+        /// <summary>General notification (no level bar): app ready, updates, errors...</summary>
         void ShowInfo(string message, Wpf.Ui.Controls.SymbolRegular icon = Wpf.Ui.Controls.SymbolRegular.Info24);
     }
 }

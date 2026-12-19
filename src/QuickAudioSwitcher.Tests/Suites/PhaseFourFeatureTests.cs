@@ -34,50 +34,6 @@ namespace QuickAudioSwitcher.Tests.Suites
             registry.Add("Test_P4_TimeRule_WindowMath_IncludingMidnight", Test_TimeRule_Window);
             registry.Add("Test_P4_TimeRule_TriggerTypeRoundTrip", Test_TimeRule_TriggerType);
             registry.Add("Test_P4_TimeRule_EngineActivatesAndReverts", Test_TimeRule_Engine);
-            registry.Add("Test_P4_Palette_DiacriticInsensitiveMultiWordFilter", Test_Palette_Filter);
-            registry.Add("Test_P4_Palette_RankingSelectionAndExecute", Test_Palette_Execute);
-        }
-
-        private static CommandPaletteViewModel CreatePalette(Action<string> ran) => new(
-        [
-            new CommandPaletteItem("Phát qua Loa (Realtek)", "Thiết bị phát · loa tai nghe", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => ran("speakers")),
-            new CommandPaletteItem("Play through WH-1000XM5", "Playback device · headphones", Wpf.Ui.Controls.SymbolRegular.Headphones24, () => ran("headphones")),
-            new CommandPaletteItem("Activate profile Gaming", "Audio profile", Wpf.Ui.Controls.SymbolRegular.Flash24, () => ran("gaming")),
-            new CommandPaletteItem("Mute / unmute microphone", "Action", Wpf.Ui.Controls.SymbolRegular.MicOff24, () => ran("mic")),
-        ]);
-
-        private static void Test_Palette_Filter()
-        {
-            var vm = CreatePalette(_ => { });
-            Assert.AreEqual(4, vm.Results.Count, "Empty query shows everything");
-            vm.Query = "loa";
-            Assert.AreEqual(1, vm.Results.Count);
-            Assert.AreEqual("Phát qua Loa (Realtek)", vm.Results[0].Title);
-            vm.Query = "phat qua";  // typed without Vietnamese diacritics
-            Assert.AreEqual(1, vm.Results.Count, "Diacritic-insensitive");
-            vm.Query = "PLAY  wh";   // case + extra spaces, words in any position
-            Assert.AreEqual("Play through WH-1000XM5", vm.Results.Single().Title);
-            vm.Query = "xyz";
-            Assert.IsTrue(vm.HasNoResults);
-            Assert.AreEqual("dang dung", CommandPaletteViewModel.Normalize("Đang  dùng"), "đ → d, marks removed, spaces collapsed");
-        }
-
-        private static void Test_Palette_Execute()
-        {
-            string? ran = null;
-            var vm = CreatePalette(x => ran = x);
-            vm.Query = "mic";
-            Assert.AreEqual("Mute / unmute microphone", vm.SelectedItem?.Title, "First result is preselected");
-            vm.Query = "a";
-            Assert.AreEqual("Activate profile Gaming", vm.Results[0].Title, "Titles starting with the query rank first");
-            vm.MoveSelection(+1);
-            vm.MoveSelection(+100);
-            Assert.AreEqual(vm.Results[^1], vm.SelectedItem, "Selection clamps at the end");
-            vm.Query = "gaming";
-            Assert.IsTrue(vm.ExecuteSelected());
-            Assert.AreEqual("gaming", ran);
-            vm.Query = "nothing-matches";
-            Assert.IsFalse(vm.ExecuteSelected());
         }
 
         private static void Test_TimeRule_Window()

@@ -9,8 +9,6 @@ public interface IInputHookService : IDisposable
     event EventHandler? CycleCaptureShortcutTriggered;
     event EventHandler? MicMuteShortcutTriggered;
     event EventHandler? SwapPlaybackShortcutTriggered;
-    event EventHandler? FocusModeShortcutTriggered;
-    event EventHandler? CommandPaletteShortcutTriggered;
     event EventHandler<(int ProcessId, int DeltaWheels)>? ActiveWindowScrollTriggered;
 
     bool Initialize(nint windowHandle = 0);

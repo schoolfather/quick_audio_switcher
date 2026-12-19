@@ -4,7 +4,7 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:loc="clr-namespace:QuickAudioSwitcher.Localization"
         xmlns:controls="clr-namespace:QuickAudioSwitcher.Views.Controls"
-        Title="Quick Audio Switcher"
+        Title="SoundBar"
         Width="560" SizeToContent="Height"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
@@ -13,6 +13,8 @@
         ResizeMode="NoResize"
         Topmost="True"
         ShowInTaskbar="True"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
         Icon="pack://application:,,,/QuickAudioSwitcher;component/app.ico">
 
     <Window.Resources>
@@ -20,37 +22,66 @@
             <Setter Property="FontSize" Value="21"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="Foreground" Value="{DynamicResource MacTextPrimaryBrush}"/>
         </Style>
         <Style x:Key="StepText" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Foreground" Value="#94A3B8"/>
+            <Setter Property="Foreground" Value="{DynamicResource MacTextSecondaryBrush}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Margin" Value="0,6,0,14"/>
         </Style>
         <Style x:Key="SectionEyebrow" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#94A3B8"/>
+            <Setter Property="Foreground" Value="{DynamicResource MacTextSecondaryBrush}"/>
             <Setter Property="Margin" Value="2,6,0,6"/>
         </Style>
-        <Style x:Key="GlassRow" TargetType="Border">
-            <Setter Property="Background" Value="#0CFFFFFF"/>
-            <Setter Property="BorderBrush" Value="#1AFFFFFF"/>
+        <Style x:Key="MacRowCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource LiquidCardBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LiquidCardRimBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="CornerRadius" Value="14"/>
             <Setter Property="Padding" Value="14,9"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <Style x:Key="OnboardingChoicePill" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource MacTextSecondaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" CornerRadius="12" Padding="12,0"
+                                Background="{DynamicResource LiquidPillBrush}"
+                                BorderBrush="{DynamicResource LiquidCardRimBrush}"
+                                BorderThickness="1" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource LiquidCardHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource LiquidAccentGradientBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource LiquidCardRimBrush}"/>
+                                <Setter Property="Foreground" Value="#FFFFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="Dot" TargetType="Ellipse">
             <Setter Property="Width" Value="8"/>
             <Setter Property="Height" Value="8"/>
             <Setter Property="Margin" Value="3,0"/>
-            <Setter Property="Fill" Value="#33FFFFFF"/>
+            <Setter Property="Fill" Value="{DynamicResource LiquidPillBrush}"/>
         </Style>
 
         <DataTemplate x:Key="OnboardingDeviceRowTemplate">
-            <Border Style="{StaticResource GlassRow}" Cursor="Hand"
+            <Border Style="{StaticResource MacRowCard}" Cursor="Hand"
                     MouseLeftButtonUp="OnDeviceRowClicked">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -59,10 +90,10 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <ui:SymbolIcon Grid.Column="0" Symbol="{Binding DeviceIcon}"
-                                   FontSize="18" Foreground="#38BDF8"
+                                   FontSize="18" Foreground="{DynamicResource MacAccentBrush}"
                                    Margin="0,0,12,0" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="1" Text="{Binding DisplayName}"
-                               FontSize="13.5" Foreground="#F8FAFC"
+                               FontSize="13.5" Foreground="{DynamicResource MacTextPrimaryBrush}"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                Margin="0,0,10,0"/>
                     <ui:Button Grid.Column="2" Appearance="Transparent" BorderThickness="0"
@@ -76,46 +107,26 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Border x:Name="RootBorder" Margin="16" CornerRadius="22" BorderThickness="1"
+    <!-- macOS 26 Tahoe Liquid Glass Onboarding Shell -->
+    <Border x:Name="RootBorder" Margin="0" CornerRadius="20" BorderThickness="1.25"
+            Background="{DynamicResource LiquidShellBrush}"
+            BorderBrush="{DynamicResource LiquidRimBrush}"
+            SnapsToDevicePixels="True"
             MouseLeftButtonDown="OnDragWindow">
-        <Border.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#F6161B26" Offset="0"/>
-                <GradientStop Color="#FA0C0F17" Offset="0.55"/>
-                <GradientStop Color="#FC080A10" Offset="1"/>
-            </LinearGradientBrush>
-        </Border.Background>
-        <Border.BorderBrush>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#38FFFFFF" Offset="0"/>
-                <GradientStop Color="#1AFFFFFF" Offset="0.45"/>
-                <GradientStop Color="#14FFFFFF" Offset="1"/>
-            </LinearGradientBrush>
-        </Border.BorderBrush>
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Color="#000000" Opacity="0.55"/>
-        </Border.Effect>
-
         <Grid>
-            <!-- Top specular rim -->
-            <Border Height="1" VerticalAlignment="Top" Margin="32,0,32,0" IsHitTestVisible="False">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#00FFFFFF" Offset="0"/>
-                        <GradientStop Color="#44FFFFFF" Offset="0.5"/>
-                        <GradientStop Color="#00FFFFFF" Offset="1"/>
-                    </LinearGradientBrush>
-                </Border.Background>
-            </Border>
+            <!-- Non-hit-testable top-edge Liquid Glass curved sheen -->
+            <Border CornerRadius="19" Background="{DynamicResource LiquidSheenBrush}" IsHitTestVisible="False"/>
 
             <!-- Close button -->
             <ui:Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0"
                        Appearance="Transparent" BorderThickness="0" Padding="8"
                        Click="OnCloseClicked" ToolTip="{loc:Tr Paywall_001}">
-                <ui:Button.Icon><ui:SymbolIcon Symbol="Dismiss24" FontSize="15" Foreground="#CBD5E1"/></ui:Button.Icon>
+                <ui:Button.Icon>
+                    <ui:SymbolIcon Symbol="Dismiss24" FontSize="15" Foreground="{DynamicResource MacTextSecondaryBrush}"/>
+                </ui:Button.Icon>
             </ui:Button>
 
-            <Grid Margin="30,24,30,22">
+            <Grid Margin="28,24,28,22">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -124,40 +135,152 @@
 
                 <!-- Brand header -->
                 <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,16" VerticalAlignment="Center">
-                    <Border Width="38" Height="38" CornerRadius="11" Margin="0,0,12,0" BorderThickness="1" BorderBrush="#44FFFFFF">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#38BDF8" Offset="0"/>
-                                <GradientStop Color="#2563EB" Offset="1"/>
-                            </LinearGradientBrush>
-                        </Border.Background>
+                    <Border Width="38" Height="38" CornerRadius="11" Margin="0,0,12,0"
+                            Background="{DynamicResource LiquidAccentGradientBrush}"
+                            BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
                         <ui:SymbolIcon Symbol="Headphones24" Filled="True" FontSize="20" Foreground="#FFFFFF"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Quick Audio Switcher" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                        <TextBlock x:Name="TxtStepCounter" Text="Step 1 of 3" FontSize="11.5" Foreground="#64748B"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="SoundBar" FontSize="14.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource MacTextPrimaryBrush}"/>
+                            <Border CornerRadius="10" Padding="7,1.5" Margin="8,0,0,0" VerticalAlignment="Center"
+                                    Background="{DynamicResource LiquidPillBrush}"
+                                    BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
+                                <TextBlock Text="{loc:Tr Onboarding_WelcomeBadge}" FontSize="10" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource MacGlassAccentBrush}"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock x:Name="TxtStepCounter" Text="Step 1 of 4" FontSize="11.5"
+                                   Foreground="{DynamicResource MacTextTertiaryBrush}"/>
                     </StackPanel>
                 </StackPanel>
 
                 <!-- Content Host -->
                 <Grid x:Name="StepHost" Grid.Row="1">
                     <Grid.RenderTransform>
-                        <TranslateTransform x:Name="StepSlideTransform" Y="0"/>
+                        <TranslateTransform x:Name="StepSlideTransform" X="0" Y="0"/>
                     </Grid.RenderTransform>
 
-                    <!-- Step 1: Choose favorite Output & Input devices -->
+                    <!-- Step 1: Welcome + Instant Language & Liquid Glass Picker + Feature Highlights -->
                     <StackPanel x:Name="Step1">
+                        <TextBlock Text="{loc:Tr Onboarding_WelcomeTitle}" Style="{StaticResource StepTitle}"/>
+                        <TextBlock Text="{loc:Tr Onboarding_WelcomeSubtitle}" Style="{StaticResource StepText}"/>
+
+                        <!-- Instant Language & Liquid Glass card -->
+                        <Border Style="{StaticResource MacRowCard}" Padding="14,12" Margin="0,0,0,8">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Grid.Column="0" Symbol="Globe24" FontSize="17"
+                                                   Foreground="{DynamicResource MacAccentBrush}"
+                                                   Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_WelcomeLangLabel}"
+                                               FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource MacTextPrimaryBrush}" VerticalAlignment="Center"/>
+                                    <UniformGrid Grid.Column="2" Columns="2" Margin="10,0,0,0">
+                                        <RadioButton x:Name="RadLangEn" GroupName="OnboardingLang"
+                                                     Content="{loc:Tr Onboarding_LangEnglish}"
+                                                     Style="{StaticResource OnboardingChoicePill}"
+                                                     Margin="0,0,6,6" Click="OnLanguageSelected" Tag="en-US"/>
+                                        <RadioButton x:Name="RadLangVi" GroupName="OnboardingLang"
+                                                     Content="{loc:Tr Onboarding_LangVietnamese}"
+                                                     Style="{StaticResource OnboardingChoicePill}"
+                                                     Margin="0,0,0,6" Click="OnLanguageSelected" Tag="vi-VN"/>
+                                        <RadioButton x:Name="RadLangDe" GroupName="OnboardingLang"
+                                                     Content="{loc:Tr Onboarding_LangGerman}"
+                                                     Style="{StaticResource OnboardingChoicePill}"
+                                                     Margin="0,0,6,0" Click="OnLanguageSelected" Tag="de-DE"/>
+                                        <RadioButton x:Name="RadLangPtBr" GroupName="OnboardingLang"
+                                                     Content="{loc:Tr Onboarding_LangPortugueseBr}"
+                                                     Style="{StaticResource OnboardingChoicePill}"
+                                                     Click="OnLanguageSelected" Tag="pt-BR"/>
+                                    </UniformGrid>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource MacGlassSidebarDividerBrush}" Margin="0,0,0,10"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Grid.Column="0" Symbol="Sparkle24" FontSize="17"
+                                                   Foreground="{DynamicResource MacAccentBrush}"
+                                                   Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_WelcomeGlassLabel}"
+                                               FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource MacTextPrimaryBrush}" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                        <RadioButton x:Name="RadGlassClear" GroupName="OnboardingGlass"
+                                                     Content="{loc:Tr Onboarding_GlassClear}"
+                                                     Style="{StaticResource OnboardingChoicePill}"
+                                                     Margin="0,0,6,0" Click="OnLiquidGlassSelected" Tag="Clear"/>
+                                        <RadioButton x:Name="RadGlassTinted" GroupName="OnboardingGlass"
+                                                     Content="{loc:Tr Onboarding_GlassTinted}"
+                                                     Style="{StaticResource OnboardingChoicePill}"
+                                                     Click="OnLiquidGlassSelected" Tag="Tinted"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 3 Core Highlights -->
+                        <Border Style="{StaticResource MacRowCard}" Padding="14,10" Margin="0">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Grid.Column="0" Symbol="Speaker224" FontSize="15"
+                                                   Foreground="{DynamicResource MacAccentBrush}" Margin="0,1,10,0"/>
+                                    <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_Highlight1}" FontSize="12"
+                                               Foreground="{DynamicResource MacTextPrimaryBrush}" TextWrapping="Wrap"/>
+                                </Grid>
+                                <Grid Margin="0,0,0,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Grid.Column="0" Symbol="Target24" FontSize="15"
+                                                   Foreground="{DynamicResource MacAccentBrush}" Margin="0,1,10,0"/>
+                                    <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_Highlight2}" FontSize="12"
+                                               Foreground="{DynamicResource MacTextPrimaryBrush}" TextWrapping="Wrap"/>
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon Grid.Column="0" Symbol="Headphones24" FontSize="15"
+                                                   Foreground="{DynamicResource MacAccentBrush}" Margin="0,1,10,0"/>
+                                    <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_Highlight3}" FontSize="12"
+                                               Foreground="{DynamicResource MacTextPrimaryBrush}" TextWrapping="Wrap"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Step 2: Choose favorite Output & Input devices -->
+                    <StackPanel x:Name="Step2" Visibility="Collapsed">
                         <TextBlock Text="{loc:Tr Onboarding_Step1Title}" Style="{StaticResource StepTitle}"/>
                         <TextBlock Text="{loc:Tr Onboarding_Step1Subtitle}" Style="{StaticResource StepText}"/>
 
-                        <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer MaxHeight="250" VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <!-- Output devices -->
                                 <TextBlock Text="{loc:Tr Onboarding_Step1OutputHeader}" Style="{StaticResource SectionEyebrow}"/>
                                 <ItemsControl x:Name="DeviceList" ItemsSource="{Binding OutputDevices}"
                                               ItemTemplate="{StaticResource OnboardingDeviceRowTemplate}"/>
-                                <Border x:Name="EmptyDevicesBanner" Style="{StaticResource GlassRow}" Visibility="Collapsed" Padding="14,12">
-                                    <TextBlock Text="{loc:Tr Onboarding_Step1Empty}" FontSize="12" Foreground="#94A3B8"
+                                <Border x:Name="EmptyDevicesBanner" Style="{StaticResource MacRowCard}" Visibility="Collapsed" Padding="14,12">
+                                    <TextBlock Text="{loc:Tr Onboarding_Step1Empty}" FontSize="12"
+                                               Foreground="{DynamicResource MacTextSecondaryBrush}"
                                                TextWrapping="Wrap" TextAlignment="Center"/>
                                 </Border>
 
@@ -165,20 +288,21 @@
                                 <TextBlock Text="{loc:Tr Onboarding_Step1InputHeader}" Style="{StaticResource SectionEyebrow}" Margin="2,10,0,6"/>
                                 <ItemsControl x:Name="InputDeviceList" ItemsSource="{Binding InputDevices}"
                                               ItemTemplate="{StaticResource OnboardingDeviceRowTemplate}"/>
-                                <Border x:Name="EmptyInputDevicesBanner" Style="{StaticResource GlassRow}" Visibility="Collapsed" Padding="14,12">
-                                    <TextBlock Text="{loc:Tr Onboarding_Step1EmptyInput}" FontSize="12" Foreground="#94A3B8"
+                                <Border x:Name="EmptyInputDevicesBanner" Style="{StaticResource MacRowCard}" Visibility="Collapsed" Padding="14,12">
+                                    <TextBlock Text="{loc:Tr Onboarding_Step1EmptyInput}" FontSize="12"
+                                               Foreground="{DynamicResource MacTextSecondaryBrush}"
                                                TextWrapping="Wrap" TextAlignment="Center"/>
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
                     </StackPanel>
 
-                    <!-- Step 2: Confirm global favorite-cycle hotkey + inline conflict warning -->
-                    <StackPanel x:Name="Step2" Visibility="Collapsed">
+                    <!-- Step 3: Confirm global favorite-cycle hotkey + inline conflict warning -->
+                    <StackPanel x:Name="Step3" Visibility="Collapsed">
                         <TextBlock Text="{loc:Tr Onboarding_Step2Title}" Style="{StaticResource StepTitle}"/>
                         <TextBlock Text="{loc:Tr Onboarding_Step2Subtitle}" Style="{StaticResource StepText}"/>
 
-                        <Border Style="{StaticResource GlassRow}" Padding="16,14">
+                        <Border Style="{StaticResource MacRowCard}" Padding="16,14">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -186,32 +310,52 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <ui:SymbolIcon Grid.Column="0" Symbol="Keyboard24" FontSize="20"
-                                               Foreground="#38BDF8" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                               Foreground="{DynamicResource MacAccentBrush}"
+                                               Margin="0,0,12,0" VerticalAlignment="Center"/>
                                 <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_Step2HotkeyLabel}"
-                                           FontSize="13.5" FontWeight="SemiBold" Foreground="#F8FAFC"
+                                           FontSize="13.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource MacTextPrimaryBrush}"
                                            TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
                                 <controls:HotKeyRecorderControl Grid.Column="2" x:Name="HotkeyRecorder"
-                                                                Width="200"
+                                                                Width="195"
                                                                 Hotkey="{Binding CycleOutputHotkey, Mode=TwoWay}"
                                                                 ExistingBindings="{Binding ExistingHotkeys}"/>
                             </Grid>
                         </Border>
 
+                        <Border Style="{StaticResource MacRowCard}" Padding="12,10" Margin="0,4,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon Grid.Column="0" Symbol="Target24" FontSize="15"
+                                               Foreground="{DynamicResource MacAccentBrush}"
+                                               Margin="0,1,10,0" VerticalAlignment="Top"/>
+                                <TextBlock Grid.Column="1" Text="{loc:Tr Onboarding_Step3FocusHint}"
+                                           FontSize="11.5" Foreground="{DynamicResource MacTextSecondaryBrush}"
+                                           TextWrapping="Wrap"/>
+                            </Grid>
+                        </Border>
+
                         <!-- Inline hotkey conflict warning -->
-                        <Border x:Name="HotkeyConflictBanner" CornerRadius="12" Padding="12,10" Margin="0,6,0,0"
-                                Background="#26F59E0B" BorderBrush="#66F59E0B" BorderThickness="1"
+                        <Border x:Name="HotkeyConflictBanner" CornerRadius="14" Padding="12,10" Margin="0,6,0,0"
+                                Background="{DynamicResource LiquidCardBrush}"
+                                BorderBrush="{DynamicResource MacWarningBrush}" BorderThickness="1.25"
                                 Visibility="{Binding HasHotkeyConflict, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Grid.Column="0" Symbol="Warning24" FontSize="18" Foreground="#FBBF24"
+                                <ui:SymbolIcon Grid.Column="0" Symbol="Warning24" FontSize="18"
+                                               Foreground="{DynamicResource MacWarningBrush}"
                                                Margin="0,1,10,0" VerticalAlignment="Top"/>
                                 <StackPanel Grid.Column="1">
                                     <TextBlock Text="{loc:Tr Onboarding_Step2ConflictWarning}" FontSize="12.5" FontWeight="SemiBold"
-                                               Foreground="#FEF3C7" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding HotkeyConflictDetail}" FontSize="11.5" Foreground="#FDE68A"
+                                               Foreground="{DynamicResource MacTextPrimaryBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding HotkeyConflictDetail}" FontSize="11.5"
+                                               Foreground="{DynamicResource MacTextSecondaryBrush}"
                                                TextWrapping="Wrap" Margin="0,2,0,0"
                                                Visibility="{Binding HasHotkeyConflictDetail, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                 </StackPanel>
@@ -219,60 +363,67 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- Step 3: Expand the Dynamic Island notch + Flyout tip -->
-                    <StackPanel x:Name="Step3" Visibility="Collapsed">
+                    <!-- Step 4: Control Center Flyout + macOS Pill OSD demo + Start Interactive Tour -->
+                    <StackPanel x:Name="Step4" Visibility="Collapsed">
                         <TextBlock Text="{loc:Tr Onboarding_Step3Title}" Style="{StaticResource StepTitle}"/>
                         <TextBlock Text="{loc:Tr Onboarding_Step3Subtitle}" Style="{StaticResource StepText}"/>
 
                         <Border CornerRadius="16" Padding="18,16" Margin="0,0,0,10"
-                                Background="#0BFFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1">
+                                Background="{DynamicResource LiquidCardBrush}"
+                                BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
                             <StackPanel HorizontalAlignment="Center">
-                                <Border Width="340" Height="42" CornerRadius="21" Background="#FF090C12"
-                                        BorderBrush="#6638BDF8" BorderThickness="1.2" Padding="14,0">
-                                    <Border.Effect>
-                                        <DropShadowEffect BlurRadius="16" ShadowDepth="0" Color="#38BDF8" Opacity="0.35"/>
-                                    </Border.Effect>
-                                    <Grid VerticalAlignment="Center">
+                                <!-- Mini macOS Liquid Glass Pill OSD preview -->
+                                <Border Width="310" CornerRadius="22" Padding="14,9"
+                                        Background="{DynamicResource LiquidPillBrush}"
+                                        BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
+                                    <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Border CornerRadius="8" Background="#2838BDF8" Padding="8,2" Margin="0,0,8,0">
-                                                <TextBlock Text="{loc:Tr Island_TabAudio}" FontSize="10.5" FontWeight="SemiBold" Foreground="#38BDF8"/>
+                                        <ui:SymbolIcon Grid.Column="0" Symbol="Speaker224" FontSize="16"
+                                                       Foreground="{DynamicResource MacAccentBrush}"
+                                                       VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{loc:Tr Onboarding_PreviewPillOsd}" FontSize="11.5" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource MacTextPrimaryBrush}"/>
+                                            <Border Height="5" CornerRadius="2.5" Margin="0,5,0,0"
+                                                    Background="{DynamicResource MacPillTrackBrush}">
+                                                <Border Width="118" HorizontalAlignment="Left" CornerRadius="2.5"
+                                                        Background="{DynamicResource LiquidAccentGradientBrush}"/>
                                             </Border>
-                                            <TextBlock Text="{loc:Tr Island_TabControls}" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center"/>
-                                            <TextBlock Text=" · " FontSize="10.5" Foreground="#64748B" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{loc:Tr Island_TabCalendar}" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center"/>
-                                            <TextBlock Text=" · " FontSize="10.5" Foreground="#64748B" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{loc:Tr Island_TabMusic}" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center"/>
                                         </StackPanel>
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:SymbolIcon Symbol="Speaker224" FontSize="13" Foreground="#38BDF8" Margin="0,0,5,0"/>
-                                            <ui:SymbolIcon Symbol="Mic24" FontSize="13" Foreground="#22C55E"/>
-                                        </StackPanel>
+                                        <Border Grid.Column="2" CornerRadius="8" Padding="8,3" VerticalAlignment="Center"
+                                                Background="{DynamicResource LiquidPillActiveBrush}"
+                                                BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
+                                            <TextBlock Text="{loc:Tr Onboarding_PreviewControlCenter}" FontSize="10.5" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource MacAccentBrush}"/>
+                                        </Border>
                                     </Grid>
                                 </Border>
 
-                                <ui:Button x:Name="BtnDemoDynamicIsland" Content="{loc:Tr Onboarding_Step3TryBtn}"
-                                           Appearance="Primary" HorizontalAlignment="Center" Margin="0,14,0,0"
-                                           Padding="18,8" CornerRadius="10" Click="OnDemoDynamicIslandClick"/>
+                                <ui:Button x:Name="BtnDemoFlyoutOsd" Content="{loc:Tr Onboarding_Step3TryBtn}"
+                                           Appearance="Secondary" HorizontalAlignment="Center" Margin="0,14,0,0"
+                                           Padding="16,7" CornerRadius="10" Click="OnDemoFlyoutOsdClick"/>
                             </StackPanel>
                         </Border>
 
-                        <!-- Bottom-right Flyout location tip -->
-                        <Border Style="{StaticResource GlassRow}" Padding="14,11" Margin="0">
+                        <!-- Bottom-right Control Center Flyout tip -->
+                        <Border Style="{StaticResource MacRowCard}" Padding="14,11" Margin="0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <ui:SymbolIcon Grid.Column="0" Symbol="Window24" FontSize="18" Foreground="#38BDF8"
+                                <ui:SymbolIcon Grid.Column="0" Symbol="Window24" FontSize="18"
+                                               Foreground="{DynamicResource MacAccentBrush}"
                                                Margin="0,1,12,0" VerticalAlignment="Top"/>
                                 <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{loc:Tr Onboarding_Step3FlyoutTitle}" FontSize="13" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                                    <TextBlock Text="{loc:Tr Onboarding_Step3FlyoutTip}" FontSize="11.5" Foreground="#94A3B8"
+                                    <TextBlock Text="{loc:Tr Onboarding_Step3FlyoutTitle}" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource MacTextPrimaryBrush}"/>
+                                    <TextBlock Text="{loc:Tr Onboarding_Step3FlyoutTip}" FontSize="11.5"
+                                               Foreground="{DynamicResource MacTextSecondaryBrush}"
                                                TextWrapping="Wrap" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </Grid>
@@ -283,16 +434,19 @@
                 <!-- Footer: progress dots + navigation -->
                 <Grid Grid.Row="2" Margin="0,20,0,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="Dot1" Style="{StaticResource Dot}"/>
-                        <Ellipse x:Name="Dot2" Style="{StaticResource Dot}"/>
-                        <Ellipse x:Name="Dot3" Style="{StaticResource Dot}"/>
+                        <Border x:Name="Dot1" Height="8" Width="18" CornerRadius="4" Margin="3,0" Background="{DynamicResource LiquidPillBrush}"/>
+                        <Border x:Name="Dot2" Height="8" Width="8" CornerRadius="4" Margin="3,0" Background="{DynamicResource LiquidPillBrush}"/>
+                        <Border x:Name="Dot3" Height="8" Width="8" CornerRadius="4" Margin="3,0" Background="{DynamicResource LiquidPillBrush}"/>
+                        <Border x:Name="Dot4" Height="8" Width="8" CornerRadius="4" Margin="3,0" Background="{DynamicResource LiquidPillBrush}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <ui:Button x:Name="BtnSkipTour" Content="{loc:Tr Onboarding_SkipTour}" Appearance="Transparent"
+                                   BorderThickness="0" CornerRadius="10" Margin="0,0,6,0" Visibility="Collapsed"
+                                   Click="OnSkipTourClick"/>
                         <ui:Button x:Name="BtnBack" Content="{loc:Tr Onboarding_Back}" Appearance="Secondary"
-                                   Background="#12FFFFFF" BorderBrush="#22FFFFFF" Foreground="#E2E8F0"
                                    CornerRadius="10" Margin="0,0,8,0" Click="OnBack"/>
                         <ui:Button x:Name="BtnNext" Content="{loc:Tr Onboarding_Next}" Appearance="Primary"
-                                   CornerRadius="10" MinWidth="114" Click="OnNext"/>
+                                   CornerRadius="10" MinWidth="120" Click="OnNext"/>
                     </StackPanel>
                 </Grid>
             </Grid>

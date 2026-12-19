@@ -192,12 +192,7 @@ namespace QuickAudioSwitcher.Core.Services
             ThrowIfDisposed();
             if (!IsRoutingSupported) return;
             if (string.IsNullOrWhiteSpace(processNameOrGroup)) return;
-
-            if (_licenseService != null && !_licenseService.IsPro)
-            {
-                Debug.WriteLine($"[AudioRoutingService] Blocked per-app routing for '{processNameOrGroup}': Pro license required.");
-                return;
-            }
+            // v4 Entitlement: Manual per-app output routing in Mixer is Free.
 
             string cleanKey = NormalizeProcessKey(processNameOrGroup);
 
@@ -235,12 +230,7 @@ namespace QuickAudioSwitcher.Core.Services
             ThrowIfDisposed();
             if (!IsRoutingSupported) return;
             if (processId == 0) return;
-
-            if (_licenseService != null && !_licenseService.IsPro)
-            {
-                Debug.WriteLine($"[AudioRoutingService] Blocked per-app routing for PID '{processId}': Pro license required.");
-                return;
-            }
+            // v4 Entitlement: Manual per-app output routing is Free.
 
             if (string.IsNullOrWhiteSpace(deviceId))
             {

@@ -10,14 +10,14 @@
   <Identity
     Name="MTDStudio.QuickAudioSwitcher-SoundDeviceController"
     Publisher="CN=F6CFEAEE-C755-4C7E-BDC5-FD89DA169656"
-    Version="3.5.2.0"
+    Version="3.5.3.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>Quick Audio Switcher - Sound &amp; Device Controller</DisplayName>
+    <DisplayName>SoundBar (Beta) — Audio Switcher &amp; Mixer</DisplayName>
     <PublisherDisplayName>MTD Studio</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <Description>Keyboard-first audio controller for Windows 10/11. Switch devices, control per-app volume, and automate audio routing with hotkeys.</Description>
+    <Description>macOS-inspired audio controller for Windows 10/11. Switch devices, control per-app volume, and automate audio routing with hotkeys.</Description>
   </Properties>
 
   <Dependencies>
@@ -36,8 +36,8 @@
       EntryPoint="Windows.FullTrustApplication">
 
       <uap:VisualElements
-        DisplayName="Quick Audio Switcher"
-        Description="Keyboard-first audio controller &amp; per-app volume manager"
+        DisplayName="SoundBar Beta"
+        Description="Audio switcher &amp; per-app volume mixer"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
@@ -45,7 +45,7 @@
           Wide310x150Logo="Assets\Wide310x150Logo.png"
           Square71x71Logo="Assets\SmallTile.png"
           Square310x310Logo="Assets\LargeTile.png"
-          ShortName="QAS">
+          ShortName="SoundBar Beta">
           <uap:ShowNameOnTiles>
             <uap:ShowOn Tile="square150x150Logo" />
             <uap:ShowOn Tile="wide310x150Logo" />
@@ -59,7 +59,7 @@
       <Extensions>
         <uap:Extension Category="windows.protocol">
           <uap:Protocol Name="qas">
-            <uap:DisplayName>Quick Audio Switcher Protocol</uap:DisplayName>
+            <uap:DisplayName>SoundBar Beta</uap:DisplayName>
           </uap:Protocol>
         </uap:Extension>
 
@@ -68,7 +68,7 @@
           <desktop:StartupTask
             TaskId="QuickAudioSwitcherStartup"
             Enabled="false"
-            DisplayName="Quick Audio Switcher" />
+            DisplayName="SoundBar Beta" />
         </desktop:Extension>
 
         <!-- CLI Execution Alias: allows running "qas" from terminal -->

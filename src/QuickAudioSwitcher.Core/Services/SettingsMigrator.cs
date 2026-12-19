@@ -16,7 +16,12 @@ namespace QuickAudioSwitcher.Core.Services
     /// </summary>
     public static class SettingsMigrator
     {
-        public const int CurrentSchema = 4;
+        public const int CurrentSchema = 5;
+
+        public sealed record ImportDiffPreview(
+            int ChangedSectionsCount,
+            IReadOnlyList<string> ChangedSections,
+            IReadOnlyList<string> MissingDeviceIds);
 
         private static readonly JsonSerializerOptions LegacyJsonOptions = new()
         {
@@ -31,14 +36,35 @@ namespace QuickAudioSwitcher.Core.Services
             settings.General ??= new GeneralSettings();
             settings.General.NightMode ??= new NightModeSettings();
             settings.General.DistinctUsageDays ??= [];
+            settings.General.HiddenMixerApps ??= [];
+            settings.General.PinnedMixerApps ??= [];
             if (string.IsNullOrWhiteSpace(settings.General.Language))
                 settings.General.Language = "en-US";
             if (string.IsNullOrWhiteSpace(settings.General.Theme))
                 settings.General.Theme = "System";
 
             settings.Osd ??= new OsdSettings();
+            settings.UiSounds ??= new UiSoundSettings();
             settings.DynamicIsland ??= new DynamicIslandSettings();
             settings.DynamicIsland.CalendarNotes ??= [];
+            settings.DynamicIsland.CalendarTasks ??= [];
+            settings.DynamicIsland.Pomodoro ??= new PomodoroSessionState();
+            if (string.IsNullOrWhiteSpace(settings.DynamicIsland.FloatingMode))
+                settings.DynamicIsland.FloatingMode = settings.DynamicIsland.Enabled ? "Island" : (settings.Osd.Enabled ? "ClassicOsd" : "Off");
+            if (string.IsNullOrWhiteSpace(settings.General.GlassPreset))
+                settings.General.GlassPreset = "GraphiteMint";
+            if (string.IsNullOrWhiteSpace(settings.General.PopupOpenMode))
+                settings.General.PopupOpenMode = "RememberLast";
+            if (string.IsNullOrWhiteSpace(settings.General.PresentationPrivacyMode))
+                settings.General.PresentationPrivacyMode = "Off";
+            if (string.IsNullOrWhiteSpace(settings.General.QasWindowControlsPlacement))
+                settings.General.QasWindowControlsPlacement = "RightWindowsDefault";
+            settings.VisualMigration ??= new VisualMigrationState();
+            settings.ChatMix ??= new ChatMixSettings();
+            settings.ChatMix.PerGameProfiles ??= [];
+            settings.DesktopStudio ??= new DesktopStudioSettings();
+            settings.DesktopStudio.PinnedDockApps ??= [];
+            settings.LocalMetrics ??= new LocalFunnelMetricsData();
 
             settings.Devices ??= new DevicesSettings();
             settings.Devices.FavoriteRenderDeviceIds ??= [];
@@ -52,16 +78,27 @@ namespace QuickAudioSwitcher.Core.Services
 
             settings.Hotkeys ??= new HotkeysSettings();
             settings.Hotkeys.OpenFlyout ??= new(["Win", "Alt"], "V", true);
+            settings.Hotkeys.OpenIsland ??= new([], "", false);
             settings.Hotkeys.CycleOutputDevices ??= new(["Ctrl", "Alt"], "Q", true);
-            settings.Hotkeys.CycleInputDevices ??= new(["Ctrl", "Alt"], "W", true);
+            if (string.IsNullOrWhiteSpace(settings.Hotkeys.CycleOutputScope))
+                settings.Hotkeys.CycleOutputScope = "All";
+            settings.Hotkeys.CycleFavoriteOutputDevices ??= new([], "", false);
+            settings.Hotkeys.CycleInputDevices ??= new(["Ctrl", "Alt"], "W", false);
             settings.Hotkeys.ToggleGlobalMicMute ??= new(["Alt"], "M", true);
-            settings.Hotkeys.SwapPreviousPlayback ??= new(["Ctrl", "Alt"], "D", true);
-            settings.Hotkeys.FocusMode ??= new(["Ctrl", "Alt"], "F", true);
-            settings.Hotkeys.CommandPalette ??= new(["Ctrl", "Alt"], "P", true);
-            settings.Hotkeys.RadialWheel ??= new(["Ctrl", "Alt"], "R", true);
+            settings.Hotkeys.ToggleMasterMute ??= new([], "", false);
+            settings.Hotkeys.SwapPreviousPlayback ??= new(["Ctrl", "Alt"], "D", false);
+            settings.Hotkeys.FocusMode ??= new(["Ctrl", "Alt"], "F", false);
+            settings.Hotkeys.CommandPalette ??= new(["Ctrl", "Alt"], "P", false);
+            settings.Hotkeys.RadialWheel ??= new(["Ctrl", "Alt"], "R", false);
             settings.Hotkeys.GameChatPriority ??= new(["Ctrl", "Alt"], "G", false);
-            settings.Hotkeys.IslandQuickSwitch ??= new(["Ctrl", "Alt"], "A", true);
+            settings.Hotkeys.IslandQuickSwitch ??= new(["Ctrl", "Alt"], "A", false);
+            settings.Hotkeys.TogglePomodoro ??= new([], "", false);
+            settings.Hotkeys.ToggleSelectedMedia ??= new([], "", false);
+            settings.Hotkeys.FocusActiveApp ??= new([], "", false);
             settings.Hotkeys.PushToTalk ??= new PushToTalkSettings();
+            settings.Hotkeys.PushToTalk.HoldKey ??= new([], "", false);
+            if (string.IsNullOrWhiteSpace(settings.Hotkeys.PushToTalk.Mode))
+                settings.Hotkeys.PushToTalk.Mode = settings.Hotkeys.PushToTalk.Enabled ? "PushToTalk" : "Off";
             settings.Hotkeys.FocusedAppVolumeScroll ??= new FocusedAppVolumeScrollSettings();
             settings.Hotkeys.FocusedAppVolumeScroll.Modifiers ??= ["Alt"];
             settings.Hotkeys.FocusedAppMute ??= new(["Ctrl", "Alt"], "M", true);
@@ -96,6 +133,50 @@ namespace QuickAudioSwitcher.Core.Services
 
             settings.License ??= new LicenseSettings();
             settings.License.ProFeatureFreeUsesUsed ??= [];
+
+            settings.Soundscape ??= new SoundscapeSettings();
+            settings.Soundscape.FavoriteCombos ??= [];
+            settings.Soundscape.TaskHeadline ??= "";
+
+            settings.SleepTimer ??= new SleepTimerSettings();
+
+            settings.HearingSafety ??= new HearingSafetySettings();
+            settings.HearingSafety.PreferredOutputDeviceIds ??= [];
+
+            if (settings.AudioScenes == null || settings.AudioScenes.Count == 0)
+            {
+                settings.AudioScenes = AppSettings.CreateDefaultAudioScenes();
+            }
+            else
+            {
+                foreach (var scene in settings.AudioScenes)
+                {
+                    if (scene == null) continue;
+                    scene.Id ??= "";
+                    scene.Name ??= "";
+                    scene.Icon ??= "Speaker";
+                    scene.SoundMode ??= "Off";
+                }
+            }
+
+            if (settings.SoundboardPads == null || settings.SoundboardPads.Count == 0)
+            {
+                settings.SoundboardPads = AppSettings.CreateDefaultSoundboardPads();
+            }
+            else
+            {
+                foreach (var pad in settings.SoundboardPads)
+                {
+                    if (pad == null) continue;
+                    pad.Id ??= "";
+                    pad.Name ??= "";
+                    pad.FilePath ??= "";
+                }
+            }
+
+            settings.DeskVisuals ??= new DeskVisualsSettings();
+            if (string.IsNullOrWhiteSpace(settings.DeskVisuals.EdgeVisualizerPosition))
+                settings.DeskVisuals.EdgeVisualizerPosition = "Bottom";
         }
 
         /// <returns>true if anything changed and the settings should be saved.</returns>
@@ -107,7 +188,10 @@ namespace QuickAudioSwitcher.Core.Services
             NormalizeNonNullDefaults(settings);
 
             bool hasLegacyExt = HasLegacyExtensionData(settings);
-            if (settings.SchemaVersion >= CurrentSchema && !hasLegacyExt)
+            bool needsV4FloatingPass = settings.VisualMigration.HasAppliedV4GlassOnce
+                && !settings.VisualMigration.RevertedToClassic
+                && !settings.VisualMigration.HasAppliedV4FloatingGlass;
+            if (settings.SchemaVersion >= CurrentSchema && !hasLegacyExt && !needsV4FloatingPass)
             {
                 return false;
             }
@@ -139,6 +223,13 @@ namespace QuickAudioSwitcher.Core.Services
                 settings.General.Language = "en-US";
             }
 
+            // v4 -> v5 (Decision 3B): Snapshot pre-v4 visual state once, activate standard Graphite-Mint glass once,
+            // preserve all devices, profiles, rules, entitlement, and dual legacy playback hotkeys.
+            if (oldVersion < 5 || needsV4FloatingPass)
+            {
+                ApplyV5Migration3B(settings);
+            }
+
             // (4) Clear LegacyExtensionData and stamp SchemaVersion = CurrentSchema
             settings.LegacyExtensionData = null;
             settings.Hotkeys.LegacyExtensionData = null;
@@ -149,6 +240,151 @@ namespace QuickAudioSwitcher.Core.Services
 
             settings.SchemaVersion = CurrentSchema;
             return true;
+        }
+
+        private static void ApplyV5Migration3B(AppSettings settings)
+        {
+            // 1. Capture pre-v4 visual snapshot and apply Graphite-Mint Glass once
+            if (!settings.VisualMigration.HasAppliedV4GlassOnce)
+            {
+                settings.VisualMigration.PreV4Snapshot ??= new PreV4VisualSnapshot(
+                    Theme: settings.General.Theme,
+                    VisualStyle: settings.DynamicIsland.VisualStyle,
+                    IslandEnabled: settings.DynamicIsland.Enabled,
+                    ClassicOsdEnabled: settings.Osd.Enabled,
+                    UseEdgeNotchStyle: settings.DynamicIsland.UseEdgeNotchStyle,
+                    AccentTheme: settings.DynamicIsland.AccentTheme,
+                    IsFlyoutCompactMode: settings.General.IsFlyoutCompactMode);
+
+                settings.General.GlassPreset = "GraphiteMint";
+                settings.DynamicIsland.VisualStyle = "glass";
+                settings.DynamicIsland.UseEdgeNotchStyle = false;
+                settings.DynamicIsland.TopOffsetDip = 8;
+                settings.DynamicIsland.AccentTheme = "GraphiteMint";
+                settings.DynamicIsland.FloatingMode = settings.DynamicIsland.Enabled
+                    ? "Island"
+                    : (settings.Osd.Enabled ? "ClassicOsd" : "Off");
+                settings.VisualMigration.HasAppliedV4GlassOnce = true;
+                settings.VisualMigration.HasAppliedV4FloatingGlass = true;
+                settings.VisualMigration.RevertedToClassic = false;
+            }
+            else if (!settings.VisualMigration.RevertedToClassic && !settings.VisualMigration.HasAppliedV4FloatingGlass)
+            {
+                settings.General.GlassPreset = "GraphiteMint";
+                settings.DynamicIsland.VisualStyle = "glass";
+                settings.DynamicIsland.UseEdgeNotchStyle = false;
+                settings.DynamicIsland.TopOffsetDip = 8;
+                settings.DynamicIsland.AccentTheme = "GraphiteMint";
+                settings.VisualMigration.HasAppliedV4FloatingGlass = true;
+            }
+
+            // 2. Migrate legacy 1-line CalendarNotes into structured CalendarTasks without data loss
+            if (settings.DynamicIsland.CalendarNotes.Count > 0 && settings.DynamicIsland.CalendarTasks.Count == 0)
+            {
+                foreach (var kvp in settings.DynamicIsland.CalendarNotes)
+                {
+                    if (string.IsNullOrWhiteSpace(kvp.Key) || string.IsNullOrWhiteSpace(kvp.Value)) continue;
+                    settings.DynamicIsland.CalendarTasks.Add(new CalendarTaskItem(
+                        Id: $"migrated-{kvp.Key}",
+                        DateIso: kvp.Key.Trim(),
+                        Title: kvp.Value.Trim()));
+                }
+            }
+
+            // 3. Preserve dual legacy playback-switch hotkeys (All vs Favorites)
+            if (settings.Hotkeys.IslandQuickSwitch is { Enabled: true } favLegacy &&
+                !string.IsNullOrWhiteSpace(favLegacy.Key) &&
+                string.IsNullOrWhiteSpace(settings.Hotkeys.CycleFavoriteOutputDevices.Key))
+            {
+                settings.Hotkeys.CycleFavoriteOutputDevices = new HotkeyBinding(
+                    new List<string>(favLegacy.Modifiers ?? []),
+                    favLegacy.Key,
+                    true);
+            }
+        }
+
+        /// <summary>
+        /// Decision 3B: Restores pre-v4 visual appearance across restarts without touching mic levels, devices, profiles, or rules.
+        /// </summary>
+        public static bool RevertVisualUpgrade3B(AppSettings settings)
+        {
+            if (settings?.VisualMigration?.PreV4Snapshot == null) return false;
+            var snap = settings.VisualMigration.PreV4Snapshot;
+
+            settings.General.Theme = snap.Theme;
+            settings.General.GlassPreset = "SequoiaDark";
+            settings.General.IsFlyoutCompactMode = snap.IsFlyoutCompactMode;
+            settings.DynamicIsland.VisualStyle = snap.VisualStyle;
+            settings.DynamicIsland.Enabled = snap.IslandEnabled;
+            settings.DynamicIsland.UseEdgeNotchStyle = snap.UseEdgeNotchStyle;
+            settings.DynamicIsland.AccentTheme = snap.AccentTheme;
+            settings.DynamicIsland.FloatingMode = snap.IslandEnabled ? "Island" : (snap.ClassicOsdEnabled ? "ClassicOsd" : "Off");
+            settings.Osd.Enabled = snap.ClassicOsdEnabled;
+            settings.VisualMigration.RevertedToClassic = true;
+            return true;
+        }
+
+        /// <summary>Scoped Reset: resets only Floating UI (Island, OSD, Popup, Desktop Studio) while preserving hotkeys, devices, profiles, and rules.</summary>
+        public static void ResetFloatingUiOnly(AppSettings settings)
+        {
+            if (settings == null) throw new ArgumentNullException(nameof(settings));
+            var preservedTasks = settings.DynamicIsland.CalendarTasks;
+            var preservedNotes = settings.DynamicIsland.CalendarNotes;
+            settings.Osd = new OsdSettings();
+            settings.DynamicIsland = new DynamicIslandSettings
+            {
+                CalendarTasks = preservedTasks,
+                CalendarNotes = preservedNotes
+            };
+            settings.DesktopStudio = new DesktopStudioSettings();
+            settings.General.GlassPreset = "GraphiteMint";
+            settings.General.PopupOpenMode = "RememberLast";
+            settings.General.IsFlyoutCompactMode = false;
+            settings.General.PresentationPrivacyMode = "Off";
+        }
+
+        /// <summary>Exports settings JSON with secrets (LocalApiToken) and license metadata stripped (PDF 2 p.9).</summary>
+        public static string ExportSanitizedJson(AppSettings settings)
+        {
+            var json = JsonSerializer.Serialize(settings);
+            var clone = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+            clone.LocalApiToken = "";
+            clone.License = new LicenseSettings();
+            return JsonSerializer.Serialize(clone, new JsonSerializerOptions { WriteIndented = true });
+        }
+
+        /// <summary>Summarizes what will change and which device IDs are missing on this PC before committing an import.</summary>
+        public static ImportDiffPreview PreviewImportDiff(
+            AppSettings current,
+            AppSettings incoming,
+            IReadOnlyList<AudioDeviceInfo> liveDevices)
+        {
+            NormalizeNonNullDefaults(current);
+            NormalizeNonNullDefaults(incoming);
+
+            var changed = new List<string>();
+            if (JsonSerializer.Serialize(current.General) != JsonSerializer.Serialize(incoming.General)) changed.Add("General");
+            if (JsonSerializer.Serialize(current.DynamicIsland) != JsonSerializer.Serialize(incoming.DynamicIsland) ||
+                JsonSerializer.Serialize(current.Osd) != JsonSerializer.Serialize(incoming.Osd)) changed.Add("FloatingUI");
+            if (JsonSerializer.Serialize(current.Hotkeys) != JsonSerializer.Serialize(incoming.Hotkeys)) changed.Add("Hotkeys");
+            if (JsonSerializer.Serialize(current.Devices) != JsonSerializer.Serialize(incoming.Devices)) changed.Add("Devices");
+            if (JsonSerializer.Serialize(current.Profiles) != JsonSerializer.Serialize(incoming.Profiles)) changed.Add("Profiles");
+            if (JsonSerializer.Serialize(current.AutoSwitchRules) != JsonSerializer.Serialize(incoming.AutoSwitchRules)) changed.Add("Rules");
+
+            var liveIds = new HashSet<string>(liveDevices.Select(d => d.Id), StringComparer.OrdinalIgnoreCase);
+            var referencedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var id in incoming.Devices.FavoriteRenderDeviceIds) if (!string.IsNullOrWhiteSpace(id)) referencedIds.Add(id);
+            foreach (var id in incoming.Devices.FavoriteCaptureDeviceIds) if (!string.IsNullOrWhiteSpace(id)) referencedIds.Add(id);
+            if (!string.IsNullOrWhiteSpace(incoming.Devices.PinnedPlaybackDeviceId)) referencedIds.Add(incoming.Devices.PinnedPlaybackDeviceId);
+            if (!string.IsNullOrWhiteSpace(incoming.Devices.PinnedCaptureDeviceId)) referencedIds.Add(incoming.Devices.PinnedCaptureDeviceId);
+            foreach (var p in incoming.Profiles)
+            {
+                if (!string.IsNullOrWhiteSpace(p.RenderDeviceId)) referencedIds.Add(p.RenderDeviceId);
+                if (!string.IsNullOrWhiteSpace(p.CaptureDeviceId)) referencedIds.Add(p.CaptureDeviceId);
+            }
+
+            var missing = referencedIds.Where(id => !liveIds.Contains(id)).OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToList();
+            return new ImportDiffPreview(changed.Count, changed, missing);
         }
 
         private static bool HasLegacyExtensionData(AppSettings settings)

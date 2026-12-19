@@ -12,7 +12,8 @@ namespace QuickAudioSwitcher.Services
 {
     /// <summary>
     /// Production implementation of ILicenseService using Microsoft Store Commerce API (Windows.Services.Store).
-    /// Supports Durable In-App Purchase (qas_pro_lifetime), 3-day Trial, offline license caching, and Desktop Bridge window initialization.
+    /// Supports Durable In-App Purchase (qas_pro_lifetime), versioned v5.4.0.0 Pro trials (14-day returning Beta
+    /// Thank-You Trial / 7-day new install Trial), offline license caching, and Desktop Bridge window initialization.
     /// </summary>
     public class StoreLicenseService : ILicenseService
     {
@@ -22,6 +23,19 @@ namespace QuickAudioSwitcher.Services
         /// </summary>
         public const string ProAddOnProductId = "qas_pro_lifetime";
 
+        /// <summary>Official Free+Pro transition flag (v5.4.0.0+): false by default.</summary>
+        public const bool DefaultOpenBetaAllFree = false;
+
+        /// <summary>Legacy trial length constant preserved for compatibility.</summary>
+        public const int TrialLengthDays = 3;
+
+        /// <summary>v5.4.0.0 trial length for brand-new installs (days).</summary>
+        public const int V540NewInstallTrialDays = FreeProProgram.NewInstallTrialDays;
+
+        /// <summary>v5.4.0.0 Thank-You trial length for returning Beta users (days).</summary>
+        public const int V540ReturningBetaTrialDays = FreeProProgram.ReturningBetaTrialDays;
+
+        private readonly bool _openBetaAllFree;
         private StoreContext? _storeContext;
         private StoreProduct? _proProduct;
         private LicenseStatus _currentStatus = LicenseStatus.Free;
@@ -32,17 +46,15 @@ namespace QuickAudioSwitcher.Services
 
         private bool _isTrialStarted;
         private DateTime? _trialStartDateUtc;
-        /// <summary>Length of the free Pro trial (3 days, automatically activated on first launch).</summary>
-        public const int TrialLengthDays = 3;
-
-        private int _trialDurationDays = TrialLengthDays;
+        private int _trialDurationDays = V540NewInstallTrialDays;
+        private bool _isReturningBetaTrial;
         private DateTime? _freeProEndsUtc;
         private readonly Dictionary<string, int> _freeUsesUsed = new(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>The fixed day the free Pro programme ends for everyone.</summary>
+        /// <summary>Legacy free Pro programme end date (retained for migration/info; never locks out v5.4.0.0 trials).</summary>
         public DateTime? FreeProEndsUtc { get { lock (_lock) return _freeProEndsUtc; } }
 
-        private DateTime TrialEndUtc => FreeProProgram.EffectiveTrialEnd(_trialStartDateUtc!.Value, _trialDurationDays, _freeProEndsUtc);
+        private DateTime TrialEndUtc => FreeProProgram.V540TrialEnd(_trialStartDateUtc!.Value, _trialDurationDays);
 
         public event EventHandler<LicenseStatus>? LicenseChanged;
 
@@ -57,10 +69,26 @@ namespace QuickAudioSwitcher.Services
             }
         }
 
+        public bool IsOpenBetaFree => _openBetaAllFree;
+
+        public bool IsReturningBetaTrial
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _isReturningBetaTrial;
+                }
+            }
+        }
+
+        public int TrialDaysRemaining => DaysRemainingInTrial;
+
         public bool IsPro
         {
             get
             {
+                if (_openBetaAllFree) return true;
                 lock (_lock)
                 {
                     if (_currentStatus == LicenseStatus.ProLifetime) return true;
@@ -91,7 +119,7 @@ namespace QuickAudioSwitcher.Services
                 lock (_lock)
                 {
                     if (!_isTrialStarted || !_trialStartDateUtc.HasValue) return false;
-                    return DateTime.UtcNow < TrialEndUtc;
+                    return FreeProProgram.IsV540TrialActive(_trialStartDateUtc.Value, _trialDurationDays, DateTime.UtcNow);
                 }
             }
         }
@@ -103,7 +131,7 @@ namespace QuickAudioSwitcher.Services
                 lock (_lock)
                 {
                     if (!_isTrialStarted || !_trialStartDateUtc.HasValue) return false;
-                    return DateTime.UtcNow >= TrialEndUtc;
+                    return !FreeProProgram.IsV540TrialActive(_trialStartDateUtc.Value, _trialDurationDays, DateTime.UtcNow);
                 }
             }
         }
@@ -115,16 +143,18 @@ namespace QuickAudioSwitcher.Services
                 lock (_lock)
                 {
                     if (!_isTrialStarted || !_trialStartDateUtc.HasValue) return 0;
-                    double remaining = (TrialEndUtc - DateTime.UtcNow).TotalDays;
-                    return remaining > 0 ? (int)Math.Ceiling(remaining) : 0;
+                    return FreeProProgram.GetV540TrialDaysRemaining(_trialStartDateUtc.Value, _trialDurationDays, DateTime.UtcNow);
                 }
             }
         }
 
-        public StoreLicenseService(IntPtr windowHandle = default, SettingsManager? settingsManager = null)
+        public bool HasFeatureAccess(ProFeature feature) => IsPro;
+
+        public StoreLicenseService(IntPtr windowHandle = default, SettingsManager? settingsManager = null, bool openBetaAllFree = DefaultOpenBetaAllFree)
         {
             _windowHandle = windowHandle;
             _settingsManager = settingsManager;
+            _openBetaAllFree = openBetaAllFree;
 
             try
             {
@@ -137,35 +167,76 @@ namespace QuickAudioSwitcher.Services
 
             try
             {
-                // The trial start is kept in two places (settings.json and the package LocalSettings hive);
-                // the EARLIEST one wins, so deleting or editing settings.json no longer restarts the trial.
-                DateTime? fromJson = null;
-                var license = _settingsManager?.CurrentSettings.License;
-                if (license != null && license.IsTrialStarted && license.TrialStartDateUtc.HasValue)
+                var settings = _settingsManager?.CurrentSettings;
+                var license = settings?.License;
+
+                // v5.4.0.0 versioned trial: persisted in both settings.json and LocalSettings (when packaged).
+                // Earliest start timestamp wins so editing/deleting settings.json cannot reset the trial.
+                // Never truncated by the legacy 3-day FreeProEndsUtc cutoff.
+                DateTime? fromJsonStart = null;
+                int fromJsonDays = 0;
+                if (license?.V540TrialStartUtcTicks is long jsonTicks && jsonTicks > 0)
                 {
-                    fromJson = license.TrialStartDateUtc.Value;
+                    fromJsonStart = new DateTime(jsonTicks, DateTimeKind.Utc);
+                    fromJsonDays = license.V540TrialDays;
                 }
 
-                DateTime? fromPackage = ReadPackageTrialStart();
-                DateTime? earliest = Earliest(fromJson, fromPackage);
+                var (fromPkgStart, fromPkgDays) = ReadPackageV540Trial();
+                DateTime? earliestStart = Earliest(fromJsonStart, fromPkgStart);
 
-                if (earliest.HasValue)
+                int resolvedDays;
+                bool shouldPersistJson = false;
+                bool shouldPersistPkg = false;
+
+                if (earliestStart.HasValue)
                 {
-                    _isTrialStarted = true;
-                    _trialStartDateUtc = earliest;
-                    if (IsTrialActive)
+                    resolvedDays = Math.Max(fromJsonDays, fromPkgDays);
+                    if (resolvedDays <= 0)
                     {
-                        _currentStatus = LicenseStatus.TrialActive;
+                        resolvedDays = FreeProProgram.GetV540TrialDays(settings);
                     }
 
-                    // Heal whichever copy is missing or newer.
-                    if (fromPackage != earliest) WritePackageTrialStart(earliest.Value);
-                    if (fromJson != earliest && license != null && _settingsManager != null)
-                    {
-                        license.IsTrialStarted = true;
-                        license.TrialStartDateUtc = earliest;
-                        _ = _settingsManager.SaveSettingsAsync(_settingsManager.CurrentSettings);
-                    }
+                    if (fromPkgStart != earliestStart || fromPkgDays != resolvedDays)
+                        shouldPersistPkg = true;
+                    if (fromJsonStart != earliestStart || fromJsonDays != resolvedDays)
+                        shouldPersistJson = true;
+                }
+                else
+                {
+                    // First launch of v5.4.0.0: auto-grant 14-day Pro Thank-You Trial for returning Beta users,
+                    // or 7-day Pro Trial for brand-new installs.
+                    resolvedDays = FreeProProgram.GetV540TrialDays(settings);
+                    earliestStart = DateTime.UtcNow;
+                    shouldPersistPkg = true;
+                    shouldPersistJson = true;
+                }
+
+                _isTrialStarted = true;
+                _trialStartDateUtc = earliestStart.Value;
+                _trialDurationDays = resolvedDays;
+                _isReturningBetaTrial = resolvedDays >= FreeProProgram.ReturningBetaTrialDays;
+
+                if (IsTrialActive)
+                {
+                    _currentStatus = LicenseStatus.TrialActive;
+                }
+                else
+                {
+                    _currentStatus = LicenseStatus.Free;
+                }
+
+                if (shouldPersistPkg)
+                {
+                    WritePackageV540Trial(earliestStart.Value, resolvedDays);
+                }
+                if (shouldPersistJson && license != null && _settingsManager != null)
+                {
+                    license.V540TrialStartUtcTicks = earliestStart.Value.ToUniversalTime().Ticks;
+                    license.V540TrialDays = resolvedDays;
+                    license.IsTrialStarted = true;
+                    license.TrialStartDateUtc = earliestStart.Value;
+                    license.TrialDurationDays = resolvedDays;
+                    _ = _settingsManager.SaveSettingsAsync(_settingsManager.CurrentSettings);
                 }
 
                 // Load persisted soft-Pro per-feature free usage counts.
@@ -182,16 +253,16 @@ namespace QuickAudioSwitcher.Services
             }
             catch (Exception ex)
             {
-                DiagnosticLogger.Instance.LogError("[StoreLicenseService] Error loading trial state", ex);
+                DiagnosticLogger.Instance.LogError("[StoreLicenseService] Error loading v5.4.0.0 trial state", ex);
             }
         }
 
-        private const string PackageTrialKey = "TrialStartUtcTicks";
+        private const string PackageV540TrialStartKey = "V540TrialStartUtcTicks";
+        private const string PackageV540TrialDaysKey = "V540TrialDays";
         private const string PackageFreeProEndKey = "FreeProEndsUtcTicks";
 
         /// <summary>
-        /// Reads the programme end date from settings.json and the package hive (earliest wins, like the trial start);
-        /// the first run of this version fixes it at now + 3 days and writes it to both.
+        /// Reads the legacy programme end date from settings.json and the package hive for backward compatibility.
         /// </summary>
         private void LoadFreeProEnd()
         {
@@ -226,34 +297,44 @@ namespace QuickAudioSwitcher.Services
         private static DateTime? Earliest(DateTime? a, DateTime? b) =>
             a.HasValue && b.HasValue ? (a.Value <= b.Value ? a : b) : a ?? b;
 
-        private static DateTime? ReadPackageTrialStart()
+        private static (DateTime? startUtc, int days) ReadPackageV540Trial()
         {
-            if (!IsRunningPackaged()) return null;
+            if (!IsRunningPackaged()) return (null, 0);
             try
             {
                 var values = global::Windows.Storage.ApplicationData.Current.LocalSettings.Values;
-                if (values.TryGetValue(PackageTrialKey, out var raw) && raw is long ticks && ticks > 0)
+                DateTime? startUtc = null;
+                int days = 0;
+
+                if (values.TryGetValue(PackageV540TrialStartKey, out var rawTicks) && rawTicks is long ticks && ticks > 0)
                 {
-                    return new DateTime(ticks, DateTimeKind.Utc);
+                    startUtc = new DateTime(ticks, DateTimeKind.Utc);
                 }
+                if (values.TryGetValue(PackageV540TrialDaysKey, out var rawDays) && rawDays is int d && d > 0)
+                {
+                    days = d;
+                }
+                return (startUtc, days);
             }
             catch (Exception ex)
             {
-                DiagnosticLogger.Instance.LogError("[StoreLicenseService] ReadPackageTrialStart failed", ex);
+                DiagnosticLogger.Instance.LogError("[StoreLicenseService] ReadPackageV540Trial failed", ex);
             }
-            return null;
+            return (null, 0);
         }
 
-        private static void WritePackageTrialStart(DateTime startUtc)
+        private static void WritePackageV540Trial(DateTime startUtc, int trialDays)
         {
             if (!IsRunningPackaged()) return;
             try
             {
-                global::Windows.Storage.ApplicationData.Current.LocalSettings.Values[PackageTrialKey] = startUtc.ToUniversalTime().Ticks;
+                var values = global::Windows.Storage.ApplicationData.Current.LocalSettings.Values;
+                values[PackageV540TrialStartKey] = startUtc.ToUniversalTime().Ticks;
+                values[PackageV540TrialDaysKey] = trialDays;
             }
             catch (Exception ex)
             {
-                DiagnosticLogger.Instance.LogError("[StoreLicenseService] WritePackageTrialStart failed", ex);
+                DiagnosticLogger.Instance.LogError("[StoreLicenseService] WritePackageV540Trial failed", ex);
             }
         }
 
@@ -262,7 +343,9 @@ namespace QuickAudioSwitcher.Services
             lock (_lock)
             {
                 if (_isTrialStarted) return false;
-                if (FreeProProgram.IsOver(_freeProEndsUtc, DateTime.UtcNow)) return false;   // the programme has ended
+                var settings = _settingsManager?.CurrentSettings;
+                _trialDurationDays = FreeProProgram.GetV540TrialDays(settings);
+                _isReturningBetaTrial = _trialDurationDays >= FreeProProgram.ReturningBetaTrialDays;
                 _isTrialStarted = true;
                 _trialStartDateUtc = DateTime.UtcNow;
 
@@ -271,21 +354,23 @@ namespace QuickAudioSwitcher.Services
                     _currentStatus = LicenseStatus.TrialActive;
                 }
 
-                WritePackageTrialStart(_trialStartDateUtc.Value);
+                WritePackageV540Trial(_trialStartDateUtc.Value, _trialDurationDays);
 
                 if (_settingsManager != null)
                 {
                     try
                     {
-                        var settings = _settingsManager.CurrentSettings;
-                        settings.License.IsTrialStarted = true;
-                        settings.License.TrialStartDateUtc = _trialStartDateUtc;
-                        settings.License.TrialDurationDays = _trialDurationDays;
-                        _ = _settingsManager.SaveSettingsAsync(settings);
+                        var current = _settingsManager.CurrentSettings;
+                        current.License.V540TrialStartUtcTicks = _trialStartDateUtc.Value.ToUniversalTime().Ticks;
+                        current.License.V540TrialDays = _trialDurationDays;
+                        current.License.IsTrialStarted = true;
+                        current.License.TrialStartDateUtc = _trialStartDateUtc;
+                        current.License.TrialDurationDays = _trialDurationDays;
+                        _ = _settingsManager.SaveSettingsAsync(current);
                     }
                     catch (Exception ex)
                     {
-                        DiagnosticLogger.Instance.LogError("[StoreLicenseService] Error saving trial settings", ex);
+                        DiagnosticLogger.Instance.LogError("[StoreLicenseService] Error saving v5.4.0.0 trial settings", ex);
                     }
                 }
             }
@@ -565,7 +650,14 @@ namespace QuickAudioSwitcher.Services
 
         private async void OnOfflineLicensesChanged(StoreContext sender, object args)
         {
-            await CheckLicenseAsync();
+            try
+            {
+                await CheckLicenseAsync();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[StoreLicenseService] OnOfflineLicensesChanged failed", ex);
+            }
         }
 
         private void UpdateStatus(LicenseStatus newStatus)

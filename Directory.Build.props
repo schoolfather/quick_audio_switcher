@@ -5,12 +5,12 @@
     Microsoft Store requires every submission to have a higher version than the last one.
   -->
   <PropertyGroup>
-    <QasVersion>3.5.2.0</QasVersion>
+    <QasVersion>5.4.0.0</QasVersion>
     <Version>$(QasVersion)</Version>
     <AssemblyVersion>$(QasVersion)</AssemblyVersion>
     <FileVersion>$(QasVersion)</FileVersion>
     <Company>MTD Studio</Company>
-    <Product>Quick Audio Switcher</Product>
+    <Product>SoundBar</Product>
     <Copyright>Copyright © 2026 MTD Studio. All rights reserved.</Copyright>
   </PropertyGroup>
 </Project>

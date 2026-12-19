@@ -26,9 +26,6 @@ namespace QuickAudioSwitcher.Tests.Suites
             registry.Add("ProRules_PreviewHistoryPauseAndResume", ProRules_PreviewHistoryPauseAndResume);
             registry.Add("ProProfiles_BundleRemapsReferencesAndDisablesRules", ProProfiles_BundleRemapsReferencesAndDisablesRules);
 
-            registry.Add("ObsAudio_CreatesOnlyGameAndMic", ObsAudio_CreatesOnlyGameAndMic);
-            registry.Add("ObsAudio_BlocksGlobalAudioAndCleansUpFailedScene", ObsAudio_BlocksGlobalAudioAndCleansUpFailedScene);
-
             // Model & Schema tests
             registry.Add("Test_RuleEngine_AutoSwitchRule_ConvenienceProperties", Test_RuleEngine_AutoSwitchRule_ConvenienceProperties);
             registry.Add("Test_RuleEngine_MuteSystemSounds_WhileRuleActive", Test_RuleEngine_MuteSystemSounds);
@@ -67,70 +64,6 @@ namespace QuickAudioSwitcher.Tests.Suites
             // Watcher tests
             registry.Add("Test_RuleEngine_ForegroundWatcher_LifecycleAndEventDispatch", Test_ForegroundWatcher_LifecycleAndEventDispatch);
             registry.Add("Test_RuleEngine_MicrophoneWatcher_LifecycleAndStateDispatch", Test_MicrophoneWatcher_LifecycleAndStateDispatch);
-        }
-
-        private static void ObsAudio_CreatesOnlyGameAndMic()
-        {
-            var requests = new List<(string Type, JsonElement Data)>();
-            string window = ObsAudioSetup.EncodeWindow("Game: #1", "GameWindow", "game.exe");
-            Assert.AreEqual("Game#3A #221:GameWindow:game.exe", window);
-            Assert.AreEqual("zTM5ki6L2vVvBQiTG9ckH1Lh64AbnCf6XZ226UmnkIA=",
-                ObsAudioSetup.Authenticate("password", "salt", "challenge"));
-
-            var scene = ObsAudioSetup.ConfigureSceneAsync((type, data, _) =>
-            {
-                requests.Add((type, JsonSerializer.SerializeToElement(data)));
-                return System.Threading.Tasks.Task.FromResult(type switch
-                {
-                    "GetInputKindList" => JsonSerializer.SerializeToElement(new
-                    {
-                        inputKinds = new[] { "wasapi_process_output_capture", "wasapi_input_capture" }
-                    }),
-                    "GetSpecialInputs" => JsonSerializer.SerializeToElement(new { desktop1 = (string?)null, mic1 = "Mic/Aux" }),
-                    "GetInputMute" => JsonSerializer.SerializeToElement(new { inputMuted = true }),
-                    _ => default
-                });
-            }, window, "game.exe", "my-mic", CancellationToken.None).GetAwaiter().GetResult();
-
-            Assert.IsTrue(scene.StartsWith("QAS game ", StringComparison.Ordinal));
-            var created = requests.Where(request => request.Type == "CreateInput").Select(request => request.Data).ToArray();
-            Assert.AreEqual(2, created.Length);
-            Assert.AreEqual("wasapi_process_output_capture", created[0].GetProperty("inputKind").GetString());
-            Assert.AreEqual(window, created[0].GetProperty("inputSettings").GetProperty("window").GetString());
-            Assert.AreEqual("my-mic", created[1].GetProperty("inputSettings").GetProperty("device_id").GetString());
-            Assert.IsFalse(requests.Any(request => request.Type is "SetCurrentProgramScene" or "SetInputMute"));
-        }
-
-        private static void ObsAudio_BlocksGlobalAudioAndCleansUpFailedScene()
-        {
-            bool globalMuted = false;
-            int created = 0;
-            var requests = new List<string>();
-            System.Threading.Tasks.Task<JsonElement> Request(string type, object? data, CancellationToken token)
-            {
-                requests.Add(type);
-                if (type == "CreateInput" && ++created == 2) throw new ObsAudioSetupException("Mic creation failed.");
-                return System.Threading.Tasks.Task.FromResult(type switch
-                {
-                    "GetInputKindList" => JsonSerializer.SerializeToElement(new
-                    {
-                        inputKinds = new[] { "wasapi_process_output_capture", "wasapi_input_capture" }
-                    }),
-                    "GetSpecialInputs" => JsonSerializer.SerializeToElement(new { desktop1 = "Desktop Audio" }),
-                    "GetInputMute" => JsonSerializer.SerializeToElement(new { inputMuted = globalMuted }),
-                    _ => default
-                });
-            }
-
-            void Create() => ObsAudioSetup.ConfigureSceneAsync(Request, "Game:Class:game.exe",
-                "game.exe", "my-mic", CancellationToken.None).GetAwaiter().GetResult();
-
-            Assert.Throws<ObsAudioSetupException>(Create);
-            Assert.IsFalse(requests.Contains("CreateScene"));
-            globalMuted = true;
-            Assert.Throws<ObsAudioSetupException>(Create);
-            Assert.AreEqual(2, requests.Count(type => type == "RemoveInput"));
-            Assert.AreEqual("RemoveScene", requests.Last());
         }
 
         private static void ProRules_PreviewHistoryPauseAndResume()

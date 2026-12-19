@@ -234,8 +234,7 @@ namespace QuickAudioSwitcher.Core.Services
             string? preferredCaptureId,
             Action<string, ERole> setCaptureAction)
         {
-            if (_licenseService != null && !_licenseService.IsPro)
-                return false;
+            // v4 Entitlement: Ignoring controller hijack & Bluetooth separate-mic mitigation is Free.
 
             if (flow != EDataFlow.eCapture)
                 return false;
@@ -296,8 +295,7 @@ namespace QuickAudioSwitcher.Core.Services
             string? expectedDeviceId,
             Action<string, ERole> revertAction)
         {
-            if (_licenseService != null && !_licenseService.IsPro)
-                return false;
+            // v4 Entitlement: Controller auto-hijack suppression is Free.
 
             lock (_stateLock)
             {

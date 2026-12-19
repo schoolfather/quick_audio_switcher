@@ -6,12 +6,12 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="App_ConsoleAlreadyRunning" xml:space="preserve"><value>
-[Quick Audio Switcher] Already running. Opening the control panel...</value></data>
+[SoundBar Beta] Already running. Opening the control panel...</value></data>
   <data name="App_ConsoleCapture" xml:space="preserve"><value> • Ctrl + Alt + W     : Next microphone</value></data>
   <data name="App_ConsoleFlyout" xml:space="preserve"><value> • Win + Alt + V      : Open the control panel</value></data>
   <data name="App_ConsoleMic" xml:space="preserve"><value> • Alt + M            : Mute / unmute microphone</value></data>
   <data name="App_ConsolePlayback" xml:space="preserve"><value> • Ctrl + Alt + Q     : Next playback device</value></data>
-  <data name="App_ConsoleRunning" xml:space="preserve"><value> Quick Audio Switcher (QAS) is running in the background</value></data>
+  <data name="App_ConsoleRunning" xml:space="preserve"><value> SoundBar Beta is running in the background</value></data>
   <data name="App_ConsoleScroll" xml:space="preserve"><value> • Hold Alt + scroll : Change the volume of the app under the cursor</value></data>
   <data name="App_ConsoleTray" xml:space="preserve"><value> • The icon is in the taskbar notification area (click ^ if hidden)</value></data>
   <data name="App_OpenSettingsError" xml:space="preserve"><value>Could not open Settings:
@@ -19,7 +19,7 @@
 
 Details are in the log file:
 %LOCALAPPDATA%\QuickAudioSwitcher\logs\diagnostic.log</value></data>
-  <data name="App_StartupError" xml:space="preserve"><value>Quick Audio Switcher could not start: {0}</value></data>
+  <data name="App_StartupError" xml:space="preserve"><value>SoundBar Beta could not start: {0}</value></data>
   <data name="Common_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Common_Error" xml:space="preserve"><value>Error</value></data>
   <data name="Common_Microphone" xml:space="preserve"><value>Microphone</value></data>
@@ -101,6 +101,7 @@ Details are in the log file:
   <data name="Island_BtOff" xml:space="preserve"><value>Bluetooth is turned off</value></data>
   <data name="Island_BtOpenSettings" xml:space="preserve"><value>Open Windows Bluetooth Settings</value></data>
   <data name="Island_BtTitle" xml:space="preserve"><value>Bluetooth Audio</value></data>
+  <data name="Island_CalendarMonthFormat" xml:space="preserve"><value>{0} {1}</value></data>
   <data name="Island_CalendarNotePlaceholder" xml:space="preserve"><value>Add a quick note...</value></data>
   <data name="Island_CalendarToday" xml:space="preserve"><value>Today</value></data>
   <data name="Island_CallAutopilot" xml:space="preserve"><value>Call Auto</value></data>
@@ -109,9 +110,10 @@ Details are in the log file:
   <data name="Island_Disconnected" xml:space="preserve"><value>Disconnected</value></data>
   <data name="Island_DisconnectedMoved" xml:space="preserve"><value>{0} → now {1}</value></data>
   <data name="Island_Favorite" xml:space="preserve"><value>Favourite</value></data>
-  <data name="Island_FlyoutTooltip" xml:space="preserve"><value>Open Quick Audio Switcher Flyout</value></data>
+  <data name="Island_FlyoutTooltip" xml:space="preserve"><value>Open SoundBar Beta Flyout</value></data>
   <data name="Island_HideHidden" xml:space="preserve"><value>Hide hidden</value></data>
   <data name="Island_MenuComms" xml:space="preserve"><value>Set as default for calls</value></data>
+  <data name="Island_MenuEdgeNotch" xml:space="preserve"><value>Top-Edge Notch (MacBook style)</value></data>
   <data name="Island_MenuFullSync" xml:space="preserve"><value>Sync Audio &amp; Devices</value></data>
   <data name="Island_MenuHide" xml:space="preserve"><value>Hide this device</value></data>
   <data name="Island_MenuHide5s" xml:space="preserve"><value>Hide for 5 seconds</value></data>
@@ -134,9 +136,15 @@ Details are in the log file:
   <data name="Island_Next" xml:space="preserve"><value>Next track</value></data>
   <data name="Island_NoDevice" xml:space="preserve"><value>No audio device found</value></data>
   <data name="Island_NotchModeFeedbackFormat" xml:space="preserve"><value>Notch Mode: {0}</value></data>
+  <data name="Island_NotchModeFixed" xml:space="preserve"><value>Fixed</value></data>
   <data name="Island_NotchModeFixedTip" xml:space="preserve"><value>Fixed: Always visible at the top of the screen</value></data>
+  <data name="Island_NotchModePeek" xml:space="preserve"><value>Peek</value></data>
   <data name="Island_NotchModePeekTip" xml:space="preserve"><value>Peek: Appears only when hovering the top edge</value></data>
+  <data name="Island_NotchModeSmart" xml:space="preserve"><value>Smart</value></data>
   <data name="Island_NotchModeSmartTip" xml:space="preserve"><value>Smart: Auto-hides when idle or fullscreen</value></data>
+  <data name="Island_NotchModeTitle" xml:space="preserve"><value>Notch Mode</value></data>
+  <data name="Island_StatusOff" xml:space="preserve"><value>Off</value></data>
+  <data name="Island_StatusOn" xml:space="preserve"><value>On</value></data>
   <data name="Island_NotifBtnTooltip" xml:space="preserve"><value>Activity &amp; Notifications (Right-click: Win + N)</value></data>
   <data name="Island_NotifCenterTooltip" xml:space="preserve"><value>Open Windows Notification Center (Win + N)</value></data>
   <data name="Island_NotifClear" xml:space="preserve"><value>Clear</value></data>
@@ -172,7 +180,7 @@ Details are in the log file:
   <data name="Island_ProUpgradeBannerFormat" xml:space="preserve"><value>💎 {0} · Unlock Pro / Free Trial</value></data>
   <data name="Island_ReloadTooltip" xml:space="preserve"><value>Refresh Devices, Telemetry &amp; Dynamic Island</value></data>
   <data name="Island_ReloadedFeedback" xml:space="preserve"><value>Dynamic Island &amp; audio devices refreshed</value></data>
-  <data name="Island_SettingsTooltip" xml:space="preserve"><value>Open Quick Audio Switcher Settings</value></data>
+  <data name="Island_SettingsTooltip" xml:space="preserve"><value>Open SoundBar Beta Settings</value></data>
   <data name="Island_ShowAll" xml:space="preserve"><value>Show hidden</value></data>
   <data name="Island_SoloFocus" xml:space="preserve"><value>Solo Focus</value></data>
   <data name="Island_StereoBalance" xml:space="preserve"><value>L/R Balance</value></data>
@@ -195,10 +203,14 @@ Details are in the log file:
   <data name="Island_TimerBreak5m" xml:space="preserve"><value>Break 5m</value></data>
   <data name="Island_TimerDone" xml:space="preserve"><value>Time's up!</value></data>
   <data name="Island_TimerFocusMute" xml:space="preserve"><value>Focus Mute</value></data>
+  <data name="Island_TimerMinSuffix" xml:space="preserve"><value>m</value></data>
+  <data name="Island_TimerPause" xml:space="preserve"><value>Pause</value></data>
   <data name="Island_TimerPaused" xml:space="preserve"><value>Paused</value></data>
   <data name="Island_TimerReady" xml:space="preserve"><value>Ready</value></data>
+  <data name="Island_TimerResume" xml:space="preserve"><value>Resume</value></data>
   <data name="Island_TimerRunning" xml:space="preserve"><value>Focus</value></data>
   <data name="Island_TimerSleepFade" xml:space="preserve"><value>Sleep Fade</value></data>
+  <data name="Island_TimerStart" xml:space="preserve"><value>Start</value></data>
   <data name="Island_ToggleOffFormat" xml:space="preserve"><value>○ {0}: Off</value></data>
   <data name="Island_ToggleOnFormat" xml:space="preserve"><value>✓ {0}: On</value></data>
   <data name="Island_UseNow" xml:space="preserve"><value>Use now</value></data>
@@ -256,15 +268,15 @@ Details are in the log file:
   <data name="Onboarding_KeysText" xml:space="preserve"><value>They work everywhere, even inside full-screen games. Change them in Settings → Hotkeys.</value></data>
   <data name="Onboarding_KeysTitle" xml:space="preserve"><value>Shortcuts worth remembering</value></data>
   <data name="Onboarding_Next" xml:space="preserve"><value>Next</value></data>
-  <data name="Onboarding_ReadyText" xml:space="preserve"><value>Keep Quick Audio Switcher running in the background so your shortcuts are always ready.</value></data>
+  <data name="Onboarding_ReadyText" xml:space="preserve"><value>Keep SoundBar Beta running in the background so your shortcuts are always ready.</value></data>
   <data name="Onboarding_ReadyTitle" xml:space="preserve"><value>You're all set</value></data>
   <data name="Onboarding_StreamerText" xml:space="preserve"><value>Call Autopilot pauses music on calls, Solo Focus mutes distractions in one click, and global shortcuts work even inside fullscreen games.</value></data>
   <data name="Onboarding_StreamerTitle" xml:space="preserve"><value>Autopilot &amp; Power Shortcuts</value></data>
   <data name="Onboarding_SurfacesText" xml:space="preserve"><value>Toggle any desktop surface live right now — dock a vertical side-edge volume notch, streamer HUD, taskbar spectrum, or rounded corners.</value></data>
   <data name="Onboarding_SurfacesTitle" xml:space="preserve"><value>4 Floating Pro Surfaces</value></data>
-  <data name="Onboarding_TrayHint" xml:space="preserve"><value>Quick Audio Switcher lives in the notification area next to the clock (click ^ if you don't see it).</value></data>
+  <data name="Onboarding_TrayHint" xml:space="preserve"><value>SoundBar Beta lives in the notification area next to the clock (click ^ if you don't see it).</value></data>
   <data name="Onboarding_WelcomeText" xml:space="preserve"><value>Switch speakers, headphones and microphones in one click, and control each app's volume from the keyboard. First, pick your language and look.</value></data>
-  <data name="Onboarding_WelcomeTitle" xml:space="preserve"><value>Welcome to Quick Audio Switcher</value></data>
+  <data name="Onboarding_WelcomeTitle" xml:space="preserve"><value>Welcome to SoundBar Beta</value></data>
   <data name="Osd_AutoConnected" xml:space="preserve"><value>Connected</value></data>
   <data name="Osd_AutoReturned" xml:space="preserve"><value>Back to</value></data>
   <data name="Osd_Capture" xml:space="preserve"><value>Recording device</value></data>
@@ -300,14 +312,14 @@ Details are in the log file:
   <data name="Palette_Profile" xml:space="preserve"><value>Activate profile {0}</value></data>
   <data name="Palette_Results" xml:space="preserve"><value>Results</value></data>
   <data name="Paywall_001" xml:space="preserve"><value>Close</value></data>
-  <data name="Paywall_002" xml:space="preserve"><value>Upgrade to Quick Audio Switcher Pro</value></data>
-  <data name="Paywall_003" xml:space="preserve"><value>Pro audio control, automation &amp; desktop surfaces — one-time unlock</value></data>
+  <data name="Paywall_002" xml:space="preserve"><value>Upgrade to SoundBar Pro</value></data>
+  <data name="Paywall_003" xml:space="preserve"><value>Four essential Pro audio tools — one-time lifetime unlock</value></data>
   <data name="Paywall_011" xml:space="preserve"><value>Lifetime license</value></data>
   <data name="Paywall_012" xml:space="preserve"><value>Recommended</value></data>
   <data name="Paywall_013" xml:space="preserve"><value>Pay once, use it forever on Windows</value></data>
   <data name="Paywall_014" xml:space="preserve"><value>One-time purchase</value></data>
   <data name="Paywall_015" xml:space="preserve"><value>Start free trial</value></data>
-  <data name="Paywall_016" xml:space="preserve"><value>Unlock Pro · $3.99</value></data>
+  <data name="Paywall_016" xml:space="preserve"><value>Unlock SoundBar Pro</value></data>
   <data name="Paywall_017" xml:space="preserve"><value>Restore purchase</value></data>
   <data name="Paywall_018" xml:space="preserve"><value>Secured by Microsoft Store</value></data>
   <data name="Paywall_B1Text" xml:space="preserve"><value>Route apps to separate outputs and balance game vs. voice chat in one dial.</value></data>
@@ -320,7 +332,7 @@ Details are in the log file:
   <data name="Paywall_B4Title" xml:space="preserve"><value>Mic lock, hijack &amp; Bluetooth guards</value></data>
   <data name="Paywall_B5Text" xml:space="preserve"><value>1-click Stream Deck plugin, local HTTP/CLI automation, Radial Wheel &amp; Command Palette.</value></data>
   <data name="Paywall_B5Title" xml:space="preserve"><value>Elgato Stream Deck &amp; local REST API</value></data>
-  <data name="Paywall_FreeNote" xml:space="preserve"><value>Device switching, Dynamic Island, Alt + scroll, mic mute &amp; settings backup stay free forever.</value></data>
+  <data name="Paywall_FreeNote" xml:space="preserve"><value>Device switching, per-app volume mixer, Now Playing, Pill OSD, and global hotkeys stay free forever.</value></data>
   <data name="ProSurfaces_PreviewToastFormat" xml:space="preserve"><value>✨ Previewing Pro Floating Surfaces · {0}s left</value></data>
   <data name="Pro_AppOutput" xml:space="preserve"><value>Target Output Device</value></data>
   <data name="Pro_FallbackMic" xml:space="preserve"><value>Fallback Microphone</value></data>
@@ -334,9 +346,9 @@ Details are in the log file:
   <data name="Pro_ProfilesImported" xml:space="preserve"><value>Imported {0} profiles and {1} rules</value></data>
   <data name="Pro_PurchaseFailed" xml:space="preserve"><value>The purchase could not be completed: {0}</value></data>
   <data name="Pro_PurchaseFailedTitle" xml:space="preserve"><value>Purchase failed</value></data>
-  <data name="Pro_PurchaseSuccess" xml:space="preserve"><value>Thank you! Quick Audio Switcher Pro is now unlocked.</value></data>
+  <data name="Pro_PurchaseSuccess" xml:space="preserve"><value>Thank you! SoundBar Pro is now unlocked.</value></data>
   <data name="Pro_RestoreNotFound" xml:space="preserve"><value>No Pro purchase was found for this Microsoft account.</value></data>
-  <data name="Pro_RestoreSuccess" xml:space="preserve"><value>Your Quick Audio Switcher Pro license has been restored.</value></data>
+  <data name="Pro_RestoreSuccess" xml:space="preserve"><value>Your SoundBar Pro license has been restored.</value></data>
   <data name="Pro_RestoreTitle" xml:space="preserve"><value>Restore purchase</value></data>
   <data name="Pro_RuleLastRun" xml:space="preserve"><value>Rule "{0}" triggered by "{1}" activated "{2}" at {3}</value></data>
   <data name="Pro_RulePreview" xml:space="preserve"><value>Preview: Rule "{0}" ({1}) -&gt; "{2}"</value></data>
@@ -345,7 +357,7 @@ Details are in the log file:
   <data name="Pro_RulesPausedFor" xml:space="preserve"><value>Rules paused for {0} minutes</value></data>
   <data name="Pro_RulesResumed" xml:space="preserve"><value>Rules resumed</value></data>
   <data name="Pro_StoreUnavailable" xml:space="preserve"><value>Microsoft Store is not available in this build.</value></data>
-  <data name="Pro_Title" xml:space="preserve"><value>QAS Pro</value></data>
+  <data name="Pro_Title" xml:space="preserve"><value>SoundBar Pro</value></data>
   <data name="Pro_TransferError" xml:space="preserve"><value>Transfer error: {0}</value></data>
   <data name="Pro_UpgradeTitle" xml:space="preserve"><value>Upgrade successful</value></data>
   <data name="Profile_DefaultGaming" xml:space="preserve"><value>🎮 Gaming &amp; Streaming</value></data>
@@ -355,7 +367,7 @@ Details are in the log file:
 
 The "free Pro for one month" programme has now ended. The free Pro offer stays for the remaining {0} days (until {1}); after that, Pro becomes a paid plan.
 
-Thank you for using Quick Audio Switcher and for your patience and support.</value></data>
+Thank you for using SoundBar and for your patience and support.</value></data>
   <data name="Promo_EndTitle" xml:space="preserve"><value>A sincere apology from the publisher</value></data>
   <data name="Radial_AlreadyThere" xml:space="preserve"><value>Already using it</value></data>
   <data name="Radial_AppDown" xml:space="preserve"><value>App volume down</value></data>
@@ -384,7 +396,7 @@ Thank you for using Quick Audio Switcher and for your patience and support.</val
   <data name="SettingsVm_Imported" xml:space="preserve"><value>Settings imported ✓</value></data>
   <data name="SettingsVm_LanguageApplied" xml:space="preserve"><value>Language: {0}</value></data>
   <data name="SettingsVm_LicenseFree" xml:space="preserve"><value>Free edition</value></data>
-  <data name="SettingsVm_LicensePro" xml:space="preserve"><value>QAS Pro (lifetime)</value></data>
+  <data name="SettingsVm_LicensePro" xml:space="preserve"><value>SoundBar Pro (lifetime)</value></data>
   <data name="SettingsVm_LicenseTrial" xml:space="preserve"><value>Pro trial ({0} days left)</value></data>
   <data name="SettingsVm_MinimizedOff" xml:space="preserve"><value>Will open the control panel at startup</value></data>
   <data name="SettingsVm_MinimizedOn" xml:space="preserve"><value>Will start minimized to the notification area</value></data>
@@ -413,7 +425,7 @@ Your hotkeys and audio profiles will be reset. Your Pro license is kept.</value>
   <data name="SettingsVm_ResetDone" xml:space="preserve"><value>All settings were reset to defaults ✓</value></data>
   <data name="SettingsVm_ResetTitle" xml:space="preserve"><value>Reset settings</value></data>
   <data name="SettingsVm_RestoreNone" xml:space="preserve"><value>No Pro purchase found on this account.</value></data>
-  <data name="SettingsVm_RestoreOk" xml:space="preserve"><value>QAS Pro license restored.</value></data>
+  <data name="SettingsVm_RestoreOk" xml:space="preserve"><value>SoundBar Pro license restored.</value></data>
   <data name="SettingsVm_RuleAction" xml:space="preserve"><value>→ Profile "{0}" · cooldown {1}s</value></data>
   <data name="SettingsVm_RuleCreated" xml:space="preserve"><value>Rule created.</value></data>
   <data name="SettingsVm_RuleDeleted" xml:space="preserve"><value>Rule deleted.</value></data>
@@ -505,7 +517,7 @@ Save them before closing?</value></data>
   <data name="Settings_066" xml:space="preserve"><value>Reset settings</value></data>
   <data name="Settings_067" xml:space="preserve"><value>Reset all hotkeys, appearance and audio settings to their defaults.</value></data>
   <data name="Settings_068" xml:space="preserve"><value>Reset to defaults</value></data>
-  <data name="Settings_069" xml:space="preserve"><value>Support Quick Audio Switcher</value></data>
+  <data name="Settings_069" xml:space="preserve"><value>Support SoundBar Beta</value></data>
   <data name="Settings_070" xml:space="preserve"><value>Your rating and review on Microsoft Store help other people find the app.</value></data>
   <data name="Settings_071" xml:space="preserve"><value>Rate the app</value></data>
   <data name="Settings_072" xml:space="preserve"><value>Hotkeys</value></data>
@@ -542,7 +554,7 @@ Save them before closing?</value></data>
   <data name="Settings_103" xml:space="preserve"><value>Recording devices</value></data>
   <data name="Settings_104" xml:space="preserve"><value>Profiles &amp; automatic rules</value></data>
   <data name="Settings_105" xml:space="preserve"><value>Manage complete audio setups and rules that switch them automatically by app or microphone.</value></data>
-  <data name="Settings_106" xml:space="preserve"><value>Quick Audio Switcher Pro</value></data>
+  <data name="Settings_106" xml:space="preserve"><value>SoundBar Pro</value></data>
   <data name="Settings_107" xml:space="preserve"><value>Switch devices automatically when you open a game or join a meeting (Zoom, Meet, Teams).</value></data>
   <data name="Settings_108" xml:space="preserve"><value>Audio profiles</value></data>
   <data name="Settings_109" xml:space="preserve"><value>New profile</value></data>
@@ -648,7 +660,7 @@ Save them before closing?</value></data>
   <data name="Settings_PauseOnDisconnectText" xml:space="preserve"><value>If your headphones are unplugged or switch off, playback pauses instead of suddenly playing on the speakers.</value></data>
   <data name="Settings_PauseOnDisconnectTitle" xml:space="preserve"><value>Pause when the output disconnects</value></data>
   <data name="Settings_PinDefault" xml:space="preserve"><value>Pin as default</value></data>
-  <data name="Settings_PinDefaultTip" xml:space="preserve"><value>Pro: if Windows or a driver switches the default device to something else on its own, switch back to this one. Switching with Quick Audio Switcher is always respected.</value></data>
+  <data name="Settings_PinDefaultTip" xml:space="preserve"><value>Pro: if Windows or a driver switches the default device to something else on its own, switch back to this one. Switching with SoundBar is always respected.</value></data>
   <data name="Settings_ProBadge" xml:space="preserve"><value>PRO</value></data>
   <data name="Settings_ProSurfacesPreviewBtn" xml:space="preserve"><value>10s Live Preview</value></data>
   <data name="Settings_ProSurfacesPreviewText" xml:space="preserve"><value>Preview all Pro Desktop Surfaces live on your screen for 10 seconds.</value></data>
@@ -685,7 +697,7 @@ Save them before closing?</value></data>
   <data name="Settings_TokenGenerated" xml:space="preserve"><value>New token generated.</value></data>
   <data name="Settings_TokenHide" xml:space="preserve"><value>Hide token</value></data>
   <data name="Settings_TokenReveal" xml:space="preserve"><value>Show token</value></data>
-  <data name="Settings_TrayDoubleClickText" xml:space="preserve"><value>What happens when you double-click the Quick Audio Switcher icon.</value></data>
+  <data name="Settings_TrayDoubleClickText" xml:space="preserve"><value>What happens when you double-click the SoundBar tray icon.</value></data>
   <data name="Settings_TrayDoubleClickTitle" xml:space="preserve"><value>Double-click the tray icon</value></data>
   <data name="Settings_TraySection" xml:space="preserve"><value>Tray icon</value></data>
   <data name="Settings_VolMemSection" xml:space="preserve"><value>Volume safety</value></data>
@@ -709,7 +721,7 @@ Save them before closing?</value></data>
   <data name="StreamerHud_UnlockClickThrough" xml:space="preserve"><value>Unlock click-through (Hold Ctrl to click)</value></data>
   <data name="Support_Disclaimer" xml:space="preserve"><value>Every rating on Microsoft Store helps indie development. Pro unlocks all advanced features with a one-time Microsoft Store purchase.</value></data>
   <data name="Support_RateBtn" xml:space="preserve"><value>Rate on Microsoft Store</value></data>
-  <data name="Support_Subtitle" xml:space="preserve"><value>Quick Audio Switcher is crafted by an indie developer. Your support keeps new features and updates coming!</value></data>
+  <data name="Support_Subtitle" xml:space="preserve"><value>SoundBar Beta is crafted by an indie developer. Your support keeps new features and updates coming!</value></data>
   <data name="Support_Title" xml:space="preserve"><value>Support MTD Studio</value></data>
   <data name="Support_UpgradeProBtn" xml:space="preserve"><value>Upgrade to Pro</value></data>
   <data name="Theme_AdaptiveAlbum" xml:space="preserve"><value>Adaptive Album Art</value></data>
@@ -723,7 +735,7 @@ Save them before closing?</value></data>
   <data name="Tray_Action_OpenFlyout" xml:space="preserve"><value>Open the volume panel</value></data>
   <data name="Tray_Action_OpenSettings" xml:space="preserve"><value>Open Settings</value></data>
   <data name="Tray_Action_ToggleMic" xml:space="preserve"><value>Mute or unmute the microphone</value></data>
-  <data name="Tray_Exit" xml:space="preserve"><value>Exit Quick Audio Switcher</value></data>
+  <data name="Tray_Exit" xml:space="preserve"><value>Exit SoundBar Beta</value></data>
   <data name="Tray_NoProfiles" xml:space="preserve"><value>(No profiles yet)</value></data>
   <data name="Tray_Open" xml:space="preserve"><value>Open control panel</value></data>
   <data name="Tray_OverlaysMenu" xml:space="preserve"><value>Overlays &amp; Dynamic Island</value></data>
@@ -731,7 +743,7 @@ Save them before closing?</value></data>
   <data name="Tray_ReplayOnboarding" xml:space="preserve"><value>Replay Onboarding Tour</value></data>
   <data name="Tray_Settings" xml:space="preserve"><value>Settings &amp; automation...</value></data>
   <data name="Tray_Sleep" xml:space="preserve"><value>Sleep timer</value></data>
-  <data name="Tray_StatusTooltip" xml:space="preserve"><value>QAS: {0} ({1})
+  <data name="Tray_StatusTooltip" xml:space="preserve"><value>SoundBar Beta: {0} ({1})
 Mic: {2}</value></data>
   <data name="Tray_ToggleDynamicIsland" xml:space="preserve"><value>Dynamic Island</value></data>
   <data name="Tray_ToggleMic" xml:space="preserve"><value>Mute / unmute microphone</value></data>
@@ -739,7 +751,7 @@ Mic: {2}</value></data>
   <data name="Tray_ToggleSideEdge" xml:space="preserve"><value>Side-Edge Notch</value></data>
   <data name="Tray_ToggleStreamerHud" xml:space="preserve"><value>Streamer Glass HUD</value></data>
   <data name="Tray_ToggleTaskbarSpectrum" xml:space="preserve"><value>Taskbar Spectrum Dock</value></data>
-  <data name="Tray_Tooltip" xml:space="preserve"><value>Quick Audio Switcher (click to open)</value></data>
+  <data name="Tray_Tooltip" xml:space="preserve"><value>SoundBar Beta (click to open)</value></data>
   <data name="Tray_UnlockStreamerHud" xml:space="preserve"><value>Unlock Streamer HUD Click-Through</value></data>
   <data name="Trial_Active" xml:space="preserve"><value>Pro trial active · {0} days left</value></data>
   <data name="Trial_ActiveBadgeFormat" xml:space="preserve"><value>✨ Pro Trial · {0}d left</value></data>
@@ -787,10 +799,10 @@ Both are on by default. Keep them on?</value></data>
   <data name="Pro_FeaturePerAppMixer" xml:space="preserve"><value>Per-App Mixer</value></data>
   <data name="Pro_FeatureAutoSwitchProfiles" xml:space="preserve"><value>Auto-Switch &amp; Profiles</value></data>
   <data name="Pro_FeatureAudioStudio" xml:space="preserve"><value>Audio Studio</value></data>
-  <data name="Prompt_StartupTitle" xml:space="preserve"><value>Launch Quick Audio Switcher at startup?</value></data>
+  <data name="Prompt_StartupTitle" xml:space="preserve"><value>Launch SoundBar Beta at startup?</value></data>
   <data name="Prompt_StartupEnable" xml:space="preserve"><value>Enable</value></data>
   <data name="Prompt_StartupNotNow" xml:space="preserve"><value>Not now</value></data>
-  <data name="Prompt_RatingTitle" xml:space="preserve"><value>Enjoying Quick Audio Switcher? Rate us on Microsoft Store</value></data>
+  <data name="Prompt_RatingTitle" xml:space="preserve"><value>Enjoying SoundBar Beta? Rate us on Microsoft Store</value></data>
   <data name="Prompt_RatingRate" xml:space="preserve"><value>Rate</value></data>
   <data name="Prompt_RatingDismiss" xml:space="preserve"><value>Dismiss</value></data>
   <data name="Onboarding_Step1Title" xml:space="preserve"><value>Pick your favorite audio devices</value></data>
@@ -799,9 +811,9 @@ Both are on by default. Keep them on?</value></data>
   <data name="Onboarding_Step2Title" xml:space="preserve"><value>Set your quick-switch shortcut</value></data>
   <data name="Onboarding_Step2Subtitle" xml:space="preserve"><value>Press this shortcut anytime to cycle through your favorite devices — even in fullscreen games.</value></data>
   <data name="Onboarding_Step2HotkeyLabel" xml:space="preserve"><value>Cycle favorite output devices</value></data>
-  <data name="Onboarding_Step3Title" xml:space="preserve"><value>Meet your Dynamic Island</value></data>
-  <data name="Onboarding_Step3Subtitle" xml:space="preserve"><value>Hover or click the top notch to switch devices, adjust volume, and control media in one place.</value></data>
-  <data name="Onboarding_Step3TryBtn" xml:space="preserve"><value>Try expanding notch</value></data>
+  <data name="Onboarding_Step3Title" xml:space="preserve"><value>Meet Control Center &amp; Pill OSD</value></data>
+  <data name="Onboarding_Step3Subtitle" xml:space="preserve"><value>Switch devices, adjust per-app volume, and control Now Playing from the macOS-inspired Control Center and floating Pill OSD.</value></data>
+  <data name="Onboarding_Step3TryBtn" xml:space="preserve"><value>Preview Control Center &amp; OSD</value></data>
   <data name="Onboarding_Finish" xml:space="preserve"><value>Finish</value></data>
   <data name="Onboarding_StepIndicatorFormat" xml:space="preserve"><value>Step {0} of {1}</value></data>
   <data name="Island_ProPreviewChipFormat" xml:space="preserve"><value>Pro Preview · {0}s</value></data>
@@ -809,8 +821,8 @@ Both are on by default. Keep them on?</value></data>
   <data name="Onboarding_Step1InputHeader" xml:space="preserve"><value>Input devices (Microphones)</value></data>
   <data name="Onboarding_Step1EmptyInput" xml:space="preserve"><value>No active microphones detected.</value></data>
   <data name="Onboarding_Step2ConflictWarning" xml:space="preserve"><value>This shortcut conflicts with another hotkey or Windows shortcut. Pick a different combination.</value></data>
-  <data name="Onboarding_Step3FlyoutTitle" xml:space="preserve"><value>Quick Flyout Panel</value></data>
-  <data name="Onboarding_Step3FlyoutTip" xml:space="preserve"><value>Click the tray icon in the bottom-right corner or press Win + Alt + V anytime for the full mixer and Chat-Mix.</value></data>
+  <data name="Onboarding_Step3FlyoutTitle" xml:space="preserve"><value>SoundBar Beta Control Center</value></data>
+  <data name="Onboarding_Step3FlyoutTip" xml:space="preserve"><value>Click the tray icon or press Win + Alt + V anytime for quick device switching, Now Playing, and per-app mixer.</value></data>
   <data name="Pro_FeatureChatMix" xml:space="preserve"><value>Chat-Mix</value></data>
   <data name="Pro_ComparisonFreeHeader" xml:space="preserve"><value>Included Free</value></data>
   <data name="Pro_ComparisonProHeader" xml:space="preserve"><value>Pro (One-time unlock)</value></data>
@@ -867,4 +879,847 @@ Both are on by default. Keep them on?</value></data>
   <data name="Island_TabHideDetails" xml:space="preserve"><value>Tap again to go back</value></data>
   <data name="Island_AudioMoreMenu" xml:space="preserve"><value>More audio options</value></data>
   <data name="Island_FavoriteTooltip" xml:space="preserve"><value>Pin to quick chips</value></data>
+  <data name="Island_NotchHome" xml:space="preserve"><value>Back to notch</value></data>
+  <data name="Island_NotchTools" xml:space="preserve"><value>Open notch tools</value></data>
+  <data name="DesktopStudio_Desktop" xml:space="preserve"><value>Desktop</value></data>
+  <data name="DesktopStudio_PrivacyMaskedApp" xml:space="preserve"><value>Private</value></data>
+  <data name="DesktopStudio_MutedShort" xml:space="preserve"><value>MUTE</value></data>
+  <data name="DesktopStudio_AppMuted" xml:space="preserve"><value>Muted</value></data>
+  <data name="DesktopStudio_MenuSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="DesktopStudio_MenuWindowsSound" xml:space="preserve"><value>Windows Sound Settings</value></data>
+  <data name="DesktopStudio_MenuLockScreen" xml:space="preserve"><value>Lock Screen</value></data>
+  <data name="DesktopStudio_LogoTooltip" xml:space="preserve"><value>SoundBar Beta Menu</value></data>
+  <data name="DesktopStudio_AppAudioChipTooltip" xml:space="preserve"><value>Click to mute or unmute active app</value></data>
+  <data name="DesktopStudio_MicMuteTooltip" xml:space="preserve"><value>Toggle Microphone Mute</value></data>
+  <data name="DesktopStudio_SpotlightTooltip" xml:space="preserve"><value>Open Spotlight Search</value></data>
+  <data name="DesktopStudio_ControlCenterTooltip" xml:space="preserve"><value>Open Control Center</value></data>
+  <data name="DesktopStudio_CalendarTooltip" xml:space="preserve"><value>Open Calendar</value></data>
+  <data name="DesktopStudio_DockProfileTooltip" xml:space="preserve"><value>Switch Audio Profile</value></data>
+  <data name="DesktopStudio_DockOutputTooltip" xml:space="preserve"><value>Quick Switch Output</value></data>
+  <data name="DesktopStudio_MuteApp" xml:space="preserve"><value>Mute App</value></data>
+  <data name="DesktopStudio_UnmuteApp" xml:space="preserve"><value>Unmute App</value></data>
+  <data name="DesktopStudio_OutputDevice" xml:space="preserve"><value>Output Device</value></data>
+  <data name="DesktopStudio_SystemDefault" xml:space="preserve"><value>System Default</value></data>
+  <data name="DesktopStudio_PinToDock" xml:space="preserve"><value>Pin to Dock</value></data>
+  <data name="DesktopStudio_UnpinFromDock" xml:space="preserve"><value>Unpin from Dock</value></data>
+  <data name="DesktopStudio_DisplayNumberFormat" xml:space="preserve"><value>Display {0}</value></data>
+  <data name="DesktopStudio_DisplayPrimarySuffix" xml:space="preserve"><value>Primary</value></data>
+  <data name="Settings_MacGlassDockTitle" xml:space="preserve"><value>macOS Glass Dock (Desktop Studio)</value></data>
+  <data name="Settings_MacGlassDockText" xml:space="preserve"><value>Floating glass dock with smooth magnification, right-click per-app audio &amp; Studio Capsule</value></data>
+  <data name="Settings_MacTopMenuBarTitle" xml:space="preserve"><value>macOS Top Menu Bar (28px)</value></data>
+  <data name="Settings_MacTopMenuBarText" xml:space="preserve"><value>Top glass status bar with active app audio chip, mic/output &amp; Spotlight trigger</value></data>
+  <data name="Settings_DesktopStudioPreviewTooltip" xml:space="preserve"><value>Live 10-second preview</value></data>
+  <data name="Settings_DesktopStudioMonitorTitle" xml:space="preserve"><value>Desktop Studio Monitor</value></data>
+  <data name="Settings_DesktopStudioMonitorText" xml:space="preserve"><value>Choose which monitor displays the Top Menu Bar and Glass Dock</value></data>
+  <data name="Settings_MonitorModePrimary" xml:space="preserve"><value>Primary Monitor</value></data>
+  <data name="Settings_MonitorModeCursor" xml:space="preserve"><value>Cursor Monitor</value></data>
+  <data name="Settings_MonitorModeSpecific" xml:space="preserve"><value>Specific Monitor</value></data>
+  <data name="Settings_DesktopStudioSpecificMonitorLabel" xml:space="preserve"><value>Target display</value></data>
+  <data name="Flyout_ChatMix" xml:space="preserve">
+    <value>Game / Chat Mix</value>
+  </data>
+  <data name="Flyout_MediaNext" xml:space="preserve">
+    <value>Next track</value>
+  </data>
+  <data name="Flyout_MediaPlayPause" xml:space="preserve">
+    <value>Play / Pause</value>
+  </data>
+  <data name="Flyout_MediaPrevious" xml:space="preserve">
+    <value>Previous track</value>
+  </data>
+  <data name="Flyout_NowPlaying" xml:space="preserve">
+    <value>Now Playing</value>
+  </data>
+  <data name="Flyout_PrivacyHiddenSubtitle" xml:space="preserve">
+    <value>Presentation Privacy active</value>
+  </data>
+  <data name="Flyout_PrivacyHiddenTitle" xml:space="preserve">
+    <value>Hidden during screen share</value>
+  </data>
+  <data name="Flyout_Profiles" xml:space="preserve">
+    <value>Profiles</value>
+  </data>
+  <data name="Flyout_ResetChatMix" xml:space="preserve">
+    <value>Reset balance</value>
+  </data>
+  <data name="Onboarding_PreviewControlCenter" xml:space="preserve">
+    <value>Control Center</value>
+  </data>
+  <data name="Onboarding_PreviewPillOsd" xml:space="preserve">
+    <value>macOS Pill OSD</value>
+  </data>
+  <data name="Osd_LowBatteryMessageFormat" xml:space="preserve">
+    <value>{0} is at {1}%</value>
+  </data>
+  <data name="Osd_LowBatterySwitchFormat" xml:space="preserve">
+    <value>Switch to {0}</value>
+  </data>
+  <data name="Osd_LowBatteryTitle" xml:space="preserve">
+    <value>Low Battery</value>
+  </data>
+  <data name="Paywall_Pillar1Desc" xml:space="preserve">
+    <value>Send games, browsers, and music to different outputs.</value>
+  </data>
+  <data name="Paywall_Pillar1Title" xml:space="preserve">
+    <value>Per-App Audio Routing</value>
+  </data>
+  <data name="Paywall_Pillar2Desc" xml:space="preserve">
+    <value>Switch audio presets automatically for games and calls.</value>
+  </data>
+  <data name="Paywall_Pillar2Title" xml:space="preserve">
+    <value>Smart Auto-Switch &amp; Profiles</value>
+  </data>
+  <data name="Paywall_Pillar3Desc" xml:space="preserve">
+    <value>Balance voice chat with game audio and duck media on calls.</value>
+  </data>
+  <data name="Paywall_Pillar3Title" xml:space="preserve">
+    <value>Game / Chat Mix &amp; Auto-Ducking</value>
+  </data>
+  <data name="Paywall_Pillar4Desc" xml:space="preserve">
+    <value>Hijack Guard, Pause on Unplug, and Safe Volume protection.</value>
+  </data>
+  <data name="Paywall_Pillar4Title" xml:space="preserve">
+    <value>Smart Audio Guard</value>
+  </data>
+  <data name="Settings_AboutSection" xml:space="preserve">
+    <value>About SoundBar Beta</value>
+  </data>
+  <data name="Settings_AudioRoutingSubtitle" xml:space="preserve">
+    <value>Manage output and input devices, per-app routing, and Game / Chat Mix.</value>
+  </data>
+  <data name="Settings_AutomationSubtitle" xml:space="preserve">
+    <value>Configure audio profiles, smart auto-switch rules, Game Mode, and Call Autopilot.</value>
+  </data>
+  <data name="Settings_CallGameSection" xml:space="preserve">
+    <value>Call Autopilot &amp; Game Mode</value>
+  </data>
+  <data name="Settings_ChatMixAppsText" xml:space="preserve">
+    <value>Comma-separated process names treated as Chat in Game / Chat Mix (e.g. discord, teams, zoom).</value>
+  </data>
+  <data name="Settings_ChatMixAppsTitle" xml:space="preserve">
+    <value>Voice chat apps</value>
+  </data>
+  <data name="Settings_ChatMixDuckingSection" xml:space="preserve">
+    <value>Game / Chat Mix &amp; Auto-Ducking</value>
+  </data>
+  <data name="Settings_HotkeyCycleFavText" xml:space="preserve">
+    <value>Switch only between starred output devices.</value>
+  </data>
+  <data name="Settings_HotkeyCycleFavTitle" xml:space="preserve">
+    <value>Cycle favorite outputs</value>
+  </data>
+  <data name="Settings_HotkeyMasterMuteText" xml:space="preserve">
+    <value>Mute or unmute the active output device.</value>
+  </data>
+  <data name="Settings_HotkeyMasterMuteTitle" xml:space="preserve">
+    <value>Toggle master mute</value>
+  </data>
+  <data name="Settings_HotkeyMediaToggleText" xml:space="preserve">
+    <value>Control the active media player from anywhere.</value>
+  </data>
+  <data name="Settings_HotkeyMediaToggleTitle" xml:space="preserve">
+    <value>Play / Pause media</value>
+  </data>
+  <data name="Settings_NavAudioRouting" xml:space="preserve">
+    <value>Audio &amp; Routing</value>
+  </data>
+  <data name="Settings_NavAutomation" xml:space="preserve">
+    <value>Automation</value>
+  </data>
+  <data name="Settings_NowPlayingPrivacySection" xml:space="preserve">
+    <value>Now Playing &amp; Privacy</value>
+  </data>
+  <data name="Settings_PerAppRoutingInfoText" xml:space="preserve">
+    <value>Open SoundBar Control Center (Win + Alt + V) to pick a custom speaker or headset for any running app.</value>
+  </data>
+  <data name="Settings_PerAppRoutingInfoTitle" xml:space="preserve">
+    <value>Route individual apps to any output</value>
+  </data>
+  <data name="Settings_PerAppRoutingSection" xml:space="preserve">
+    <value>Per-App Audio Routing</value>
+  </data>
+  <data name="Settings_PresentationPrivacyText" xml:space="preserve">
+    <value>Mask track title, artist, and album art in SoundBar while screen-sharing or presenting.</value>
+  </data>
+  <data name="Settings_PresentationPrivacyTitle" xml:space="preserve">
+    <value>Presentation Privacy</value>
+  </data>
+  <data name="Settings_ProFeaturesCardDesc" xml:space="preserve">
+    <value>Unlock Per-App Routing, Smart Auto-Switch, Game/Chat Mix &amp; Smart Audio Guard.</value>
+  </data>
+  <data name="Settings_ProFeaturesCardTitle" xml:space="preserve">
+    <value>SoundBar Pro</value>
+  </data>
+  <data name="Settings_SearchPlaceholder" xml:space="preserve">
+    <value>Search settings...</value>
+  </data>
+  <data name="Settings_SmartDuckingLevelText" xml:space="preserve">
+    <value>Target volume for background apps while voice chat is active.</value>
+  </data>
+  <data name="Settings_SmartDuckingLevelTitle" xml:space="preserve">
+    <value>Ducked volume level</value>
+  </data>
+  <data name="Settings_SmartDuckingText" xml:space="preserve">
+    <value>Automatically lower music and background apps when Discord, Teams, or Zoom is active.</value>
+  </data>
+  <data name="Settings_SmartDuckingTitle" xml:space="preserve">
+    <value>Auto-Duck media during voice chat</value>
+  </data>
+  <data name="Settings_SmartGuardSection" xml:space="preserve">
+    <value>Smart Audio Guard</value>
+  </data>
+  <data name="Settings_WindowTitle" xml:space="preserve">
+    <value>SoundBar Beta — Settings</value>
+  </data>
+  <data name="Settings_GameChatText" xml:space="preserve">
+    <value>Quickly toggle voice chat priority in Game / Chat Mix.</value>
+  </data>
+  <data name="Settings_GameChatTitle" xml:space="preserve">
+    <value>Game / Chat priority toggle</value>
+  </data>
+  <data name="Osd_UnmuteMic" xml:space="preserve">
+    <value>Unmute</value>
+  </data>
+  <data name="Flyout_HideFromMixer" xml:space="preserve">
+    <value>Hide from Mixer</value>
+  </data>
+  <data name="Flyout_ShowHiddenAppsFormat" xml:space="preserve">
+    <value>Show {0} hidden</value>
+  </data>
+  <data name="Flyout_ShowHiddenAppsTooltip" xml:space="preserve">
+    <value>Restore all hidden apps in the Per-App Mixer</value>
+  </data>
+  <data name="Settings_TrayScrollVolumeTitle" xml:space="preserve">
+    <value>Scroll tray icon to adjust volume</value>
+  </data>
+  <data name="Settings_TrayScrollVolumeText" xml:space="preserve">
+    <value>Scroll the mouse wheel directly over the SoundBar tray icon to raise or lower Master Volume.</value>
+  </data>
+  <data name="Settings_DeviceSwitchChimeTitle" xml:space="preserve">
+    <value>Play chime on device switch</value>
+  </data>
+  <data name="Settings_DeviceSwitchChimeText" xml:space="preserve">
+    <value>Play a subtle confirmation chime whenever the default output device switches.</value>
+  </data>
+  <data name="Settings_PersistentMicMuteTitle" xml:space="preserve">
+    <value>Keep muted microphone pill visible</value>
+  </data>
+  <data name="Settings_PersistentMicMuteText" xml:space="preserve">
+    <value>Pin the macOS Pill OSD with a clickable Unmute button while your microphone is muted.</value>
+  </data>
+  <data name="Settings_HiddenMixerAppsSection" xml:space="preserve">
+    <value>Hidden Mixer Apps</value>
+  </data>
+  <data name="Settings_HiddenMixerAppsTitle" xml:space="preserve">
+    <value>Hidden Per-App Mixer sessions</value>
+  </data>
+  <data name="Settings_HiddenMixerAppsCountFormat" xml:space="preserve">
+    <value>{0} app(s) hidden from the Per-App Mixer. Click an app to restore it.</value>
+  </data>
+  <data name="Settings_UnhideAppTooltip" xml:space="preserve">
+    <value>Restore to Per-App Mixer</value>
+  </data>
+  <data name="Settings_UnhideAllApps" xml:space="preserve">
+    <value>Unhide All</value>
+  </data>
+  <data name="Settings_HotkeyCycleForegroundAppTitle" xml:space="preserve">
+    <value>Cycle foreground app output</value>
+  </data>
+  <data name="Settings_HotkeyCycleForegroundAppText" xml:space="preserve">
+    <value>Route the currently focused app to the next active playback device.</value>
+  </data>
+  <data name="Settings_AdvancedDataSection" xml:space="preserve">
+    <value>Advanced &amp; Data</value>
+  </data>
+  <data name="Settings_AdvancedDataDesc" xml:space="preserve">
+    <value>Visual overrides, backup, diagnostics, and app info</value>
+  </data>
+  <data name="Window_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Window_Minimize" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="Window_Maximize" xml:space="preserve">
+    <value>Maximize / Restore</value>
+  </data>
+  <data name="Osd_BtStereoProtected" xml:space="preserve">
+    <value>Bluetooth Stereo Protected — switched mic to {0}</value>
+  </data>
+  <data name="Osd_PublicSafeTriggered" xml:space="preserve">
+    <value>Public Safe Mode — muted speakers ({0})</value>
+  </data>
+  <data name="Flyout_SoundModeOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Flyout_SoundModeMusic" xml:space="preserve">
+    <value>Music</value>
+  </data>
+  <data name="Flyout_SoundModeFps" xml:space="preserve">
+    <value>FPS</value>
+  </data>
+  <data name="Flyout_SoundModePodcast" xml:space="preserve">
+    <value>Voice</value>
+  </data>
+  <data name="Flyout_SoundModeNight" xml:space="preserve">
+    <value>Night</value>
+  </data>
+  <data name="Flyout_BtStereoGuardChip" xml:space="preserve">
+    <value>BT Guard</value>
+  </data>
+  <data name="Flyout_BtStereoGuardTooltip" xml:space="preserve">
+    <value>Bluetooth Stereo Guard active — keeping A2DP stereo quality</value>
+  </data>
+  <data name="Flyout_PublicSafeChip" xml:space="preserve">
+    <value>Public Safe</value>
+  </data>
+  <data name="Flyout_PublicSafeTooltip" xml:space="preserve">
+    <value>Public Safe Mode active — protecting speakers on untrusted Wi-Fi</value>
+  </data>
+  <data name="Flyout_FloatingLyricsTooltip" xml:space="preserve">
+    <value>Toggle Floating Desktop Lyrics Pill</value>
+  </data>
+  <data name="Flyout_OpenBetaBadge" xml:space="preserve">
+    <value>Open Beta • All Free</value>
+  </data>
+  <data name="Flyout_Rate5Stars" xml:space="preserve">
+    <value>Rate on Store</value>
+  </data>
+  <data name="Flyout_Rate5StarsTooltip" xml:space="preserve">
+    <value>Share your feedback for SoundBar on the Microsoft Store</value>
+  </data>
+  <data name="Flyout_TabDevices" xml:space="preserve">
+    <value>Devices</value>
+  </data>
+  <data name="Flyout_SoundModesHeader" xml:space="preserve">
+    <value>Sound Mode</value>
+  </data>
+  <data name="Settings_NavSoundHeadphones" xml:space="preserve">
+    <value>Sound &amp; Headphones</value>
+  </data>
+  <data name="Settings_SoundHeadphonesSubtitle" xml:space="preserve">
+    <value>Smart Sound Modes, Bluetooth stereo protection, and microphone monitoring.</value>
+  </data>
+  <data name="Settings_SoundModesSection" xml:space="preserve">
+    <value>Smart Sound Modes &amp; Spatial Audio</value>
+  </data>
+  <data name="Settings_SoundModeTitle" xml:space="preserve">
+    <value>Active Sound Mode</value>
+  </data>
+  <data name="Settings_SoundModeText" xml:space="preserve">
+    <value>1-click user-mode loudness &amp; focus profiles. Zero kernel drivers.</value>
+  </data>
+  <data name="Settings_SoundModeOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Settings_SoundModeMusic" xml:space="preserve">
+    <value>Music</value>
+  </data>
+  <data name="Settings_SoundModeFps" xml:space="preserve">
+    <value>FPS Gaming</value>
+  </data>
+  <data name="Settings_SoundModePodcast" xml:space="preserve">
+    <value>Podcast / Call</value>
+  </data>
+  <data name="Settings_SoundModeNight" xml:space="preserve">
+    <value>Night Mode</value>
+  </data>
+  <data name="Settings_NightModeCeilingTitle" xml:space="preserve">
+    <value>Night Mode peak ceiling</value>
+  </data>
+  <data name="Settings_NightModeCeilingText" xml:space="preserve">
+    <value>Compresses sudden loud explosions or peaks above this ceiling.</value>
+  </data>
+  <data name="Settings_OpenWinEnhancementsTitle" xml:space="preserve">
+    <value>Windows Sound Enhancements</value>
+  </data>
+  <data name="Settings_OpenWinEnhancementsText" xml:space="preserve">
+    <value>Open Windows Sound Control Panel (mmsys.cpl) for driver-level EQ or Spatial settings.</value>
+  </data>
+  <data name="Settings_OpenWinEnhancementsBtn" xml:space="preserve">
+    <value>Open mmsys.cpl</value>
+  </data>
+  <data name="Settings_BtGuardSection" xml:space="preserve">
+    <value>Bluetooth Hands-Free Stereo Guard</value>
+  </data>
+  <data name="Settings_BtGuardTitle" xml:space="preserve">
+    <value>Protect Bluetooth A2DP stereo quality</value>
+  </data>
+  <data name="Settings_BtGuardText" xml:space="preserve">
+    <value>Prevents apps from switching your Bluetooth headphones to muffled Hands-Free mode by routing the mic to a non-Bluetooth fallback.</value>
+  </data>
+  <data name="Settings_BtFallbackMicTitle" xml:space="preserve">
+    <value>Preferred fallback microphone</value>
+  </data>
+  <data name="Settings_BtFallbackMicText" xml:space="preserve">
+    <value>Microphone used automatically when Bluetooth headphones are active.</value>
+  </data>
+  <data name="Settings_BtFallbackMicAuto" xml:space="preserve">
+    <value>Auto-select best non-Bluetooth mic</value>
+  </data>
+  <data name="Settings_MicMonitorSection" xml:space="preserve">
+    <value>Mic Monitor (Sidetone) &amp; Noise Gate</value>
+  </data>
+  <data name="Settings_MicSidetoneTitle" xml:space="preserve">
+    <value>Enable Mic Monitor (Sidetone)</value>
+  </data>
+  <data name="Settings_MicSidetoneText" xml:space="preserve">
+    <value>Hear your own voice in real time while wearing closed-back headphones. Always starts Off for 0% idle CPU.</value>
+  </data>
+  <data name="Settings_MicSidetoneVolumeTitle" xml:space="preserve">
+    <value>Sidetone monitor volume</value>
+  </data>
+  <data name="Settings_MicSidetoneVolumeText" xml:space="preserve">
+    <value>How loudly your microphone is routed back to your headphones.</value>
+  </data>
+  <data name="Settings_MicNoiseGateTitle" xml:space="preserve">
+    <value>Noise gate threshold</value>
+  </data>
+  <data name="Settings_MicNoiseGateText" xml:space="preserve">
+    <value>Silences background fan and keyboard noise below this threshold.</value>
+  </data>
+  <data name="Settings_ShowAlbumArtVisualizerTitle" xml:space="preserve">
+    <value>Album-art adaptive glow &amp; visualizer</value>
+  </data>
+  <data name="Settings_ShowAlbumArtVisualizerText" xml:space="preserve">
+    <value>Tint the Now Playing card with the current track's album art and animate a lightweight peak visualizer.</value>
+  </data>
+  <data name="Settings_ShowSyncedLyricsTitle" xml:space="preserve">
+    <value>Synced lyrics (lrclib.net)</value>
+  </data>
+  <data name="Settings_ShowSyncedLyricsText" xml:space="preserve">
+    <value>Look up synced lyrics using track title, artist, and duration only. Hidden automatically during Presentation Privacy.</value>
+  </data>
+  <data name="Settings_FloatingLyricsPillTitle" xml:space="preserve">
+    <value>Floating desktop lyrics pill</value>
+  </data>
+  <data name="Settings_FloatingLyricsPillText" xml:space="preserve">
+    <value>Show a sleek draggable lyrics bar on your desktop. Auto-suspends with 0% CPU in Fullscreen Game Mode.</value>
+  </data>
+  <data name="Settings_FloatingLyricsClickThroughTitle" xml:space="preserve">
+    <value>Click-through floating lyrics</value>
+  </data>
+  <data name="Settings_FloatingLyricsClickThroughText" xml:space="preserve">
+    <value>Let mouse clicks pass through the floating lyrics pill while working.</value>
+  </data>
+  <data name="Settings_PublicSafeSection" xml:space="preserve">
+    <value>Public Safe Mode</value>
+  </data>
+  <data name="Settings_PublicSafeEnabledTitle" xml:space="preserve">
+    <value>Enable Public Safe Mode</value>
+  </data>
+  <data name="Settings_PublicSafeEnabledText" xml:space="preserve">
+    <value>Automatically mute speakers and pause media when joining untrusted Wi-Fi networks. Headphones are unaffected.</value>
+  </data>
+  <data name="Settings_PublicSafeMonitorUnplugTitle" xml:space="preserve">
+    <value>Lock speakers when external monitor unplugs</value>
+  </data>
+  <data name="Settings_PublicSafeMonitorUnplugText" xml:space="preserve">
+    <value>Immediately mute laptop speakers and pause playback when undocking from an external monitor.</value>
+  </data>
+  <data name="Settings_PublicSafeWifiTitle" xml:space="preserve">
+    <value>Trusted Home / Office Wi-Fi</value>
+  </data>
+  <data name="Settings_PublicSafeCurrentWifiFormat" xml:space="preserve">
+    <value>Current Wi-Fi: {0}</value>
+  </data>
+  <data name="Settings_PublicSafeNoWifi" xml:space="preserve">
+    <value>Not connected to Wi-Fi</value>
+  </data>
+  <data name="Settings_PublicSafeTrustCurrentBtn" xml:space="preserve">
+    <value>Trust Current Wi-Fi</value>
+  </data>
+  <data name="Settings_PublicSafeRemoveSsidTip" xml:space="preserve">
+    <value>Remove from trusted Wi-Fi list</value>
+  </data>
+  <data name="Settings_PublicSafeNoTrustedHint" xml:space="preserve">
+    <value>No trusted Wi-Fi networks yet. Click 'Trust Current Wi-Fi' at home.</value>
+  </data>
+  <data name="Settings_CallDuckingTargetTitle" xml:space="preserve">
+    <value>Call auto-ducking target volume</value>
+  </data>
+  <data name="Settings_CallDuckingTargetText" xml:space="preserve">
+    <value>Smoothly lower background music to this level during active calls (Discord, Zoom, Teams).</value>
+  </data>
+  <data name="Settings_OpenBetaTitle" xml:space="preserve">
+    <value>SoundBar Open Beta — 100% Free</value>
+  </data>
+  <data name="Settings_OpenBetaDesc" xml:space="preserve">
+    <value>Every Pro &amp; SoundLab feature is unlocked free during this preview. Share your feedback on the Microsoft Store!</value>
+  </data>
+  <data name="Settings_OpenBetaRateBtn" xml:space="preserve">
+    <value>Rate on Store</value>
+  </data>
+  <data name="Settings_LiquidGlassStyleTitle" xml:space="preserve">
+    <value>Liquid Glass Material</value>
+  </data>
+  <data name="Settings_LiquidGlassStyleDesc" xml:space="preserve">
+    <value>Choose Clear for maximum macOS vibrancy or Tinted for higher text contrast</value>
+  </data>
+  <data name="Settings_LiquidGlassClear" xml:space="preserve">
+    <value>Clear (Vibrant)</value>
+  </data>
+  <data name="Settings_LiquidGlassTinted" xml:space="preserve">
+    <value>Tinted (High Contrast)</value>
+  </data>
+  <data name="Settings_BtConnectPopupTitle" xml:space="preserve">
+    <value>Bluetooth Connection Popup</value>
+  </data>
+  <data name="Settings_BtConnectPopupDesc" xml:space="preserve">
+    <value>Show a macOS Liquid Glass card with battery and Stereo HD status when Bluetooth headphones connect</value>
+  </data>
+  <data name="Settings_BtConnectPopupPreviewTitle" xml:space="preserve">
+    <value>Preview Connection Card</value>
+  </data>
+  <data name="Settings_BtConnectPopupPreviewDesc" xml:space="preserve">
+    <value>Test the Liquid Glass AirPods/Bluetooth popup right now</value>
+  </data>
+  <data name="Settings_BtConnectPopupPreviewBtn" xml:space="preserve">
+    <value>Preview Popup</value>
+  </data>
+  <data name="BtPopup_StereoHdBadge" xml:space="preserve">
+    <value>Stereo HD</value>
+  </data>
+  <data name="BtPopup_HandsFreeBadge" xml:space="preserve">
+    <value>Hands-Free Mic</value>
+  </data>
+  <data name="BtPopup_MicLabelFormat" xml:space="preserve">
+    <value>Mic: {0}</value>
+  </data>
+  <data name="BtPopup_ConnectedSubtitle" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="BtPopup_SwitchMicBtn" xml:space="preserve">
+    <value>Switch Mic</value>
+  </data>
+  <data name="BtPopup_BatteryFormat" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="BtPopup_PreviewDeviceName" xml:space="preserve">
+    <value>AirPods Pro (Preview)</value>
+  </data>
+  <data name="BtPopup_PreviewMicName" xml:space="preserve">
+    <value>Laptop Array Mic</value>
+  </data>
+  <data name="Flyout_Apps_FocusApp" xml:space="preserve">
+    <value>Focus (15%)</value>
+  </data>
+  <data name="Flyout_Apps_FocusAppTooltip" xml:space="preserve">
+    <value>Soft Focus: duck other apps to 15%</value>
+  </data>
+  <data name="Flyout_Apps_FocusingBanner" xml:space="preserve">
+    <value>Focusing: {0} (others 15%)</value>
+  </data>
+  <data name="Flyout_Apps_ExitFocus" xml:space="preserve">
+    <value>Exit Focus</value>
+  </data>
+  <data name="Flyout_Apps_PinTooltip" xml:space="preserve">
+    <value>Pin to top</value>
+  </data>
+  <data name="Flyout_Apps_UnpinTooltip" xml:space="preserve">
+    <value>Unpin</value>
+  </data>
+  <data name="Flyout_Apps_ResetAll" xml:space="preserve">
+    <value>Reset 100%</value>
+  </data>
+  <data name="Flyout_Apps_ResetAllTooltip" xml:space="preserve">
+    <value>Reset all app volumes to 100%</value>
+  </data>
+  <data name="Flyout_Apps_SearchPlaceholder" xml:space="preserve">
+    <value>Filter apps...</value>
+  </data>
+  <data name="Settings_Hotkey_FocusActiveApp" xml:space="preserve">
+    <value>Focus active app (15%)</value>
+  </data>
+  <data name="Settings_Hotkey_FocusActiveAppDesc" xml:space="preserve">
+    <value>Toggle Soft Focus (15%) on the foreground app without opening the flyout</value>
+  </data>
+  <data name="Osd_FocusAppOn" xml:space="preserve">
+    <value>Focus: {0} (others 15%)</value>
+  </data>
+  <data name="Osd_FocusAppOff" xml:space="preserve">
+    <value>Focus off — volumes restored</value>
+  </data>
+  <data name="Onboarding_WelcomeBadge" xml:space="preserve">
+    <value>Open Beta • 100% Free</value>
+  </data>
+  <data name="Onboarding_WelcomeSubtitle" xml:space="preserve">
+    <value>Pick your language and Liquid Glass look — everything applies instantly.</value>
+  </data>
+  <data name="Onboarding_WelcomeLangLabel" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Onboarding_LangEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Onboarding_LangVietnamese" xml:space="preserve">
+    <value>Tiếng Việt</value>
+  </data>
+  <data name="Onboarding_WelcomeGlassLabel" xml:space="preserve">
+    <value>Liquid Glass</value>
+  </data>
+  <data name="Onboarding_GlassClear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Onboarding_GlassTinted" xml:space="preserve">
+    <value>Tinted</value>
+  </data>
+  <data name="Onboarding_Highlight1" xml:space="preserve">
+    <value>1-click audio switching &amp; scroll on the tray icon for master volume</value>
+  </data>
+  <data name="Onboarding_Highlight2" xml:space="preserve">
+    <value>Per-App Mixer with Soft Focus (15%), Pin Favorite Apps &amp; Reset 100%</value>
+  </data>
+  <data name="Onboarding_Highlight3" xml:space="preserve">
+    <value>Bluetooth Stereo HD guard &amp; macOS-style AirPods connect card</value>
+  </data>
+  <data name="Onboarding_Step3FocusHint" xml:space="preserve">
+    <value>Tip: You can also bind a global hotkey to Soft Focus (15%) the active app in Settings → Hotkeys.</value>
+  </data>
+  <data name="Onboarding_StartTour" xml:space="preserve">
+    <value>Start Interactive Tour</value>
+  </data>
+  <data name="Onboarding_SkipTour" xml:space="preserve">
+    <value>Skip Tour</value>
+  </data>
+  <data name="Tour_StepBadge" xml:space="preserve">
+    <value>Interactive Tour • {0}/{1}</value>
+  </data>
+  <data name="Tour_Step1Title" xml:space="preserve">
+    <value>Instant Switching &amp; Tray Scroll</value>
+  </data>
+  <data name="Tour_Step1Body" xml:space="preserve">
+    <value>Click any Output or Input card to switch instantly. You can also scroll your mouse wheel directly on the SoundBar tray icon to adjust master volume.</value>
+  </data>
+  <data name="Tour_Step2Title" xml:space="preserve">
+    <value>1-Click Sound Modes &amp; Profiles</value>
+  </data>
+  <data name="Tour_Step2Body" xml:space="preserve">
+    <value>Tap Music, FPS, Voice, or Night Mode to tune your audio without extra drivers, or switch complete speaker + mic Profiles in one click.</value>
+  </data>
+  <data name="Tour_Step3Title" xml:space="preserve">
+    <value>Supercharged Per-App Mixer</value>
+  </data>
+  <data name="Tour_Step3Body" xml:space="preserve">
+    <value>Use Soft Focus (15%) to dim all other apps, Pin favorite apps to the top, or click Reset 100% anytime. A Quick Filter appears automatically at 5+ apps.</value>
+  </data>
+  <data name="Tour_Step4Title" xml:space="preserve">
+    <value>Bluetooth &amp; AirPods Companion</value>
+  </data>
+  <data name="Tour_Step4Body" xml:space="preserve">
+    <value>Connect Bluetooth headphones to see a Liquid Glass status card with battery %, Stereo HD protection, and 1-click Mic switching.</value>
+  </data>
+  <data name="Tour_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Tour_Finish" xml:space="preserve">
+    <value>Got it!</value>
+  </data>
+  <data name="Tour_Skip" xml:space="preserve">
+    <value>Skip tour</value>
+  </data>
+  <data name="Tour_PreviewBluetooth" xml:space="preserve">
+    <value>Preview Card</value>
+  </data>
+  <data name="Settings_ReplayTour" xml:space="preserve">
+    <value>Replay Flyout Tour</value>
+  </data>
+  <data name="Settings_ReplayTourText" xml:space="preserve">
+    <value>Run the 4-step interactive walkthrough inside the Control Center flyout.</value>
+  </data>
+  <data name="Flyout_TabFocus" xml:space="preserve">
+    <value>Focus</value>
+  </data>
+  <data name="Focus_SoundscapesTitle" xml:space="preserve">
+    <value>Ambient Soundscapes</value>
+  </data>
+  <data name="Focus_Rain" xml:space="preserve">
+    <value>Rain</value>
+  </data>
+  <data name="Focus_BrownNoise" xml:space="preserve">
+    <value>Brown Noise</value>
+  </data>
+  <data name="Focus_PinkNoise" xml:space="preserve">
+    <value>Pink Noise</value>
+  </data>
+  <data name="Focus_WarmWind" xml:space="preserve">
+    <value>Warm Wind</value>
+  </data>
+  <data name="Focus_CafeMurmur" xml:space="preserve">
+    <value>Cafe Murmur</value>
+  </data>
+  <data name="Focus_Gamma40Hz" xml:space="preserve">
+    <value>Gamma 40 Hz</value>
+  </data>
+  <data name="Focus_Oscillation" xml:space="preserve">
+    <value>Gentle Oscillation</value>
+  </data>
+  <data name="Focus_TaskHeadlinePlaceholder" xml:space="preserve">
+    <value>What are you focusing on?</value>
+  </data>
+  <data name="Focus_SleepTimerTitle" xml:space="preserve">
+    <value>Focus &amp; Sleep Timer</value>
+  </data>
+  <data name="Focus_TimerStart" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="Focus_TimerStop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Focus_TimerRemaining" xml:space="preserve">
+    <value>Remaining: {0}</value>
+  </data>
+  <data name="Focus_ScenesTitle" xml:space="preserve">
+    <value>Audio Scenes</value>
+  </data>
+  <data name="Focus_SoundboardTitle" xml:space="preserve">
+    <value>Soundboard</value>
+  </data>
+  <data name="Focus_DeskVisualsTitle" xml:space="preserve">
+    <value>Desk Visuals</value>
+  </data>
+  <data name="Focus_MiniPlayerToggle" xml:space="preserve">
+    <value>Mini Now Playing Pill</value>
+  </data>
+  <data name="Focus_EdgeVisualizerToggle" xml:space="preserve">
+    <value>Edge Visualizer</value>
+  </data>
+  <data name="Focus_HearingCapBadge" xml:space="preserve">
+    <value>Cap {0}%</value>
+  </data>
+  <data name="Flyout_Apps_RecentSoundBadge" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="Osd_CoughMuteOn" xml:space="preserve">
+    <value>Cough Mute Active</value>
+  </data>
+  <data name="Osd_CoughMuteOff" xml:space="preserve">
+    <value>Mic Restored</value>
+  </data>
+  <data name="Osd_PushToTalkOn" xml:space="preserve">
+    <value>Push-to-Talk Live</value>
+  </data>
+  <data name="Osd_PushToTalkOff" xml:space="preserve">
+    <value>Push-to-Talk Muted</value>
+  </data>
+  <data name="Osd_HearingCapClamped" xml:space="preserve">
+    <value>Hearing Cap: {0}%</value>
+  </data>
+  <data name="Flyout_RateOnStore" xml:space="preserve">
+    <value>Rate on Store</value>
+  </data>
+  <data name="Flyout_RateOnStoreTooltip" xml:space="preserve">
+    <value>Share your feedback for SoundBar on the Microsoft Store</value>
+  </data>
+  <data name="Paywall_TrialDaysLeft" xml:space="preserve">
+    <value>{0} days left in trial</value>
+  </data>
+  <data name="Paywall_BetaThankYouTrial" xml:space="preserve">
+    <value>14-day Pro Thank-You Trial</value>
+  </data>
+  <data name="Paywall_PriceLoading" xml:space="preserve">
+    <value>Loading price...</value>
+  </data>
+  <data name="Settings_UiSounds" xml:space="preserve">
+    <value>Subtle UI Feedback Sounds</value>
+  </data>
+  <data name="Settings_UiSoundsDesc" xml:space="preserve">
+    <value>Play soft tactile ticks when switching tabs, toggling controls, or expanding panels</value>
+  </data>
+  <data name="Settings_HearingSafetySection" xml:space="preserve">
+    <value>Hearing Safety &amp; Priority</value>
+  </data>
+  <data name="Settings_HearingCap" xml:space="preserve">
+    <value>Max Volume Safety Cap</value>
+  </data>
+  <data name="Settings_HearingCapDesc" xml:space="preserve">
+    <value>Prevent accidental loud bursts by clamping system master volume to this ceiling (50%–95%)</value>
+  </data>
+  <data name="Settings_PreferredPriority" xml:space="preserve">
+    <value>Preferred Device Priority</value>
+  </data>
+  <data name="Settings_PreferredPriorityDesc" xml:space="preserve">
+    <value>Automatically fail over to the highest-priority connected output device when your active device disconnects</value>
+  </data>
+  <data name="Settings_PreferredPriorityEmpty" xml:space="preserve">
+    <value>No active output devices detected yet.</value>
+  </data>
+  <data name="Settings_PttSection" xml:space="preserve">
+    <value>Push-to-Talk &amp; Cough Mute</value>
+  </data>
+  <data name="Settings_PttMode" xml:space="preserve">
+    <value>Hold-Key Mic Mode</value>
+  </data>
+  <data name="Settings_PttModeDesc" xml:space="preserve">
+    <value>Choose Cough Mute (hold to temporarily mute) or Push-to-Talk (hold to unmute while speaking)</value>
+  </data>
+  <data name="Settings_PttOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Settings_PttCoughMute" xml:space="preserve">
+    <value>Cough Mute</value>
+  </data>
+  <data name="Settings_PttPushToTalk" xml:space="preserve">
+    <value>Push-to-Talk</value>
+  </data>
+  <data name="Settings_DeskVisualsSection" xml:space="preserve">
+    <value>Desk Setup Visuals</value>
+  </data>
+  <data name="Settings_EdgeVisualizerPosition" xml:space="preserve">
+    <value>Edge Visualizer Position</value>
+  </data>
+  <data name="Settings_EdgeVisualizerPositionDesc" xml:space="preserve">
+    <value>Anchor the click-through Liquid Glass visualizer along the top or bottom edge of your screen</value>
+  </data>
+  <data name="Settings_EdgeTop" xml:space="preserve">
+    <value>Top edge</value>
+  </data>
+  <data name="Settings_EdgeBottom" xml:space="preserve">
+    <value>Bottom edge</value>
+  </data>
+  <data name="Settings_ResetMiniPillPosition" xml:space="preserve">
+    <value>Reset Mini Player Position</value>
+  </data>
+  <data name="Settings_ResetMiniPillPositionDesc" xml:space="preserve">
+    <value>Move the floating Mini Now Playing pill back to its default corner on the primary monitor</value>
+  </data>
+  <data name="Settings_ResetMiniPillPositionBtn" xml:space="preserve">
+    <value>Reset Position</value>
+  </data>
+  <data name="Settings_AudioScenesSection" xml:space="preserve">
+    <value>Audio Scenes &amp; Soundboard</value>
+  </data>
+  <data name="Settings_AudioScenesTitle" xml:space="preserve">
+    <value>Configured Audio Scenes</value>
+  </data>
+  <data name="Settings_AudioScenesDesc" xml:space="preserve">
+    <value>1-click presets combining output, input, sound mode, soundscape, and mic lock</value>
+  </data>
+  <data name="Settings_SoundboardTitle" xml:space="preserve">
+    <value>Soundboard Clips</value>
+  </data>
+  <data name="Settings_SoundboardDesc" xml:space="preserve">
+    <value>Assign local .wav or .mp3 audio clips to your 8 quick soundboard pads</value>
+  </data>
+  <data name="Settings_SoundboardPickFile" xml:space="preserve">
+    <value>Choose File…</value>
+  </data>
+  <data name="Settings_SoundboardClear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Settings_SoundboardEmpty" xml:space="preserve">
+    <value>No clip assigned</value>
+  </data>
+  <data name="Onboarding_LangGerman" xml:space="preserve">
+    <value>Deutsch</value>
+  </data>
+  <data name="Onboarding_LangPortugueseBr" xml:space="preserve">
+    <value>Português (BR)</value>
+  </data>
+  <data name="Lang_German" xml:space="preserve">
+    <value>Deutsch (Deutschland)</value>
+  </data>
+  <data name="Lang_PortugueseBr" xml:space="preserve">
+    <value>Português (Brasil)</value>
+  </data>
 </root>

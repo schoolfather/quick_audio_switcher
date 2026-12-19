@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:QuickAudioSwitcher.Localization"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-        Title="QuickAudioSwitcher OSD"
-        Width="344" SizeToContent="Height" MinHeight="88"
+        Title="SoundBar OSD"
+        Width="336" SizeToContent="Height" MinHeight="68"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -13,55 +13,130 @@
         ShowActivated="False"
         Focusable="False">
 
-    <!-- Windows 11 style volume/device OSD: icon, title, value and a progress track. -->
+    <!-- macOS 26 Tahoe Liquid Glass full-capsule floating pill OSD -->
     <Border x:Name="RootBorder"
             Margin="12"
-            CornerRadius="{StaticResource Radius.Surface}"
-            Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
-            BorderThickness="1"
-            Padding="16,10,18,12"
+            CornerRadius="28"
+            Background="{DynamicResource LiquidShellBrush}"
+            BorderBrush="{DynamicResource LiquidRimBrush}"
+            BorderThickness="1.25"
+            ClipToBounds="True"
             Opacity="0">
+        <Border.RenderTransform>
+            <TranslateTransform x:Name="SlideTransform" Y="0"/>
+        </Border.RenderTransform>
         <Border.Effect>
-            <DropShadowEffect BlurRadius="18" ShadowDepth="3" Direction="270" Color="#000000" Opacity="0.3"/>
+            <DropShadowEffect BlurRadius="22" ShadowDepth="4" Direction="270" Color="#000000" Opacity="0.28"/>
         </Border.Effect>
+
         <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+            <!-- Subtle non-hit-testable top-edge Liquid Glass sheen -->
+            <Border CornerRadius="27"
+                    Background="{DynamicResource LiquidSheenBrush}"
+                    IsHitTestVisible="False"/>
 
-            <ui:SymbolIcon x:Name="Icon" Grid.Column="0" Symbol="Speaker224" FontSize="24"
-                           VerticalAlignment="Center" Margin="0,0,14,0"
-                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-
-            <Grid Grid.Column="1" VerticalAlignment="Center">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
+            <Grid Margin="14,10,16,10">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <TextBlock x:Name="TitleText" Grid.Row="0" Grid.Column="0" Text="Volume"
-                           FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                           TextTrimming="CharacterEllipsis" Margin="0,0,8,6"/>
-                <TextBlock x:Name="ValueText" Grid.Row="0" Grid.Column="1" Text="65%"
-                           FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right"
-                           TextTrimming="CharacterEllipsis" MaxWidth="190" Margin="0,0,0,6"
-                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-
-                <Border x:Name="ProgressTrack" Grid.Row="1" Grid.ColumnSpan="2" CornerRadius="2" Height="4" ClipToBounds="True"
-                        Background="{DynamicResource ControlStrongFillColorDisabledBrush}">
-                    <ProgressBar x:Name="VolumeProgress" Height="4" MinHeight="4" Minimum="0" Maximum="100" Value="65"
-                                 Background="Transparent" BorderThickness="0"
-                                 Foreground="{DynamicResource AccentFillColorDefaultBrush}"/>
+                <!-- Glowing accent circular Liquid Glass icon badge -->
+                <Border x:Name="IconBadge"
+                        Grid.Column="0"
+                        Width="36" Height="36"
+                        CornerRadius="18"
+                        Margin="0,0,12,0"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource LiquidPillBrush}"
+                        BorderBrush="{DynamicResource LiquidCardRimBrush}"
+                        BorderThickness="1">
+                    <Border.Effect>
+                        <DropShadowEffect x:Name="IconBadgeGlow" BlurRadius="10" ShadowDepth="0" Color="#0A84FF" Opacity="0.35"/>
+                    </Border.Effect>
+                    <ui:SymbolIcon x:Name="OsdIcon"
+                                   Symbol="Speaker224"
+                                   FontSize="18"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MacTextPrimaryBrush}"/>
                 </Border>
-                <ui:Button x:Name="UndoButton" Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Right"
-                           Margin="0,4,0,0" Visibility="Collapsed" Content="{loc:Tr Osd_UndoDevice}" Click="OnUndoClick"/>
+
+                <Grid Grid.Column="1" VerticalAlignment="Center">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="TitleText"
+                               Grid.Row="0" Grid.Column="0"
+                               Text="Volume"
+                               FontSize="11.5"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource MacTextSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0"/>
+
+                    <TextBlock x:Name="ValueText"
+                               Grid.Row="0" Grid.Column="1"
+                               Text="65%"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               MaxWidth="185"
+                               Foreground="{DynamicResource MacTextPrimaryBrush}"/>
+
+                    <!-- Rounded Liquid Glass pill progress bar -->
+                    <Border x:Name="ProgressTrack"
+                            Grid.Row="1" Grid.ColumnSpan="2"
+                            CornerRadius="4"
+                            Height="7"
+                            Margin="0,7,0,1"
+                            ClipToBounds="True"
+                            Background="{DynamicResource LiquidPillBrush}"
+                            BorderBrush="{DynamicResource LiquidCardRimBrush}"
+                            BorderThickness="0.75">
+                        <ProgressBar x:Name="VolumeProgress"
+                                     Height="7" MinHeight="7"
+                                     Minimum="0" Maximum="100" Value="65"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Foreground="{DynamicResource LiquidAccentGradientBrush}">
+                            <ProgressBar.Template>
+                                <ControlTemplate TargetType="ProgressBar">
+                                    <Grid x:Name="PART_Track" SnapsToDevicePixels="True">
+                                        <Border x:Name="PART_Indicator"
+                                                HorizontalAlignment="Left"
+                                                CornerRadius="3.5"
+                                                Background="{TemplateBinding Foreground}"/>
+                                    </Grid>
+                                </ControlTemplate>
+                            </ProgressBar.Template>
+                        </ProgressBar>
+                    </Border>
+
+                    <!-- Optional interactive action button (Undo / Low-Battery fallback switch / Unmute Mic) -->
+                    <ui:Button x:Name="UndoButton"
+                               Grid.Row="2" Grid.ColumnSpan="2"
+                               HorizontalAlignment="Right"
+                               Margin="0,8,0,0"
+                               Padding="12,4"
+                               FontSize="11.5"
+                               CornerRadius="12"
+                               Appearance="Secondary"
+                               Visibility="Collapsed"
+                               Content="{loc:Tr Osd_UndoDevice}"
+                               AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}"
+                               Click="OnUndoClick"/>
+                </Grid>
             </Grid>
         </Grid>
     </Border>
