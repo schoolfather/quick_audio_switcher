@@ -326,7 +326,7 @@ namespace QuickAudioSwitcher.Views.Controls
                 OuterBorder.Background = BrushRecordingBg;
                 OuterBorder.BorderBrush = BrushRecordingBorder;
                 OuterBorder.BorderThickness = new Thickness(2);
-                IconIndicator.Symbol = Wpf.Ui.Controls.SymbolRegular.MicRecord24;
+                IconIndicator.Symbol = Wpf.Ui.Controls.SymbolRegular.Record24;
                 IconIndicator.Foreground = BrushRecordingBorder;
 
                 TxtEmptyPlaceholder.Visibility = Visibility.Collapsed;

@@ -68,7 +68,20 @@ namespace QuickAudioSwitcher.Views
         private void SyncWelcomeChoices()
         {
             var general = _settingsManager.CurrentSettings.General;
-            string lang = general.Language ?? "en-US";
+            string activeCulture = Loc.Instance.Culture.Name;
+            string lang = !string.IsNullOrWhiteSpace(activeCulture)
+                && !string.Equals(activeCulture, "iv", StringComparison.OrdinalIgnoreCase)
+                ? activeCulture
+                : (general.Language ?? "en-US");
+
+            if (string.Equals(lang, "auto", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(lang))
+            {
+                lang = !string.IsNullOrWhiteSpace(general.Language)
+                    && !string.Equals(general.Language, "auto", StringComparison.OrdinalIgnoreCase)
+                    ? general.Language
+                    : "en-US";
+            }
+
             bool isVi = lang.StartsWith("vi", StringComparison.OrdinalIgnoreCase);
             bool isDe = lang.StartsWith("de", StringComparison.OrdinalIgnoreCase);
             bool isPt = lang.StartsWith("pt", StringComparison.OrdinalIgnoreCase);

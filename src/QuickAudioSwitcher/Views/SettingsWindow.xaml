@@ -400,9 +400,13 @@
                     <DockPanel Margin="10,2,10,12">
                         <StackPanel DockPanel.Dock="Top" Margin="2,0,2,14">
                             <StackPanel Orientation="Horizontal" Margin="4,0,0,12" Background="Transparent" MouseLeftButtonDown="OnTitleBarMouseLeftButtonDown">
-                                <Border Width="28" Height="28" CornerRadius="9" Background="{DynamicResource LiquidAccentGradientBrush}" Margin="0,0,10,0">
-                                    <ui:SymbolIcon Symbol="Speaker224" Filled="True" FontSize="15" Foreground="#FFFFFFFF"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border Width="28" Height="28" CornerRadius="9" Margin="0,0,10,0"
+                                        BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="0.75">
+                                    <Border.Background>
+                                        <ImageBrush ImageSource="pack://application:,,,/QuickAudioSwitcher;component/app-logo-48.png"
+                                                    Stretch="UniformToFill"
+                                                    RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    </Border.Background>
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="SoundBar" FontSize="15" FontWeight="SemiBold"
@@ -1773,7 +1777,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <ui:SymbolIcon Grid.Column="0" Symbol="ArrowRouting24" Style="{StaticResource MacRowIcon}"/>
+                                    <ui:SymbolIcon Grid.Column="0" Symbol="Apps24" Style="{StaticResource MacRowIcon}"/>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                         <TextBlock Text="{loc:Tr Settings_PerAppRoutingInfoTitle}" Style="{StaticResource RowTitle}"/>
                                         <TextBlock Text="{loc:Tr Settings_PerAppRoutingInfoText}" Style="{StaticResource RowText}"/>
@@ -1889,8 +1893,9 @@
                                             <TextBlock Text="{loc:Tr Settings_ChatMixAppsTitle}" Style="{StaticResource RowTitle}"/>
                                             <TextBlock Text="{loc:Tr Settings_ChatMixAppsText}" Style="{StaticResource RowText}"/>
                                         </StackPanel>
-                                        <ui:TextBox Grid.Column="2" x:Name="TxtChatMixApps" Width="210"
+                                        <ui:TextBox Grid.Column="2" x:Name="TxtChatMixApps" MinWidth="280" MaxWidth="360"
                                                     Text="{Binding ProExtras.ChatMixVoiceAppsCsv, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                     AutomationProperties.Name="{loc:Tr Settings_ChatMixAppsTitle}"/>
                                     </Grid>
                                 </StackPanel>
@@ -2588,7 +2593,7 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <ui:SymbolIcon Grid.Column="0" Symbol="ArrowRouting24" Style="{StaticResource MacRowIcon}"/>
+                                        <ui:SymbolIcon Grid.Column="0" Symbol="ArrowSwap24" Style="{StaticResource MacRowIcon}"/>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{loc:Tr Settings_HotkeyCycleForegroundAppTitle}" Style="{StaticResource RowTitle}"/>

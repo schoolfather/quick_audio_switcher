@@ -202,9 +202,9 @@
 
                 <!-- Actions -->
                 <ui:Button Appearance="Primary" HorizontalAlignment="Stretch" Height="42" Margin="0,14,0,0"
-                           CornerRadius="12" Click="OnPurchaseClicked">
-                    <ui:Button.Icon><ui:SymbolIcon Symbol="Premium24" FontSize="16"/></ui:Button.Icon>
-                    <TextBlock x:Name="TxtBuyButton" Text="{loc:Tr Pro_UnlockButton}" FontSize="14" FontWeight="SemiBold"/>
+                           CornerRadius="12" Foreground="#FFFFFFFF" Click="OnPurchaseClicked">
+                    <ui:Button.Icon><ui:SymbolIcon Symbol="Premium24" FontSize="16" Foreground="#FFFFFFFF"/></ui:Button.Icon>
+                    <TextBlock x:Name="TxtBuyButton" Text="{loc:Tr Pro_UnlockButton}" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFFFF"/>
                 </ui:Button>
                 <ui:Button x:Name="BtnStartTrial" Appearance="Secondary" HorizontalAlignment="Stretch" Height="36" Margin="0,8,0,0"
                            CornerRadius="12" Click="OnStartTrialClicked">

@@ -56,7 +56,10 @@ namespace QuickAudioSwitcher.Views
             ViewModel.FloatingLyricsPillToggled += OnViewModelFloatingLyricsPillToggled;
             ViewModel.MiniNowPlayingPillToggled += OnViewModelMiniNowPlayingPillToggled;
             ViewModel.EdgeVisualizerToggled += OnViewModelEdgeVisualizerToggled;
+            ViewModel.PropertyChanged += OnViewModelPropertyChanged;
             ThemeManager.ThemeChanged += OnThemeChanged;
+
+            SyncTabRadioButtons(animate: false);
 
             _peakTimer = new DispatcherTimer(DispatcherPriority.Background)
             {
@@ -68,6 +71,7 @@ namespace QuickAudioSwitcher.Views
             {
                 ApplyDwmBackdrop();
                 PositionBottomRight();
+                SyncTabRadioButtons(animate: false);
             };
 
             // Note: Deactivated="OnWindowDeactivated" is already wired in FlyoutWindow.xaml; do not double-subscribe.
@@ -152,18 +156,42 @@ namespace QuickAudioSwitcher.Views
             ViewModel.StopInteractiveTour(markCompleted);
         }
 
+        private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (_disposed) return;
+            if (e.PropertyName == nameof(FlyoutViewModel.ActiveTabIndex))
+            {
+                if (Dispatcher.CheckAccess())
+                {
+                    SyncTabRadioButtons(animate: IsLoaded && IsVisible);
+                }
+                else
+                {
+                    Dispatcher.BeginInvoke(() => SyncTabRadioButtons(animate: IsLoaded && IsVisible));
+                }
+            }
+        }
+
         private void SyncTourTabRadioButtons()
         {
-            TabFlyoutDevices.IsChecked = ViewModel.ActiveTabIndex == 0;
-            TabFlyoutMixer.IsChecked = ViewModel.ActiveTabIndex == 1;
-            TabFlyoutFocus.IsChecked = ViewModel.ActiveTabIndex == 2;
-            TabFlyoutChatMix.IsChecked = ViewModel.ActiveTabIndex == 3;
-            UpdateTabCapsulePosition(animate: IsLoaded && IsVisible);
+            SyncTabRadioButtons(animate: IsLoaded && IsVisible);
+        }
+
+        private void SyncTabRadioButtons(bool animate)
+        {
+            if (_disposed) return;
+            int idx = Math.Clamp(ViewModel.ActiveTabIndex, 0, 3);
+            if (TabFlyoutDevices != null) TabFlyoutDevices.IsChecked = idx == 0;
+            if (TabFlyoutMixer != null) TabFlyoutMixer.IsChecked = idx == 1;
+            if (TabFlyoutFocus != null) TabFlyoutFocus.IsChecked = idx == 2;
+            if (TabFlyoutChatMix != null) TabFlyoutChatMix.IsChecked = idx == 3;
+            UpdateTabCapsulePosition(animate: animate);
         }
 
         private void OnSegmentedTabBarSizeChanged(object sender, SizeChangedEventArgs e)
         {
             UpdateTabCapsulePosition(animate: false);
+            SyncTabRadioButtons(animate: false);
         }
 
         private void UpdateTabCapsulePosition(bool animate)
@@ -389,6 +417,7 @@ namespace QuickAudioSwitcher.Views
                 ApplyDwmBackdrop();
             }
             UpdateTabCapsulePosition(animate: false);
+            SyncTabRadioButtons(animate: false);
             PlayOpenAnimation();
             UiMotionHelper.PlayUiSound(UiSound.Expand, _settings);
             Activate();
@@ -746,33 +775,32 @@ namespace QuickAudioSwitcher.Views
         private void OnFlyoutTabDevicesClick(object sender, RoutedEventArgs e)
         {
             ViewModel.ActiveTabIndex = 0;
-            UpdateTabCapsulePosition(animate: true);
+            SyncTabRadioButtons(animate: IsLoaded && IsVisible);
         }
 
         private void OnFlyoutTabMixerClick(object sender, RoutedEventArgs e)
         {
             ViewModel.ActiveTabIndex = 1;
-            UpdateTabCapsulePosition(animate: true);
+            SyncTabRadioButtons(animate: IsLoaded && IsVisible);
         }
 
         private void OnFlyoutTabFocusClick(object sender, RoutedEventArgs e)
         {
             ViewModel.ActiveTabIndex = 2;
-            UpdateTabCapsulePosition(animate: true);
+            SyncTabRadioButtons(animate: IsLoaded && IsVisible);
         }
 
         private void OnFlyoutTabChatMixClick(object sender, RoutedEventArgs e)
         {
             ViewModel.ActiveTabIndex = 3;
-            UpdateTabCapsulePosition(animate: true);
+            SyncTabRadioButtons(animate: IsLoaded && IsVisible);
         }
 
         private void OnFlyoutDevicesTabDragEnter(object sender, DragEventArgs e)
         {
             // Spring-loaded tab switch when dragging an app row onto the Devices tab
-            TabFlyoutDevices.IsChecked = true;
             ViewModel.ActiveTabIndex = 0;
-            UpdateTabCapsulePosition(animate: true);
+            SyncTabRadioButtons(animate: IsLoaded && IsVisible);
         }
 
         private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
@@ -837,6 +865,7 @@ namespace QuickAudioSwitcher.Views
             _peakTimer.Stop();
             _peakTimer.Tick -= OnPeakTimerTick;
             ThemeManager.ThemeChanged -= OnThemeChanged;
+            ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
             ViewModel.RequestPaywall -= OnViewModelRequestPaywall;
             ViewModel.FloatingLyricsPillToggled -= OnViewModelFloatingLyricsPillToggled;
             ViewModel.MiniNowPlayingPillToggled -= OnViewModelMiniNowPlayingPillToggled;

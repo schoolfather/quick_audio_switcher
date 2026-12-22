@@ -139,7 +139,7 @@ namespace QuickAudioSwitcher.ViewModels
             "Monitor" => Wpf.Ui.Controls.SymbolRegular.Desktop24,
             "TV" => Wpf.Ui.Controls.SymbolRegular.DesktopSpeaker24,
             "Mic" => Wpf.Ui.Controls.SymbolRegular.Mic24,
-            "Studio Mic" => Wpf.Ui.Controls.SymbolRegular.MicRecord24,
+            "Studio Mic" => Wpf.Ui.Controls.SymbolRegular.Mic24,
             _ => AutoSymbol,
         };
 

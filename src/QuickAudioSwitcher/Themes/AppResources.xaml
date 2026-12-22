@@ -15,6 +15,28 @@
         <ResourceDictionary Source="pack://application:,,,/QuickAudioSwitcher;component/Themes/Tokens.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
+    <!-- System-Wide Primary / Accent Button Contrast Override (prevents WPF-UI 4.0.3 Dark Theme #000000 text on blue buttons) -->
+    <Color x:Key="TextOnAccentFillColorPrimary">#FFFFFFFF</Color>
+    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFFFF"/>
+    <Color x:Key="TextOnAccentFillColorSecondary">#E6FFFFFF</Color>
+    <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#E6FFFFFF"/>
+    <Color x:Key="TextOnAccentFillColorDisabled">#A3FFFFFF</Color>
+    <SolidColorBrush x:Key="TextOnAccentFillColorDisabledBrush" Color="#A3FFFFFF"/>
+    <Color x:Key="TextOnAccentFillColorSelectedText">#FFFFFFFF</Color>
+    <SolidColorBrush x:Key="TextOnAccentFillColorSelectedTextBrush" Color="#FFFFFFFF"/>
+
+    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FF38BDF8"/>
+    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF0A84FF"/>
+    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF2593FF"/>
+    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FF006FE0"/>
+
+    <SolidColorBrush x:Key="AccentButtonBackground" Color="#FF0A84FF"/>
+    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#FF2593FF"/>
+    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#FF006FE0"/>
+    <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#E6FFFFFF"/>
+
     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
 
     <!-- macOS Sequoia Control Center Corner Radii -->
@@ -53,6 +75,10 @@
         <GradientStop Color="#FF0A84FF" Offset="0.0"/>
         <GradientStop Color="#FF38BDF8" Offset="1.0"/>
     </LinearGradientBrush>
+
+    <!-- Slider Lens Thumb Borders (single crisp ring in both Light and Dark modes) -->
+    <SolidColorBrush x:Key="LiquidThumbBorderBrush" Color="#38000000"/>
+    <SolidColorBrush x:Key="LiquidThumbInnerRimBrush" Color="#44FFFFFF"/>
 
     <!-- macOS 26 Tahoe Liquid Glass Reusable Styles -->
     <Style x:Key="LiquidGlassCardStyle" TargetType="Border">
@@ -130,7 +156,7 @@
                                                         Width="22" Height="22"
                                                         CornerRadius="11"
                                                         Background="#F8FFFFFF"
-                                                        BorderBrush="#38000000"
+                                                        BorderBrush="{DynamicResource LiquidThumbBorderBrush}"
                                                         BorderThickness="1"
                                                         RenderTransformOrigin="0.5,0.5"
                                                         SnapsToDevicePixels="True">
@@ -139,8 +165,8 @@
                                                     </Border.RenderTransform>
                                                     <Border Margin="1.5"
                                                             CornerRadius="9.5"
-                                                            BorderBrush="{DynamicResource LiquidRimBrush}"
-                                                            BorderThickness="1"
+                                                            BorderBrush="{DynamicResource LiquidThumbInnerRimBrush}"
+                                                            BorderThickness="0.75"
                                                             Background="{DynamicResource LiquidSheenBrush}"
                                                             IsHitTestVisible="False"/>
                                                 </Border>

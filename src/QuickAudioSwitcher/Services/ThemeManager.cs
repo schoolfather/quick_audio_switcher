@@ -247,6 +247,49 @@ namespace QuickAudioSwitcher.Services
                     (Color.FromRgb(0x00, 0x7A, 0xFF), 0.0),
                     (Color.FromRgb(0x32, 0xAD, 0xE6), 1.0));
 
+            // Single crisp slider lens thumb border (no thick double concentric ring in Light Mode)
+            res["LiquidThumbBorderBrush"] = CreateFrozenBrush(isDark
+                ? Color.FromArgb(0x38, 0x00, 0x00, 0x00)
+                : Color.FromArgb(0x24, 0x0F, 0x17, 0x2A));
+            res["LiquidThumbInnerRimBrush"] = CreateFrozenBrush(isDark
+                ? Color.FromArgb(0x44, 0xFF, 0xFF, 0xFF)
+                : Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF));
+
+            // Enforce crisp white text/icons on Primary/Accent buttons in BOTH Dark and Light modes
+            // (overrides WPF-UI 4.0.3 Dark Theme which otherwise renders black #000000 text on accent buttons).
+            Color accentDefault = isDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF);
+            Color accentHover = isDark ? Color.FromRgb(0x25, 0x93, 0xFF) : Color.FromRgb(0x00, 0x6C, 0xE6);
+            Color accentPressed = isDark ? Color.FromRgb(0x00, 0x6F, 0xE0) : Color.FromRgb(0x00, 0x5E, 0xC7);
+            Color white = Color.FromRgb(0xFF, 0xFF, 0xFF);
+            Color whiteSecondary = Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF);
+            Color whiteDisabled = Color.FromArgb(0xA3, 0xFF, 0xFF, 0xFF);
+
+            res["TextOnAccentFillColorPrimary"] = white;
+            res["TextOnAccentFillColorPrimaryBrush"] = CreateFrozenBrush(white);
+            res["TextOnAccentFillColorSecondary"] = whiteSecondary;
+            res["TextOnAccentFillColorSecondaryBrush"] = CreateFrozenBrush(whiteSecondary);
+            res["TextOnAccentFillColorDisabled"] = whiteDisabled;
+            res["TextOnAccentFillColorDisabledBrush"] = CreateFrozenBrush(whiteDisabled);
+            res["TextOnAccentFillColorSelectedText"] = white;
+            res["TextOnAccentFillColorSelectedTextBrush"] = CreateFrozenBrush(white);
+
+            res["AccentTextFillColorPrimaryBrush"] = CreateFrozenBrush(isDark
+                ? Color.FromRgb(0x38, 0xBD, 0xF8)
+                : Color.FromRgb(0x00, 0x62, 0xCC));
+            res["AccentFillColorDefaultBrush"] = CreateFrozenBrush(accentDefault);
+            res["AccentFillColorSecondaryBrush"] = CreateFrozenBrush(accentHover);
+            res["AccentFillColorTertiaryBrush"] = CreateFrozenBrush(accentPressed);
+
+            res["AccentButtonBackground"] = CreateFrozenBrush(accentDefault);
+            res["AccentButtonBackgroundPointerOver"] = CreateFrozenBrush(accentHover);
+            res["AccentButtonBackgroundPressed"] = CreateFrozenBrush(accentPressed);
+            res["AccentButtonForeground"] = CreateFrozenBrush(white);
+            res["AccentButtonForegroundPointerOver"] = CreateFrozenBrush(white);
+            res["AccentButtonForegroundPressed"] = CreateFrozenBrush(whiteSecondary);
+            res["SystemAccentColorPrimaryBrush"] = CreateFrozenBrush(accentDefault);
+            res["SystemAccentColorSecondaryBrush"] = CreateFrozenBrush(accentHover);
+            res["SystemAccentColorTertiaryBrush"] = CreateFrozenBrush(accentPressed);
+
             // macOS Sequoia Control Center Brushes
             res["MacSurfaceBrush"] = CreateFrozenBrush(isDark ? Color.FromArgb(0xE6, 0x1E, 0x1E, 0x22) : Color.FromArgb(0xEB, 0xF5, 0xF5, 0xF7));
             res["MacSurfaceBorderBrush"] = CreateFrozenBrush(isDark ? Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x22, 0x00, 0x00, 0x00));

@@ -7,6 +7,7 @@ using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
 using QuickAudioSwitcher.Core.Services.Ui;
 using QuickAudioSwitcher.Services;
+using QuickAudioSwitcher.Localization;
 using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
 
 namespace QuickAudioSwitcher.ViewModels
@@ -48,10 +49,12 @@ namespace QuickAudioSwitcher.ViewModels
 
         public SymbolRegular Symbol => _icon switch
         {
-            "Brain" or "Focus" or "Book" or "DeepWork" => SymbolRegular.Target24,
-            "Mic" or "OnAir" or "Broadcast" => SymbolRegular.Mic24,
+            "BrainCircuit" or "Brain" or "Focus" or "Book" or "DeepWork" => SymbolRegular.BrainCircuit24,
+            "MicOn" or "OnAir" or "Broadcast" or "Live" => SymbolRegular.Live24,
+            "Mic" => SymbolRegular.Mic24,
             "Games" or "Gaming" or "GameController" => SymbolRegular.Games24,
-            "Meeting" or "Call" or "Headset" or "People" => SymbolRegular.Headset24,
+            "Video" or "Meeting" or "Call" or "People" => SymbolRegular.Video24,
+            "Headset" => SymbolRegular.Headset24,
             "Headphones" => SymbolRegular.Headphones24,
             "Speaker" or "Speakers" => SymbolRegular.Speaker224,
             _ => SymbolRegular.Sparkle24
@@ -270,11 +273,43 @@ namespace QuickAudioSwitcher.ViewModels
                     if (curr != idx && idx < AudioScenes.Count) AudioScenes.Move(curr, idx);
                 }
 
-                vm.Name = item.Name;
+                vm.Name = ResolveSceneDisplayName(item);
                 vm.Icon = item.Icon;
                 vm.IsActive = !string.IsNullOrEmpty(_activeSceneId) &&
                               string.Equals(item.Id, _activeSceneId, StringComparison.OrdinalIgnoreCase);
             }
+        }
+
+        private static string ResolveSceneDisplayName(AudioSceneItem item)
+        {
+            string? locKey = item.Id switch
+            {
+                "scene_deep_work" => "Focus_SceneDeepWork",
+                "scene_on_air" => "Focus_SceneOnAir",
+                "scene_fps_gaming" => "Focus_SceneFpsGaming",
+                "scene_meeting" => "Focus_SceneMeeting",
+                _ => null
+            };
+
+            if (locKey != null && IsDefaultSceneName(item.Id, item.Name))
+            {
+                return Loc.Get(locKey);
+            }
+
+            return item.Name;
+        }
+
+        private static bool IsDefaultSceneName(string id, string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return true;
+            return id switch
+            {
+                "scene_deep_work" => string.Equals(name, "Deep Work", StringComparison.OrdinalIgnoreCase),
+                "scene_on_air" => string.Equals(name, "On-Air Stream", StringComparison.OrdinalIgnoreCase),
+                "scene_fps_gaming" => string.Equals(name, "FPS Gaming", StringComparison.OrdinalIgnoreCase),
+                "scene_meeting" => string.Equals(name, "Meeting", StringComparison.OrdinalIgnoreCase),
+                _ => false
+            };
         }
 
         private void SyncSoundboardPadsInPlace(IReadOnlyList<SoundboardPadItem> source)
@@ -308,6 +343,7 @@ namespace QuickAudioSwitcher.ViewModels
         private void NotifyScenesLocalizationChanged()
         {
             OnPropertyChanged(nameof(HasScenesAndSoundboardAccess));
+            RefreshScenesAndSoundboard();
         }
 
         private void NotifyScenesLicenseChanged()

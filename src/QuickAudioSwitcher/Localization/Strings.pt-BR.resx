@@ -958,28 +958,28 @@ Both are on by default. Keep them on?</value></data>
     <value>Bateria fraca</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Envie jogos, navegadores e músicas para saídas diferentes.</value>
+    <value>Misture 6 camadas DSP com Oscilação, Gamma 40Hz e meta de foco.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Roteamento de áudio por app</value>
+    <value>Estúdio de Paisagens Sonoras</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>Alterne predefinições automaticamente para jogos e chamadas.</value>
+    <value>Predefinições com 1 clique e pads WAV/MP3 de baixa latência.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Troca automática e Perfis</value>
+    <value>Cenas de Áudio e Soundboard</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
-    <value>Equilibre voz e jogo e reduza a mídia durante chamadas.</value>
+    <value>Mini Player arrastável e visualizador GPU transparente na borda.</value>
   </data>
   <data name="Paywall_Pillar3Title" xml:space="preserve">
-    <value>Game / Chat Mix e Auto-Ducking</value>
+    <value>Visuais Pro para seu Setup</value>
   </data>
   <data name="Paywall_Pillar4Desc" xml:space="preserve">
-    <value>Proteção contra sequestro de dispositivo, pausa ao desconectar e volume seguro.</value>
+    <value>Ordem de dispositivos, roteamento por app, Chat-Mix e ducking.</value>
   </data>
   <data name="Paywall_Pillar4Title" xml:space="preserve">
-    <value>Proteção inteligente de áudio</value>
+    <value>Prioridade e Roteamento Pro</value>
   </data>
   <data name="Settings_AboutSection" xml:space="preserve">
     <value>About SoundBar Beta</value>
@@ -1441,7 +1441,7 @@ Both are on by default. Keep them on?</value></data>
     <value>Focus off — volumes restored</value>
   </data>
   <data name="Onboarding_WelcomeBadge" xml:space="preserve">
-    <value>Open Beta • 100% Free</value>
+    <value>Grátis + Teste Pro de 7 dias</value>
   </data>
   <data name="Onboarding_WelcomeSubtitle" xml:space="preserve">
     <value>Escolha seu idioma e o visual Liquid Glass — tudo é aplicado na hora.</value>
@@ -1586,6 +1586,21 @@ Both are on by default. Keep them on?</value></data>
   </data>
   <data name="Focus_HearingCapBadge" xml:space="preserve">
     <value>Limite {0}%</value>
+  </data>
+  <data name="Focus_SceneDeepWork" xml:space="preserve">
+    <value>Foco Profundo</value>
+  </data>
+  <data name="Focus_SceneOnAir" xml:space="preserve">
+    <value>Transmissão</value>
+  </data>
+  <data name="Focus_SceneFpsGaming" xml:space="preserve">
+    <value>Jogos FPS</value>
+  </data>
+  <data name="Focus_SceneMeeting" xml:space="preserve">
+    <value>Reunião</value>
+  </data>
+  <data name="Focus_CreatorToolsToggle" xml:space="preserve">
+    <value>Cenas, Soundboard e Visuais</value>
   </data>
   <data name="Flyout_Apps_RecentSoundBadge" xml:space="preserve">
     <value>Recente</value>

@@ -276,7 +276,7 @@ Chi tiết xem tại file log:
   <data name="Onboarding_SurfacesTitle" xml:space="preserve"><value>4 Giao diện Nổi Pro</value></data>
   <data name="Onboarding_TrayHint" xml:space="preserve"><value>SoundBar Beta nằm ở khay hệ thống cạnh đồng hồ (bấm ^ nếu chưa thấy biểu tượng).</value></data>
   <data name="Onboarding_WelcomeText" xml:space="preserve"><value>Đổi loa, tai nghe và micro chỉ với một cú nhấp, chỉnh âm lượng từng ứng dụng bằng bàn phím. Trước tiên, hãy chọn ngôn ngữ và giao diện.</value></data>
-  <data name="Onboarding_WelcomeTitle" xml:space="preserve"><value>Chào mừng đến với SoundBar Beta</value></data>
+  <data name="Onboarding_WelcomeTitle" xml:space="preserve"><value>Chào mừng đến với SoundBar</value></data>
   <data name="Osd_AutoConnected" xml:space="preserve"><value>Đã kết nối</value></data>
   <data name="Osd_AutoReturned" xml:space="preserve"><value>Quay lại</value></data>
   <data name="Osd_Capture" xml:space="preserve"><value>Micro thu (Capture)</value></data>
@@ -958,28 +958,28 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
     <value>Pin yếu</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Phát game, trình duyệt và nhạc ra các thiết bị khác nhau.</value>
+    <value>Trộn 6 lớp âm DSP, Dao động nhẹ, Sóng 40Hz Gamma &amp; mục tiêu tập trung.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Định tuyến từng ứng dụng</value>
+    <value>Soundscape Studio 6 lớp DSP</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>Tự động đổi cấu hình âm thanh cho game và cuộc gọi.</value>
+    <value>Chuyển nhanh 4 bối cảnh âm thanh &amp; phát WAV/MP3 độ trễ thấp.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Tự động chuyển &amp; Hồ sơ</value>
+    <value>Audio Scenes &amp; Soundboard 8 ô</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
-    <value>Cân bằng thoại với game và tự hạ nhạc khi đàm thoại.</value>
+    <value>Mini Player kéo thả đổi màu bìa nhạc &amp; dải sóng nhạc xuyên chuột.</value>
   </data>
   <data name="Paywall_Pillar3Title" xml:space="preserve">
-    <value>Game / Chat Mix &amp; Tự giảm nhạc</value>
+    <value>Hiệu ứng bàn làm việc Pro</value>
   </data>
   <data name="Paywall_Pillar4Desc" xml:space="preserve">
-    <value>Chống chiếm thiết bị, tự dừng khi rút tai nghe và âm lượng an toàn.</value>
+    <value>Ưu tiên thiết bị tự động, Định tuyến từng app, Chat-Mix &amp; tự giảm nhạc.</value>
   </data>
   <data name="Paywall_Pillar4Title" xml:space="preserve">
-    <value>Bảo vệ âm thanh thông minh</value>
+    <value>Ưu tiên thiết bị &amp; Định tuyến Pro</value>
   </data>
   <data name="Settings_AboutSection" xml:space="preserve">
     <value>Giới thiệu SoundBar Beta</value>
@@ -1441,7 +1441,7 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
     <value>Đã tắt Focus — khôi phục âm lượng</value>
   </data>
   <data name="Onboarding_WelcomeBadge" xml:space="preserve">
-    <value>Open Beta • Miễn phí 100%</value>
+    <value>Miễn phí + Dùng thử Pro 7 ngày</value>
   </data>
   <data name="Onboarding_WelcomeSubtitle" xml:space="preserve">
     <value>Chọn ngôn ngữ và chất liệu kính Liquid Glass — mọi thay đổi áp dụng ngay lập tức.</value>
@@ -1586,6 +1586,21 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
   </data>
   <data name="Focus_HearingCapBadge" xml:space="preserve">
     <value>Giới hạn {0}%</value>
+  </data>
+  <data name="Focus_SceneDeepWork" xml:space="preserve">
+    <value>Tập trung sâu</value>
+  </data>
+  <data name="Focus_SceneOnAir" xml:space="preserve">
+    <value>Phát trực tiếp</value>
+  </data>
+  <data name="Focus_SceneFpsGaming" xml:space="preserve">
+    <value>Chơi game FPS</value>
+  </data>
+  <data name="Focus_SceneMeeting" xml:space="preserve">
+    <value>Họp trực tuyến</value>
+  </data>
+  <data name="Focus_CreatorToolsToggle" xml:space="preserve">
+    <value>Bối cảnh, Soundboard &amp; Hình ảnh</value>
   </data>
   <data name="Flyout_Apps_RecentSoundBadge" xml:space="preserve">
     <value>Vừa phát</value>

@@ -276,7 +276,7 @@ Details are in the log file:
   <data name="Onboarding_SurfacesTitle" xml:space="preserve"><value>4 Floating Pro Surfaces</value></data>
   <data name="Onboarding_TrayHint" xml:space="preserve"><value>SoundBar Beta lives in the notification area next to the clock (click ^ if you don't see it).</value></data>
   <data name="Onboarding_WelcomeText" xml:space="preserve"><value>Switch speakers, headphones and microphones in one click, and control each app's volume from the keyboard. First, pick your language and look.</value></data>
-  <data name="Onboarding_WelcomeTitle" xml:space="preserve"><value>Welcome to SoundBar Beta</value></data>
+  <data name="Onboarding_WelcomeTitle" xml:space="preserve"><value>Welcome to SoundBar</value></data>
   <data name="Osd_AutoConnected" xml:space="preserve"><value>Connected</value></data>
   <data name="Osd_AutoReturned" xml:space="preserve"><value>Back to</value></data>
   <data name="Osd_Capture" xml:space="preserve"><value>Recording device</value></data>
@@ -958,28 +958,28 @@ Both are on by default. Keep them on?</value></data>
     <value>Low Battery</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Send games, browsers, and music to different outputs.</value>
+    <value>Blend 6 DSP layers with Oscillation, 40Hz Gamma &amp; Task Headline.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Per-App Audio Routing</value>
+    <value>Multi-Layer Soundscape Studio</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>Switch audio presets automatically for games and calls.</value>
+    <value>1-click workflow presets and instant low-latency WAV/MP3 pads.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Smart Auto-Switch &amp; Profiles</value>
+    <value>Audio Scenes &amp; 8-Pad Soundboard</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
-    <value>Balance voice chat with game audio and duck media on calls.</value>
+    <value>Draggable album-art Mini Pill &amp; click-through GPU Edge Visualizer.</value>
   </data>
   <data name="Paywall_Pillar3Title" xml:space="preserve">
-    <value>Game / Chat Mix &amp; Auto-Ducking</value>
+    <value>Pro Desk Setup Visuals</value>
   </data>
   <data name="Paywall_Pillar4Desc" xml:space="preserve">
-    <value>Hijack Guard, Pause on Unplug, and Safe Volume protection.</value>
+    <value>Preferred device order, Per-App Routing, Chat-Mix &amp; Smart Ducking.</value>
   </data>
   <data name="Paywall_Pillar4Title" xml:space="preserve">
-    <value>Smart Audio Guard</value>
+    <value>Priority Fallback &amp; Pro Routing</value>
   </data>
   <data name="Settings_AboutSection" xml:space="preserve">
     <value>About SoundBar Beta</value>
@@ -1441,7 +1441,7 @@ Both are on by default. Keep them on?</value></data>
     <value>Focus off — volumes restored</value>
   </data>
   <data name="Onboarding_WelcomeBadge" xml:space="preserve">
-    <value>Open Beta • 100% Free</value>
+    <value>Free + 7-Day Pro Trial</value>
   </data>
   <data name="Onboarding_WelcomeSubtitle" xml:space="preserve">
     <value>Pick your language and Liquid Glass look — everything applies instantly.</value>
@@ -1586,6 +1586,21 @@ Both are on by default. Keep them on?</value></data>
   </data>
   <data name="Focus_HearingCapBadge" xml:space="preserve">
     <value>Cap {0}%</value>
+  </data>
+  <data name="Focus_SceneDeepWork" xml:space="preserve">
+    <value>Deep Work</value>
+  </data>
+  <data name="Focus_SceneOnAir" xml:space="preserve">
+    <value>On-Air Stream</value>
+  </data>
+  <data name="Focus_SceneFpsGaming" xml:space="preserve">
+    <value>FPS Gaming</value>
+  </data>
+  <data name="Focus_SceneMeeting" xml:space="preserve">
+    <value>Meeting</value>
+  </data>
+  <data name="Focus_CreatorToolsToggle" xml:space="preserve">
+    <value>Scenes, Soundboard &amp; Visuals</value>
   </data>
   <data name="Flyout_Apps_RecentSoundBadge" xml:space="preserve">
     <value>Recent</value>

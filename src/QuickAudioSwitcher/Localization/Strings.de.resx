@@ -958,28 +958,28 @@ Both are on by default. Keep them on?</value></data>
     <value>Akku schwach</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Leite Spiele, Browser und Musik an unterschiedliche Ausgänge weiter.</value>
+    <value>6 DSP-Ebenen mit Oszillation, 40-Hz-Gamma &amp; Fokus-Ziel mischen.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Pro-App-Audio-Routing</value>
+    <value>Multi-Layer Klangwelten-Studio</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>Wechsle Audio-Presets automatisch für Spiele und Anrufe.</value>
+    <value>1-Klick-Workflow-Presets &amp; verzögerungsfreie WAV/MP3-Pads.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Smart Auto-Switch &amp; Profile</value>
+    <value>Audio-Szenen &amp; 8-Pad-Soundboard</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
-    <value>Balanciere Sprachchat und Spielton und senke Medien bei Anrufen ab.</value>
+    <value>Verschiebbare Albumcover-Mini-Pille &amp; Klick-durch-Edge-Visualizer.</value>
   </data>
   <data name="Paywall_Pillar3Title" xml:space="preserve">
-    <value>Game / Chat-Mix &amp; Auto-Ducking</value>
+    <value>Pro Desk-Setup-Visuals</value>
   </data>
   <data name="Paywall_Pillar4Desc" xml:space="preserve">
-    <value>Hijack-Schutz, Pause beim Trennen und sichere Lautstärkebegrenzung.</value>
+    <value>Bevorzugte Gerätereihenfolge, App-Routing, Chat-Mix &amp; Auto-Ducking.</value>
   </data>
   <data name="Paywall_Pillar4Title" xml:space="preserve">
-    <value>Smart Audio Guard</value>
+    <value>Prioritäts-Fallback &amp; Pro-Routing</value>
   </data>
   <data name="Settings_AboutSection" xml:space="preserve">
     <value>About SoundBar Beta</value>
@@ -1441,7 +1441,7 @@ Both are on by default. Keep them on?</value></data>
     <value>Focus off — volumes restored</value>
   </data>
   <data name="Onboarding_WelcomeBadge" xml:space="preserve">
-    <value>Open Beta • 100% Free</value>
+    <value>Kostenlos + 7 Tage Pro-Test</value>
   </data>
   <data name="Onboarding_WelcomeSubtitle" xml:space="preserve">
     <value>Wähle deine Sprache und den Liquid-Glass-Stil — alles wird sofort übernommen.</value>
@@ -1586,6 +1586,21 @@ Both are on by default. Keep them on?</value></data>
   </data>
   <data name="Focus_HearingCapBadge" xml:space="preserve">
     <value>Limit {0}%</value>
+  </data>
+  <data name="Focus_SceneDeepWork" xml:space="preserve">
+    <value>Deep Work</value>
+  </data>
+  <data name="Focus_SceneOnAir" xml:space="preserve">
+    <value>On-Air Stream</value>
+  </data>
+  <data name="Focus_SceneFpsGaming" xml:space="preserve">
+    <value>FPS-Gaming</value>
+  </data>
+  <data name="Focus_SceneMeeting" xml:space="preserve">
+    <value>Meeting</value>
+  </data>
+  <data name="Focus_CreatorToolsToggle" xml:space="preserve">
+    <value>Szenen, Soundboard &amp; Visuals</value>
   </data>
   <data name="Flyout_Apps_RecentSoundBadge" xml:space="preserve">
     <value>Kürzlich</value>

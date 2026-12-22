@@ -136,9 +136,12 @@
                 <!-- Brand header -->
                 <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,16" VerticalAlignment="Center">
                     <Border Width="38" Height="38" CornerRadius="11" Margin="0,0,12,0"
-                            Background="{DynamicResource LiquidAccentGradientBrush}"
                             BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
-                        <ui:SymbolIcon Symbol="Headphones24" Filled="True" FontSize="20" Foreground="#FFFFFF"/>
+                        <Border.Background>
+                            <ImageBrush ImageSource="pack://application:,,,/QuickAudioSwitcher;component/app-logo-48.png"
+                                        Stretch="UniformToFill"
+                                        RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Border.Background>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">

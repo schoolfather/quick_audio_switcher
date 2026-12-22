@@ -36,6 +36,7 @@
 
   <ItemGroup>
     <Resource Include="app.ico" />
+    <Resource Include="app-logo-48.png" />
   </ItemGroup>
 
   <!-- MSIX Package Assets -->
