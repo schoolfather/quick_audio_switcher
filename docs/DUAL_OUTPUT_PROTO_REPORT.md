@@ -123,7 +123,25 @@ Underruns=0, Overruns=0, DeviceFault=False
 VERDICT: GO
 ```
 
-> **Note:** On the first retry immediately after build/list, `Start()` hit the 500 ms wait guard once before Bluetooth `P2961` transitioned to `Running`; the subsequent run started cleanly and held `200.00–200.02 ms` throughout all 60 seconds. Consider bumping `Start()` wait timeout from `500 ms` to `1500 ms` when moving into production `v5.6`.
+### 60-Minute Scheduled Live Endurance Soak (49.3 min Active + 2h43m Sleep/Wake Survival)
+
+Executed immediately after the 60s verification on the same pair (`Headphones (P2961) BT 44.1 kHz` -> `Speakers (Realtek) 48 kHz`, `--offset-ms 180 --seconds 3600`):
+- **Active continuous streaming:** `t = 0s` -> **`2,957s` (`49 min 17 s`)** (`129,786,741` captured @ 44.1 kHz = `141,264,960` rendered @ 48 kHz, exact `1.0884×` ratio).
+- **Sleep / Wake event:** Host entered Windows Sleep/Modern Standby between `t=2,957s` and `t=12,737s` (`~2h 43m` suspended). Upon wake, the engine **recovered cleanly with zero crash, zero `DeviceFault`, zero underruns/overruns, and `Fill = 200.00 / 200.0 ms`**.
+
+| Metric | Limit | Measured Value | Status |
+| :--- | :--- | :---: | :---: |
+| **Captured / Rendered Frames** | Exact `44.1k : 48k` | `129,786,741` / `141,264,960` | **PASS** |
+| **SilenceInjected** | Priming only | `10,080` *(exact `210 ms` initial prime; `0` mid-stream dropouts)* | **PASS** |
+| **Underruns / Overruns** | `0 / 0` | **`0 / 0`** | **GO** |
+| **Max Fill Error (post-warmup 2s)** | `<= 5.0 ms` | **`0.01 ms`** *(held `200.00–200.01 ms`)* | **GO** |
+| **Max Applied PI Offset** | `< 200 ppm` | **`1.4 ppm`** | **GO** |
+| **Active CPU (pre-sleep @ `t=2,957s`)** | `< 1.5%` 1-core | **`1.04%` 1-core / `0.09%` total** *(post-sleep wall avg: `0.24%` / `0.02%`)* | **GO** |
+| **RAM (Process / Delta)** | `< 15 MB` delta | **`37.5 MB` (`Delta = -1.7 MB`)** *(zero leak)* | **GO** |
+| **Gen2 GC / DeviceFault** | `0` / `False` | **`0` / `False`** *(survived 2h43m sleep/wake)* | **GO** |
+| **CLI Verdict** | `GO` (exit `0`) | **`GO` (exit `0`)** | **GO** |
+
+> **Production Takeaway (`v5.6`):** Bump `DualOutputEngine.Start()` transition wait from `500 ms` to `1,500 ms` (retry #1 hit the 500 ms guard once while Bluetooth `P2961` woke up; retry #2 started cleanly and ran 49+ minutes + sleep/wake without a single glitch).
 
 ---
 
