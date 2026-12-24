@@ -332,7 +332,7 @@ Chi tiết xem tại file log:
   <data name="Paywall_B4Title" xml:space="preserve"><value>Khóa Mic, chống cướp loa &amp; cảnh báo pin</value></data>
   <data name="Paywall_B5Text" xml:space="preserve"><value>Plugin Stream Deck 1 chạm, tự động hóa HTTP/CLI, vòng xoay nhanh &amp; Command Palette.</value></data>
   <data name="Paywall_B5Title" xml:space="preserve"><value>Elgato Stream Deck &amp; Local REST API</value></data>
-  <data name="Paywall_FreeNote" xml:space="preserve"><value>Đổi thiết bị, mixer từng ứng dụng, Đang phát, Pill OSD và phím tắt toàn cục luôn miễn phí.</value></data>
+  <data name="Paywall_FreeNote" xml:space="preserve"><value>Đổi thiết bị, mixer &amp; định tuyến từng ứng dụng, Audio Doctor, Đang phát, Pill OSD và phím tắt toàn cục luôn miễn phí.</value></data>
   <data name="ProSurfaces_PreviewToastFormat" xml:space="preserve"><value>✨ Xem thử Giao diện Nổi Pro · còn {0}s</value></data>
   <data name="Pro_AppOutput" xml:space="preserve"><value>Thiết bị phát đích</value></data>
   <data name="Pro_FallbackMic" xml:space="preserve"><value>Micro dự phòng</value></data>
@@ -958,28 +958,28 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
     <value>Pin yếu</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Trộn 6 lớp âm DSP, Dao động nhẹ, Sóng 40Hz Gamma &amp; mục tiêu tập trung.</value>
+    <value>Call Autopilot, Tự giảm nhạc thông minh, Quy tắc tự chuyển &amp; Hồ sơ âm thanh.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Soundscape Studio 6 lớp DSP</value>
+    <value>Tự động hóa Họp &amp; Gaming</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>Chuyển nhanh 4 bối cảnh âm thanh &amp; phát WAV/MP3 độ trễ thấp.</value>
+    <value>Cân bằng Game/Voice Chat &amp; thứ tự ưu tiên thiết bị dự phòng tự động.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Audio Scenes &amp; Soundboard 8 ô</value>
+    <value>Virtual Chat-Mix &amp; Ưu tiên thiết bị</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
-    <value>Mini Player kéo thả đổi màu bìa nhạc &amp; dải sóng nhạc xuyên chuột.</value>
+    <value>Trộn 6 lớp âm DSP, Dao động nhẹ, Sóng 40Hz Gamma &amp; mục tiêu tập trung.</value>
   </data>
   <data name="Paywall_Pillar3Title" xml:space="preserve">
-    <value>Hiệu ứng bàn làm việc Pro</value>
+    <value>Âm thanh tập trung đa lớp</value>
   </data>
   <data name="Paywall_Pillar4Desc" xml:space="preserve">
-    <value>Ưu tiên thiết bị tự động, Định tuyến từng app, Chat-Mix &amp; tự giảm nhạc.</value>
+    <value>Bối cảnh 1 chạm, pad WAV/MP3 độ trễ thấp, Mini Pill &amp; Edge Visualizer.</value>
   </data>
   <data name="Paywall_Pillar4Title" xml:space="preserve">
-    <value>Ưu tiên thiết bị &amp; Định tuyến Pro</value>
+    <value>Audio Scenes, Soundboard 8 ô &amp; Hiệu ứng bàn</value>
   </data>
   <data name="Settings_AboutSection" xml:space="preserve">
     <value>Giới thiệu SoundBar Beta</value>
@@ -1642,7 +1642,7 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
     <value>Phát âm chạm nhẹ tinh tế khi chuyển tab, bật/tắt công tắc hoặc mở rộng mục</value>
   </data>
   <data name="Settings_HearingSafetySection" xml:space="preserve">
-    <value>Bảo vệ thính giác &amp; Thứ tự ưu tiên</value>
+    <value>Bảo vệ thính giác, Giới hạn khi kết nối &amp; Ưu tiên</value>
   </data>
   <data name="Settings_HearingCap" xml:space="preserve">
     <value>Giới hạn âm lượng tối đa</value>
@@ -1736,5 +1736,41 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
   </data>
   <data name="Lang_PortugueseBr" xml:space="preserve">
     <value>Português (Brasil)</value>
+  </data>
+  <data name="AudioDoctor_Section" xml:space="preserve">
+    <value>Bác sĩ âm thanh</value>
+  </data>
+  <data name="AudioDoctor_Title" xml:space="preserve">
+    <value>Audio Doctor</value>
+  </data>
+  <data name="AudioDoctor_Desc" xml:space="preserve">
+    <value>Kiểm tra và sửa lỗi Bluetooth nghẹt tiếng, tay cầm chiếm âm thanh, micro tắt/nhỏ, âm lượng quá lớn và lệch vai trò mặc định.</value>
+  </data>
+  <data name="AudioDoctor_Tooltip" xml:space="preserve">
+    <value>Audio Doctor — quét và sửa lỗi âm thanh Windows</value>
+  </data>
+  <data name="AudioDoctor_ScanButton" xml:space="preserve">
+    <value>Quét âm thanh</value>
+  </data>
+  <data name="AudioDoctor_Rescan" xml:space="preserve">
+    <value>Quét lại</value>
+  </data>
+  <data name="AudioDoctor_AllClear" xml:space="preserve">
+    <value>Ổn cả — đã qua {0} kiểm tra</value>
+  </data>
+  <data name="AudioDoctor_IssuesFound" xml:space="preserve">
+    <value>Phát hiện {0} vấn đề</value>
+  </data>
+  <data name="AudioDoctor_FixAll" xml:space="preserve">
+    <value>Sửa tất cả</value>
+  </data>
+  <data name="AudioDoctor_FixedSummary" xml:space="preserve">
+    <value>Đã sửa {0}/{1} vấn đề.</value>
+  </data>
+  <data name="Paywall_PortableBadge" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="Paywall_PortableUpgradeBtn" xml:space="preserve">
+    <value>Nhận Pro trên Microsoft Store</value>
   </data>
 </root>

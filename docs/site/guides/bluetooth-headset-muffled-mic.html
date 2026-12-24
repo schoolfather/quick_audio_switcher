@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fix Bluetooth Headset Muffled Audio on Windows 11/10 (Hands-Free Mic Bug)</title>
+  <meta name="description" content="Stop AirPods, Sony WH-1000XM5, and Bose headsets from sounding muffled when Discord, Zoom, or games activate the mic. Follow the manual Windows fix or lock A2DP Stereo HD automatically with SoundBar (Free)." />
+  <link rel="canonical" href="https://schoolfather.github.io/quick_audio_switcher/guides/bluetooth-headset-muffled-mic.html" />
+  <link rel="icon" type="image/png" href="../assets/logo.png" />
+
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="SoundBar" />
+  <meta property="og:title" content="Fix Bluetooth Headset Muffled Audio on Windows 11/10" />
+  <meta property="og:description" content="Keep AirPods &amp; Sony headphones in crisp A2DP Stereo HD instead of muddy Hands-Free mode — manual fix and 1-click SoundBar Stereo HD Guard." />
+  <meta property="og:url" content="https://schoolfather.github.io/quick_audio_switcher/guides/bluetooth-headset-muffled-mic.html" />
+  <meta property="og:image" content="https://schoolfather.github.io/quick_audio_switcher/assets/poster-01.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Fix Bluetooth Headset Muffled Audio on Windows 11/10" />
+  <meta name="twitter:description" content="Why Windows switches Bluetooth headphones to muffled Hands-Free mode and how to stop it permanently." />
+  <meta name="twitter:image" content="https://schoolfather.github.io/quick_audio_switcher/assets/poster-01.jpg" />
+
+  <link rel="stylesheet" href="../assets/style.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Why do my Bluetooth headphones sound muffled on Windows when I join Discord or Zoom?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Classic Bluetooth cannot carry high-bitrate stereo output (A2DP) and microphone input at the same time. When an app opens your Bluetooth headset mic, Windows automatically switches the headset into the low-bandwidth Hands-Free Profile (HFP/HSP), which drops audio to mono telephone quality."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I keep Bluetooth headphones in stereo while still using a microphone?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Select your Bluetooth headphones (Stereo/A2DP) as the output device and pick a separate non-Bluetooth microphone — such as your laptop array mic or a USB desk mic — as your default input device. SoundBar automates this with Bluetooth Hands-Free Stereo Guard."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does disabling Hands-Free Telephony break my headset audio?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Disabling Hands-Free Telephony only disables the headset's built-in Bluetooth microphone. High-quality stereo playback stays active, and you will need another mic (laptop or USB) for calls and voice chat."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can SoundBar fix muffled Bluetooth audio without editing Windows device settings?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Enable Bluetooth Hands-Free Stereo Guard in SoundBar (Free, GPL-3.0). It monitors active audio and automatically prefers a non-Bluetooth microphone whenever Bluetooth headphones connect so your A2DP stereo sound stays crisp."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav-bar glass" aria-label="Primary navigation">
+      <a class="brand" href="../">
+        <img src="../assets/logo.png" alt="SoundBar logo" width="32" height="32" />
+        <span>SoundBar</span>
+        <span class="brand-version">v5.5</span>
+      </a>
+      <div class="nav-links">
+        <a href="../#fixes">All Guides</a>
+        <a href="https://github.com/schoolfather/quick_audio_switcher" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <a class="btn btn-primary btn-sm" href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=guide-bluetooth-muffled" target="_blank" rel="noopener">Get Free</a>
+    </nav>
+  </header>
+
+  <main class="guide-shell">
+    <div class="container guide-article">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="../">Home</a><span>/</span>
+        <a href="../#fixes">Guides</a><span>/</span>
+        <span>Bluetooth Headset Muffled Mic Fix</span>
+      </nav>
+
+      <header class="guide-hero glass">
+        <span class="badge badge-red">Bluetooth · Hands-Free (HFP) Fix</span>
+        <h1>Bluetooth Headset Sounds Muffled When Mic Is Active?</h1>
+        <p class="lead">Fix AirPods, Sony WH-1000XM5, and Bose headsets dropping to flat "phone call" quality the moment Discord, Zoom, Teams, or a game opens your microphone on Windows 10 &amp; 11.</p>
+      </header>
+
+      <section class="guide-section glass">
+        <h2>Why Windows makes your Bluetooth headphones sound muffled</h2>
+        <p>Bluetooth audio uses two separate profiles on Windows:</p>
+        <ul>
+          <li><strong>A2DP (Stereo HD):</strong> High-quality stereo playback for music, videos, and games — playback only.</li>
+          <li><strong>HFP / Hands-Free AG Audio:</strong> Low-bandwidth mono voice profile used whenever an app opens the headset's built-in microphone.</li>
+        </ul>
+        <p>Because Windows sets both output and input to the same Bluetooth headset by default, launching a voice call forces Windows to drop your headphones out of A2DP stereo into muffled Hands-Free mode.</p>
+      </section>
+
+      <section class="guide-section glass">
+        <h2>Manual Windows 11 / 10 Fix (Step by Step)</h2>
+        <ol>
+          <li>Open <strong>Settings &rarr; System &rarr; Sound</strong>.</li>
+          <li>Under <strong>Input</strong>, switch away from your Bluetooth headset mic and choose your <strong>laptop array mic</strong> or a <strong>USB microphone</strong>.</li>
+          <li>Click <strong>More sound settings</strong> (opens the classic Sound Control Panel).</li>
+          <li>Open the <strong>Recording</strong> tab, right-click your Bluetooth headset's <em>Hands-Free</em> microphone, and choose <strong>Disable</strong>.</li>
+          <li>If Windows 11 still switches profiles in games, open <strong>Settings &rarr; Bluetooth &amp; devices &rarr; Devices &rarr; More devices and printer settings</strong>, double-click your headset &rarr; <strong>Services</strong> tab, uncheck <strong>Handsfree Telephony</strong>, and click <strong>Apply</strong>.</li>
+          <li>Disconnect and reconnect your Bluetooth headset so A2DP stereo locks cleanly.</li>
+        </ol>
+      </section>
+
+      <section class="callout-soundbar">
+        <span class="badge badge-green"><span class="badge-dot" aria-hidden="true"></span>Or fix it in 1 click with SoundBar (Free)</span>
+        <h2>Enable Bluetooth Hands-Free Stereo Guard</h2>
+        <p>Don't want to dig through Control Panel every time you pair a new headset? <strong>SoundBar v5.5</strong> automatically keeps your Bluetooth headphones in crisp <strong>A2DP Stereo HD</strong> by routing your microphone to your best non-Bluetooth fallback — with zero kernel drivers.</p>
+        <img class="callout-shot" src="../assets/ui-airpods-card.png" alt="SoundBar AirPods Pro Liquid Glass connection popup showing 86% battery, Stereo HD badge, and Switch Mic button" width="496" height="174" />
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=guide-bluetooth-muffled" target="_blank" rel="noopener">Get SoundBar Free on Microsoft Store</a>
+          <button type="button" class="btn btn-secondary copy-btn" data-copy="winget install 9PC7TTDCCN2V --source msstore">Copy WinGet Command</button>
+        </div>
+        <div class="winget-box">
+          <code>winget install 9PC7TTDCCN2V --source msstore</code>
+          <button type="button" class="copy-btn" data-copy="winget install 9PC7TTDCCN2V --source msstore">Copy</button>
+        </div>
+      </section>
+
+      <section class="guide-section glass">
+        <h2>Quick Video Preview</h2>
+        <figure class="promo-clip-card">
+          <img class="poster" src="../assets/poster-01.jpg" alt="Preview frame from SoundBar Bluetooth Stereo HD Guard promo clip" width="960" height="540" />
+          <figcaption>
+            <span>Promo clips (18s, H.264): <code>01_bluetooth_muffled_fix_16x9.mp4</code> &amp; <code>01_bluetooth_muffled_fix_9x16.mp4</code></span>
+            <a href="https://github.com/schoolfather/quick_audio_switcher/releases" target="_blank" rel="noopener">Download assets on Releases &rarr;</a>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="guide-section glass faq-list">
+        <h2>Frequently Asked Questions</h2>
+        <details open>
+          <summary>Why do my Bluetooth headphones sound muffled on Windows when I join Discord or Zoom?</summary>
+          <p>Classic Bluetooth cannot carry high-bitrate stereo output (A2DP) and microphone input simultaneously. When an app activates the Bluetooth mic, Windows drops the headset into the low-bandwidth Hands-Free Profile (HFP), making audio sound flat and muffled.</p>
+        </details>
+        <details>
+          <summary>How do I keep Bluetooth headphones in stereo while still using a microphone?</summary>
+          <p>Keep your Bluetooth headset selected as the output device and set a separate non-Bluetooth mic (laptop array mic or USB desk mic) as your default input device. SoundBar automates this with Stereo HD Guard.</p>
+        </details>
+        <details>
+          <summary>Does disabling Hands-Free Telephony break my headset audio?</summary>
+          <p>No. It only disables the headset's built-in Bluetooth mic. Stereo HD playback continues normally while you use your laptop or USB mic for voice chat.</p>
+        </details>
+        <details>
+          <summary>Can SoundBar fix muffled Bluetooth audio without editing Windows device settings?</summary>
+          <p>Yes. SoundBar's free Bluetooth Hands-Free Stereo Guard monitors connected Bluetooth headphones and automatically selects a non-Bluetooth microphone fallback so A2DP stereo stays protected.</p>
+        </details>
+      </section>
+
+      <section class="guide-section glass">
+        <h2>More Windows audio guides</h2>
+        <div class="related-guides">
+          <a class="related-link" href="ps5-controller-takes-over-pc-audio.html">PS5 DualSense Controller Takes Over PC Audio?</a>
+          <a class="related-link" href="per-app-volume-scroll-wheel.html">Adjust Any App's Volume With Alt + Scroll Wheel</a>
+          <a class="related-link" href="auto-mute-speakers-public-wifi.html">Auto-Mute Laptop Speakers on Public Wi-Fi</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-row">
+      <span>&copy; 2026 MTD Studio &middot; SoundBar is free &amp; GPL-3.0 open source.</span>
+      <div class="footer-links">
+        <a href="../">Home</a>
+        <a href="https://github.com/schoolfather/quick_audio_switcher" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=guide-bluetooth-muffled" target="_blank" rel="noopener">Microsoft Store</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('[data-copy]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var text = btn.getAttribute('data-copy');
+        function done() {
+          var prev = btn.textContent;
+          btn.classList.add('copied');
+          btn.textContent = 'Copied!';
+          setTimeout(function () { btn.classList.remove('copied'); btn.textContent = prev; }, 1800);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(fallback);
+        } else { fallback(); }
+        function fallback() {
+          var ta = document.createElement('textarea');
+          ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta); done();
+        }
+      });
+    });
+  </script>
+</body>
+</html>

@@ -105,6 +105,8 @@ namespace QuickAudioSwitcher.ViewModels
         private BluetoothStereoGuardService? _btGuard;
         private MicSidetoneService? _micSidetone;
         private PublicSafeModeService? _publicSafe;
+        private IAudioDoctorService? _audioDoctor;
+        private AudioDoctorReport? _lastAudioDoctorReport;
         private readonly EventHandler _languageChangedHandler;
 
         private string _activeSoundMode = "Off";
@@ -121,7 +123,14 @@ namespace QuickAudioSwitcher.ViewModels
         private string? _currentWifiSsid;
         private bool _enableMaxVolumeCap;
         private int _maxVolumeCapPercent = 85;
+        private bool _connectSafeVolumeEnabled;
+        private int _connectSafeVolumeCapPercent = 35;
+        private bool _hasScannedAudioDoctor;
+        private bool _isAudioDoctorHealthy;
+        private string _audioDoctorSummaryText = "";
+        private string? _audioDoctorStatusText;
 
+        public ObservableCollection<AudioDoctorIssueItem> AudioDoctorIssues { get; } = [];
         public ObservableCollection<FallbackMicOption> AvailableFallbackMics { get; } = [];
         public ObservableCollection<string> TrustedWifiSsids { get; } = [];
         public ObservableCollection<PreferredOutputDeviceItem> PreferredOutputDevices { get; } = [];
@@ -135,6 +144,42 @@ namespace QuickAudioSwitcher.ViewModels
         public ICommand RemoveTrustedWifiCommand { get; }
         public ICommand MovePreferredDeviceUpCommand { get; }
         public ICommand MovePreferredDeviceDownCommand { get; }
+        public ICommand RunAudioDoctorScanCommand { get; }
+        public ICommand FixAudioDoctorIssueCommand { get; }
+        public ICommand FixAllAudioDoctorIssuesCommand { get; }
+
+        public bool HasScannedAudioDoctor
+        {
+            get => _hasScannedAudioDoctor;
+            private set => SetProperty(ref _hasScannedAudioDoctor, value);
+        }
+
+        public bool IsAudioDoctorHealthy
+        {
+            get => _isAudioDoctorHealthy;
+            private set => SetProperty(ref _isAudioDoctorHealthy, value);
+        }
+
+        public bool HasAudioDoctorIssues => AudioDoctorIssues.Count > 0;
+        public bool ShowAudioDoctorAllClear => HasScannedAudioDoctor && IsAudioDoctorHealthy;
+
+        public string AudioDoctorSummaryText
+        {
+            get => _audioDoctorSummaryText;
+            private set => SetProperty(ref _audioDoctorSummaryText, value);
+        }
+
+        public string? AudioDoctorStatusText
+        {
+            get => _audioDoctorStatusText;
+            private set
+            {
+                if (SetProperty(ref _audioDoctorStatusText, value))
+                    OnPropertyChanged(nameof(HasAudioDoctorStatus));
+            }
+        }
+
+        public bool HasAudioDoctorStatus => !string.IsNullOrWhiteSpace(AudioDoctorStatusText);
 
         public string ActiveSoundMode
         {
@@ -189,6 +234,7 @@ namespace QuickAudioSwitcher.ViewModels
                 if (SetProperty(ref _bluetoothStereoGuardEnabled, value))
                 {
                     (_settings.SoundLab ??= new SoundLabSettings()).BluetoothStereoGuardEnabled = value;
+                    _settings.General.EnableBluetoothHfpMitigation = value;
                     try
                     {
                         if (value)
@@ -390,6 +436,37 @@ namespace QuickAudioSwitcher.ViewModels
         }
 
         public string MaxVolumeCapText => $"{MaxVolumeCapPercent}%";
+
+        public bool ConnectSafeVolumeEnabled
+        {
+            get => _connectSafeVolumeEnabled;
+            set
+            {
+                if (SetProperty(ref _connectSafeVolumeEnabled, value))
+                {
+                    (_settings.SafeVolume ??= new SafeVolumeSettings()).Enabled = value;
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        public int ConnectSafeVolumeCapPercent
+        {
+            get => _connectSafeVolumeCapPercent;
+            set
+            {
+                int clamped = Math.Clamp(value, 10, 80);
+                if (SetProperty(ref _connectSafeVolumeCapPercent, clamped))
+                {
+                    (_settings.SafeVolume ??= new SafeVolumeSettings()).CapPercent = clamped;
+                    OnPropertyChanged(nameof(ConnectSafeVolumeCapText));
+                    _onChangedCallback();
+                }
+            }
+        }
+
+        public string ConnectSafeVolumeCapText => $"{ConnectSafeVolumeCapPercent}%";
+
         public bool HasPreferredOutputDevices => PreferredOutputDevices.Count > 0;
         public bool HasNoPreferredOutputDevices => PreferredOutputDevices.Count == 0;
 
@@ -447,6 +524,9 @@ namespace QuickAudioSwitcher.ViewModels
             RemoveTrustedWifiCommand = new RelayCommand(param => RemoveTrustedWifi(param as string));
             MovePreferredDeviceUpCommand = new RelayCommand(param => MovePreferredDevice(param as string, -1));
             MovePreferredDeviceDownCommand = new RelayCommand(param => MovePreferredDevice(param as string, +1));
+            RunAudioDoctorScanCommand = new RelayCommand(RunAudioDoctorScan);
+            FixAudioDoctorIssueCommand = new RelayCommand(param => FixAudioDoctorIssue(param as AudioDoctorIssueItem));
+            FixAllAudioDoctorIssuesCommand = new RelayCommand(FixAllAudioDoctorIssues);
 
             _languageChangedHandler = (_, _) =>
             {
@@ -498,6 +578,87 @@ namespace QuickAudioSwitcher.ViewModels
 
             RefreshFallbackMics();
             RefreshWifiStatus();
+        }
+
+        public void AttachAudioDoctor(IAudioDoctorService? audioDoctor)
+        {
+            _audioDoctor = audioDoctor;
+        }
+
+        public void RunAudioDoctorScan()
+        {
+            try
+            {
+                AudioDoctorStatusText = null;
+                if (_audioDoctor == null)
+                {
+                    AudioDoctorIssues.Clear();
+                    HasScannedAudioDoctor = true;
+                    IsAudioDoctorHealthy = true;
+                    AudioDoctorSummaryText = Loc.Format("AudioDoctor_AllClear", 0);
+                    OnPropertyChanged(nameof(HasAudioDoctorIssues));
+                    OnPropertyChanged(nameof(ShowAudioDoctorAllClear));
+                    return;
+                }
+
+                var report = _audioDoctor.Scan();
+                _lastAudioDoctorReport = report;
+                AudioDoctorIssues.Clear();
+                foreach (var issue in report.Issues)
+                {
+                    AudioDoctorIssues.Add(new AudioDoctorIssueItem(issue));
+                }
+
+                HasScannedAudioDoctor = true;
+                IsAudioDoctorHealthy = report.IsHealthy;
+                AudioDoctorSummaryText = report.IsHealthy
+                    ? Loc.Format("AudioDoctor_AllClear", report.ChecksRun)
+                    : Loc.Format("AudioDoctor_IssuesFound", report.Issues.Count);
+                OnPropertyChanged(nameof(HasAudioDoctorIssues));
+                OnPropertyChanged(nameof(ShowAudioDoctorAllClear));
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[Settings AudioDoctor] Scan failed", ex);
+                AudioDoctorStatusText = ex.Message;
+            }
+        }
+
+        public void FixAudioDoctorIssue(AudioDoctorIssueItem? item)
+        {
+            if (_audioDoctor == null || item == null) return;
+            try
+            {
+                var result = _audioDoctor.FixIssue(item.Issue);
+                RefreshFromModel(_settings);
+                RunAudioDoctorScan();
+                AudioDoctorStatusText = result.Summary;
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[Settings AudioDoctor] FixIssue failed", ex);
+                AudioDoctorStatusText = ex.Message;
+            }
+        }
+
+        public void FixAllAudioDoctorIssues()
+        {
+            if (_audioDoctor == null || _lastAudioDoctorReport == null || _lastAudioDoctorReport.Issues.Count == 0)
+                return;
+
+            try
+            {
+                var results = _audioDoctor.FixAll(_lastAudioDoctorReport);
+                int fixedCount = results.Count(r => r.Fixed);
+                RefreshFromModel(_settings);
+                RunAudioDoctorScan();
+                AudioDoctorStatusText = Loc.Format("AudioDoctor_FixedSummary", fixedCount, results.Count);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[Settings AudioDoctor] FixAll failed", ex);
+                AudioDoctorStatusText = ex.Message;
+            }
         }
 
         private void OnSoundEnhancerModeChanged(object? sender, SoundPresetMode mode)
@@ -653,6 +814,10 @@ namespace QuickAudioSwitcher.ViewModels
             _enableMaxVolumeCap = hs.EnableMaxVolumeCap;
             _maxVolumeCapPercent = Math.Clamp(hs.MaxVolumeCapPercent, 50, 95);
 
+            var sv = settings.SafeVolume ??= new SafeVolumeSettings();
+            _connectSafeVolumeEnabled = sv.Enabled;
+            _connectSafeVolumeCapPercent = Math.Clamp(sv.CapPercent, 10, 80);
+
             RefreshPreferredOutputDevices();
             RefreshAudioScenes();
             RefreshSoundboardPads();
@@ -689,6 +854,9 @@ namespace QuickAudioSwitcher.ViewModels
             OnPropertyChanged(nameof(EnableMaxVolumeCap));
             OnPropertyChanged(nameof(MaxVolumeCapPercent));
             OnPropertyChanged(nameof(MaxVolumeCapText));
+            OnPropertyChanged(nameof(ConnectSafeVolumeEnabled));
+            OnPropertyChanged(nameof(ConnectSafeVolumeCapPercent));
+            OnPropertyChanged(nameof(ConnectSafeVolumeCapText));
             OnPropertyChanged(nameof(HasPreferredOutputDevices));
             OnPropertyChanged(nameof(HasNoPreferredOutputDevices));
         }
@@ -780,6 +948,7 @@ namespace QuickAudioSwitcher.ViewModels
             sl.ActiveSoundMode = ActiveSoundMode;
             sl.NightModeCeilingPercent = NightModeCeilingPercent;
             sl.BluetoothStereoGuardEnabled = BluetoothStereoGuardEnabled;
+            settings.General.EnableBluetoothHfpMitigation = BluetoothStereoGuardEnabled;
             sl.PreferredFallbackMicId = PreferredFallbackMicId;
             sl.ShowBluetoothConnectPopup = ShowBluetoothConnectPopup;
             sl.MicSidetoneEnabled = MicSidetoneEnabled;
@@ -793,6 +962,10 @@ namespace QuickAudioSwitcher.ViewModels
             var hs = settings.HearingSafety ??= new HearingSafetySettings();
             hs.EnableMaxVolumeCap = EnableMaxVolumeCap;
             hs.MaxVolumeCapPercent = MaxVolumeCapPercent;
+
+            var sv = settings.SafeVolume ??= new SafeVolumeSettings();
+            sv.Enabled = ConnectSafeVolumeEnabled;
+            sv.CapPercent = ConnectSafeVolumeCapPercent;
             if (PreferredOutputDevices.Count > 0)
             {
                 hs.PreferredOutputDeviceIds = PreferredOutputDevices.Select(d => d.DeviceId).ToList();

@@ -215,7 +215,8 @@ namespace QuickAudioSwitcher.Tests
                 new V35RegressionTests(),
                 new V4Milestone1Tests(),
                 new V4Milestone2Tests(),
-                new SoundBarV5Tests()
+                new SoundBarV5Tests(),
+                new AudioDoctorAndRebalanceTests()
             };
 
             var runner = new TestRunner();

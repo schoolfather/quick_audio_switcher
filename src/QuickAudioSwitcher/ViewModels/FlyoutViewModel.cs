@@ -271,6 +271,20 @@ namespace QuickAudioSwitcher.ViewModels
         public string BatteryText => HasBatteryInfo ? $"{BatteryLevelPercent}%" : "";
     }
 
+    public sealed class AudioDoctorIssueItem
+    {
+        public AudioDoctorIssue Issue { get; }
+        public string Title => Issue.Title;
+        public string Detail => Issue.Detail;
+        public string FixLabel => Issue.FixLabel;
+        public AudioDoctorSeverity Severity => Issue.Severity;
+
+        public AudioDoctorIssueItem(AudioDoctorIssue issue)
+        {
+            Issue = issue ?? throw new ArgumentNullException(nameof(issue));
+        }
+    }
+
     public class FlyoutProfilePillViewModel : ViewModelBase
     {
         private string _id = "";
@@ -351,6 +365,145 @@ namespace QuickAudioSwitcher.ViewModels
         private bool _isCompactMode;
         private string? _softUnlockMessage;
         private bool _showSoftUnlockButton;
+        private IAudioDoctorService? _audioDoctor;
+        private AudioDoctorReport? _lastAudioDoctorReport;
+        private bool _isAudioDoctorOpen;
+        private bool _isAudioDoctorHealthy;
+        private string _audioDoctorSummaryText = "";
+        private string? _audioDoctorStatusText;
+
+        public ObservableCollection<AudioDoctorIssueItem> AudioDoctorIssues { get; } = [];
+
+        public bool IsAudioDoctorOpen
+        {
+            get => _isAudioDoctorOpen;
+            private set => SetProperty(ref _isAudioDoctorOpen, value);
+        }
+
+        public bool IsAudioDoctorHealthy
+        {
+            get => _isAudioDoctorHealthy;
+            private set => SetProperty(ref _isAudioDoctorHealthy, value);
+        }
+
+        public bool HasAudioDoctorIssues => AudioDoctorIssues.Count > 0;
+        public bool HasMultipleAudioDoctorIssues => AudioDoctorIssues.Count > 1;
+
+        public string AudioDoctorSummaryText
+        {
+            get => _audioDoctorSummaryText;
+            private set => SetProperty(ref _audioDoctorSummaryText, value);
+        }
+
+        public string? AudioDoctorStatusText
+        {
+            get => _audioDoctorStatusText;
+            private set
+            {
+                if (SetProperty(ref _audioDoctorStatusText, value))
+                    OnPropertyChanged(nameof(HasAudioDoctorStatus));
+            }
+        }
+
+        public bool HasAudioDoctorStatus => !string.IsNullOrWhiteSpace(AudioDoctorStatusText);
+
+        public void AttachAudioDoctor(IAudioDoctorService? audioDoctor)
+        {
+            _audioDoctor = audioDoctor;
+        }
+
+        public void ToggleAudioDoctor()
+        {
+            if (IsAudioDoctorOpen)
+            {
+                IsAudioDoctorOpen = false;
+                return;
+            }
+
+            AudioDoctorStatusText = null;
+            RunAudioDoctorScan();
+            IsAudioDoctorOpen = true;
+        }
+
+        public void CloseAudioDoctor()
+        {
+            IsAudioDoctorOpen = false;
+        }
+
+        public void RunAudioDoctorScan()
+        {
+            try
+            {
+                if (_audioDoctor == null)
+                {
+                    AudioDoctorIssues.Clear();
+                    IsAudioDoctorHealthy = true;
+                    AudioDoctorSummaryText = Loc.Format("AudioDoctor_AllClear", 0);
+                    OnPropertyChanged(nameof(HasAudioDoctorIssues));
+                    OnPropertyChanged(nameof(HasMultipleAudioDoctorIssues));
+                    return;
+                }
+
+                var report = _audioDoctor.Scan();
+                _lastAudioDoctorReport = report;
+                AudioDoctorIssues.Clear();
+                foreach (var issue in report.Issues)
+                {
+                    AudioDoctorIssues.Add(new AudioDoctorIssueItem(issue));
+                }
+
+                IsAudioDoctorHealthy = report.IsHealthy;
+                AudioDoctorSummaryText = report.IsHealthy
+                    ? Loc.Format("AudioDoctor_AllClear", report.ChecksRun)
+                    : Loc.Format("AudioDoctor_IssuesFound", report.Issues.Count);
+                OnPropertyChanged(nameof(HasAudioDoctorIssues));
+                OnPropertyChanged(nameof(HasMultipleAudioDoctorIssues));
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDoctor] Scan failed", ex);
+                AudioDoctorStatusText = ex.Message;
+            }
+        }
+
+        public void FixAudioDoctorIssue(AudioDoctorIssueItem? item)
+        {
+            if (_audioDoctor == null || item == null) return;
+            try
+            {
+                var result = _audioDoctor.FixIssue(item.Issue);
+                AudioDoctorStatusText = result.Summary;
+                RefreshDevices();
+                RefreshSessions();
+                RunAudioDoctorScan();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDoctor] FixIssue failed", ex);
+                AudioDoctorStatusText = ex.Message;
+            }
+        }
+
+        public void FixAllAudioDoctorIssues()
+        {
+            if (_audioDoctor == null || _lastAudioDoctorReport == null || _lastAudioDoctorReport.Issues.Count == 0)
+                return;
+
+            try
+            {
+                var results = _audioDoctor.FixAll(_lastAudioDoctorReport);
+                int fixedCount = results.Count(r => r.Fixed);
+                AudioDoctorStatusText = Loc.Format("AudioDoctor_FixedSummary", fixedCount, results.Count);
+                RefreshDevices();
+                RefreshSessions();
+                RunAudioDoctorScan();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[AudioDoctor] FixAll failed", ex);
+                AudioDoctorStatusText = ex.Message;
+            }
+        }
 
         public event EventHandler? RequestPaywall;
         public event EventHandler? RateOnStoreRequested;
@@ -398,9 +551,11 @@ namespace QuickAudioSwitcher.ViewModels
 
         public bool EnsureFlyoutProFeature(ProFeature feature, string featureLocKey)
         {
-            // SoundBar v5.4.0.0: Free = 1-click switching, Now Playing, Per-App Volume Mixer, Recent Sound Radar,
-            // PTT/Cough Mute, Basic Focus Soundscapes (Rain/Brown) & Timer, Hearing Safety Cap, BT Guard, Lyrics.
-            // Pro = Per-App Output Routing, Profiles/Auto-Switch, Chat-Mix, Soundscape Studio, Scenes & Soundboard, Desk Visuals.
+            // SoundBar v5.5.0.0: Free = 1-click switching, Now Playing, Per-App Volume Mixer & Output Routing,
+            // Audio Doctor, Recent Sound Radar, PTT/Cough Mute, Basic Focus Soundscapes (Rain/Brown) & Timer,
+            // Hearing Safety Cap, BT Guard, Lyrics.
+            // Pro = Meeting/Gaming Automation (Call Autopilot, Auto-Ducking, Auto-Switch Rules & Profiles),
+            // Virtual Chat-Mix & Smart Priority, Multi-Layer Focus Soundscapes, Scenes/Soundboard & Desk Visuals.
             if (_licenseService == null || _licenseService.HasFeatureAccess(feature))
             {
                 DismissSoftUnlockPrompt();
@@ -2493,8 +2648,7 @@ namespace QuickAudioSwitcher.ViewModels
                         var newVm = new FlyoutSessionViewModel(
                             _routingService,
                             _licenseService,
-                            () => RequestPaywall?.Invoke(this, EventArgs.Empty),
-                            onTryConsumePerAppMixer: () => EnsureFlyoutProFeature(ProFeature.PerAppMixer, "Pro_FeaturePerAppMixer"))
+                            () => RequestPaywall?.Invoke(this, EventArgs.Empty))
                         {
                             GroupKey = s.GroupKey,
                             ProcessName = s.ProcessName,

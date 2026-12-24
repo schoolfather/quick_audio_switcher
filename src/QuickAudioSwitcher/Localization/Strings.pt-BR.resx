@@ -332,7 +332,7 @@ Details are in the log file:
   <data name="Paywall_B4Title" xml:space="preserve"><value>Mic lock, hijack &amp; Bluetooth guards</value></data>
   <data name="Paywall_B5Text" xml:space="preserve"><value>1-click Stream Deck plugin, local HTTP/CLI automation, Radial Wheel &amp; Command Palette.</value></data>
   <data name="Paywall_B5Title" xml:space="preserve"><value>Elgato Stream Deck &amp; local REST API</value></data>
-  <data name="Paywall_FreeNote" xml:space="preserve"><value>Device switching, per-app volume mixer, Now Playing, Pill OSD, and global hotkeys stay free forever.</value></data>
+  <data name="Paywall_FreeNote" xml:space="preserve"><value>Troca de dispositivos, volume e roteamento por app, Audio Doctor, Tocando agora, Pill OSD e atalhos globais continuam grátis para sempre.</value></data>
   <data name="ProSurfaces_PreviewToastFormat" xml:space="preserve"><value>✨ Previewing Pro Floating Surfaces · {0}s left</value></data>
   <data name="Pro_AppOutput" xml:space="preserve"><value>Target Output Device</value></data>
   <data name="Pro_FallbackMic" xml:space="preserve"><value>Fallback Microphone</value></data>
@@ -958,28 +958,28 @@ Both are on by default. Keep them on?</value></data>
     <value>Bateria fraca</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Misture 6 camadas DSP com Oscilação, Gamma 40Hz e meta de foco.</value>
+    <value>Piloto de Chamadas, Auto-Ducking inteligente, regras automáticas e perfis de áudio.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Estúdio de Paisagens Sonoras</value>
+    <value>Automação para Reuniões e Jogos</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>Predefinições com 1 clique e pads WAV/MP3 de baixa latência.</value>
+    <value>Equilíbrio Jogo/Voz e ordem de prioridade de dispositivos preferidos.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Cenas de Áudio e Soundboard</value>
+    <value>Chat-Mix Virtual e Prioridade Inteligente</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
-    <value>Mini Player arrastável e visualizador GPU transparente na borda.</value>
+    <value>Misture 6 camadas DSP, Oscilação, Gamma 40Hz e meta de foco.</value>
   </data>
   <data name="Paywall_Pillar3Title" xml:space="preserve">
-    <value>Visuais Pro para seu Setup</value>
+    <value>Paisagens Sonoras Multicamadas</value>
   </data>
   <data name="Paywall_Pillar4Desc" xml:space="preserve">
-    <value>Ordem de dispositivos, roteamento por app, Chat-Mix e ducking.</value>
+    <value>Cenas em 1 clique, pads WAV/MP3, Mini Pill e Edge Visualizer.</value>
   </data>
   <data name="Paywall_Pillar4Title" xml:space="preserve">
-    <value>Prioridade e Roteamento Pro</value>
+    <value>Cenas de Áudio, Soundboard 8-Pad e Visuais</value>
   </data>
   <data name="Settings_AboutSection" xml:space="preserve">
     <value>About SoundBar Beta</value>
@@ -1642,7 +1642,7 @@ Both are on by default. Keep them on?</value></data>
     <value>Reproduzir toques suaves ao trocar abas, alternar controles ou expandir seções</value>
   </data>
   <data name="Settings_HearingSafetySection" xml:space="preserve">
-    <value>Proteção auditiva e prioridade</value>
+    <value>Proteção auditiva, Limite ao conectar e Prioridade</value>
   </data>
   <data name="Settings_HearingCap" xml:space="preserve">
     <value>Limite máximo de volume</value>
@@ -1736,5 +1736,41 @@ Both are on by default. Keep them on?</value></data>
   </data>
   <data name="Lang_PortugueseBr" xml:space="preserve">
     <value>Português (Brasil)</value>
+  </data>
+  <data name="AudioDoctor_Section" xml:space="preserve">
+    <value>Audio Doctor</value>
+  </data>
+  <data name="AudioDoctor_Title" xml:space="preserve">
+    <value>Audio Doctor</value>
+  </data>
+  <data name="AudioDoctor_Desc" xml:space="preserve">
+    <value>Verifique e corrija Bluetooth abafado, controle assumindo áudio, microfone mudo/baixo, volume alto e funções dessincronizadas.</value>
+  </data>
+  <data name="AudioDoctor_Tooltip" xml:space="preserve">
+    <value>Audio Doctor — verificar e corrigir problemas de áudio do Windows</value>
+  </data>
+  <data name="AudioDoctor_ScanButton" xml:space="preserve">
+    <value>Verificar Áudio</value>
+  </data>
+  <data name="AudioDoctor_Rescan" xml:space="preserve">
+    <value>Verificar novamente</value>
+  </data>
+  <data name="AudioDoctor_AllClear" xml:space="preserve">
+    <value>Tudo certo — {0} verificações aprovadas</value>
+  </data>
+  <data name="AudioDoctor_IssuesFound" xml:space="preserve">
+    <value>{0} problema(s) detectado(s)</value>
+  </data>
+  <data name="AudioDoctor_FixAll" xml:space="preserve">
+    <value>Corrigir tudo</value>
+  </data>
+  <data name="AudioDoctor_FixedSummary" xml:space="preserve">
+    <value>{0} de {1} problema(s) corrigido(s).</value>
+  </data>
+  <data name="Paywall_PortableBadge" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="Paywall_PortableUpgradeBtn" xml:space="preserve">
+    <value>Obter Pro na Microsoft Store</value>
   </data>
 </root>

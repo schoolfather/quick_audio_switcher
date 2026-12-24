@@ -1139,43 +1139,6 @@
                                     </Grid>
                                     <Border Style="{StaticResource MacInsetDividerStyle}"/>
 
-                                    <!-- Safe Volume Enabled -->
-                                    <Grid Style="{StaticResource MacInsetRow}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <ui:SymbolIcon Grid.Column="0" Symbol="ShieldCheckmark24" Style="{StaticResource MacRowIcon}"/>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{loc:Tr SafeVol_Enable}" Style="{StaticResource RowTitle}"/>
-                                            <TextBlock Text="{loc:Tr SafeVol_BtNote}" Style="{StaticResource RowText}"/>
-                                        </StackPanel>
-                                        <ui:ToggleSwitch Grid.Column="2" x:Name="ChkSafeVolumeEnabled" Style="{StaticResource MacToggleSwitchStyle}"
-                                                         IsChecked="{Binding GeneralTab.SafeVolumeEnabled, Mode=TwoWay}"
-                                                         AutomationProperties.Name="{loc:Tr SafeVol_Enable}"/>
-                                    </Grid>
-                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
-
-                                    <!-- Safe Volume Cap -->
-                                    <Grid Style="{StaticResource MacInsetRow}" IsEnabled="{Binding GeneralTab.SafeVolumeEnabled}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <ui:SymbolIcon Grid.Column="0" Symbol="Speaker224" Style="{StaticResource MacRowIcon}"/>
-                                        <TextBlock Grid.Column="1" Text="{loc:Tr SafeVol_CapPercent}" Style="{StaticResource RowTitle}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Slider x:Name="SliderSafeVolCap" Style="{StaticResource LiquidLensSliderStyle}" Width="180" Minimum="10" Maximum="80" SmallChange="5" LargeChange="10"
-                                                    IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center"
-                                                    Value="{Binding GeneralTab.SafeVolumeCapPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                    AutomationProperties.Name="{loc:Tr SafeVol_CapPercent}"/>
-                                            <TextBlock Text="{Binding GeneralTab.SafeVolumeCapText}" Style="{StaticResource ValueBadge}"/>
-                                        </StackPanel>
-                                    </Grid>
-                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
-
                                     <!-- Bluetooth Low Battery Alert -->
                                     <Grid Style="{StaticResource MacInsetRow}">
                                         <Grid.ColumnDefinitions>
@@ -1370,8 +1333,99 @@
                             <TextBlock Text="{loc:Tr Settings_NavSoundHeadphones}" Style="{StaticResource PageTitle}"/>
                             <TextBlock Text="{loc:Tr Settings_SoundHeadphonesSubtitle}" Style="{StaticResource PageSubtitle}"/>
 
+                            <!-- Group 0: Audio Doctor (1-Click Diagnostics & Repair) -->
+                            <TextBlock Text="{loc:Tr AudioDoctor_Section}" Style="{StaticResource MacGroupHeader}" Margin="6,4,0,6"/>
+                            <Border x:Name="CardAudioDoctor" Style="{StaticResource MacGroupedInsetContainerStyle}">
+                                <StackPanel>
+                                    <Grid Style="{StaticResource MacInsetRow}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Grid.Column="0" Symbol="HeartPulse24" Style="{StaticResource MacRowIcon}"
+                                                       Foreground="{DynamicResource MacGlassAccentBrush}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{loc:Tr AudioDoctor_Title}" Style="{StaticResource RowTitle}"/>
+                                            <TextBlock Text="{loc:Tr AudioDoctor_Desc}" Style="{StaticResource RowText}"/>
+                                        </StackPanel>
+                                        <ui:Button Grid.Column="2" x:Name="BtnSettingsAudioDoctorScan" Appearance="Primary"
+                                                   Foreground="#FFFFFFFF" Content="{loc:Tr AudioDoctor_ScanButton}"
+                                                   Command="{Binding SoundLabTab.RunAudioDoctorScanCommand}"
+                                                   AutomationProperties.Name="{loc:Tr AudioDoctor_ScanButton}"/>
+                                    </Grid>
+
+                                    <!-- All Clear Banner -->
+                                    <StackPanel Visibility="{Binding SoundLabTab.ShowAudioDoctorAllClear, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Border Style="{StaticResource MacInsetDividerStyle}"/>
+                                        <Border Margin="14,10" CornerRadius="10" Padding="10,8"
+                                                Background="#1834D399" BorderBrush="#4434D399" BorderThickness="1">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <ui:SymbolIcon Symbol="CheckmarkCircle24" Filled="True" FontSize="15" Margin="0,0,8,0" Foreground="#34D399"/>
+                                                <TextBlock Text="{Binding SoundLabTab.AudioDoctorSummaryText}" FontSize="12.5" FontWeight="SemiBold" Foreground="#34D399"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <!-- Detected Issues -->
+                                    <StackPanel Visibility="{Binding SoundLabTab.HasAudioDoctorIssues, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Border Style="{StaticResource MacInsetDividerStyle}"/>
+                                        <StackPanel Margin="14,10">
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding SoundLabTab.AudioDoctorSummaryText}"
+                                                           FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource MacWarningBrush}"/>
+                                                <ui:Button Grid.Column="1" Appearance="Primary" Foreground="#FFFFFFFF"
+                                                           Padding="12,5" FontSize="12" CornerRadius="8"
+                                                           Content="{loc:Tr AudioDoctor_FixAll}"
+                                                           Command="{Binding SoundLabTab.FixAllAudioDoctorIssuesCommand}">
+                                                    <ui:Button.Icon>
+                                                        <ui:SymbolIcon Symbol="Wrench24" FontSize="13" Foreground="#FFFFFFFF"/>
+                                                    </ui:Button.Icon>
+                                                </ui:Button>
+                                            </Grid>
+                                            <ItemsControl ItemsSource="{Binding SoundLabTab.AudioDoctorIssues}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Style="{StaticResource KeyChip}" Margin="0,0,0,6" Padding="10,8">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <ui:SymbolIcon Grid.Column="0" Symbol="Warning24" FontSize="15" Margin="0,1,10,0"
+                                                                               VerticalAlignment="Top" Foreground="{DynamicResource MacWarningBrush}"/>
+                                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                                    <TextBlock Text="{Binding Title}" Style="{StaticResource RowTitle}"/>
+                                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource RowText}"/>
+                                                                </StackPanel>
+                                                                <ui:Button Grid.Column="2" Appearance="Secondary" Padding="10,5" FontSize="11.5"
+                                                                           VerticalAlignment="Center" Content="{Binding FixLabel}"
+                                                                           Command="{Binding DataContext.SoundLabTab.FixAudioDoctorIssueCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                                           CommandParameter="{Binding}"/>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- Post-fix Status -->
+                                    <StackPanel Visibility="{Binding SoundLabTab.HasAudioDoctorStatus, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Border Style="{StaticResource MacInsetDividerStyle}"/>
+                                        <TextBlock Text="{Binding SoundLabTab.AudioDoctorStatusText}" Style="{StaticResource RowText}" Margin="14,8,14,10"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
                             <!-- Group 1: Smart Sound Modes & Spatial Audio -->
-                            <TextBlock Text="{loc:Tr Settings_SoundModesSection}" Style="{StaticResource MacGroupHeader}" Margin="6,4,0,6"/>
+                            <TextBlock Text="{loc:Tr Settings_SoundModesSection}" Style="{StaticResource MacGroupHeader}"/>
                             <Border Style="{StaticResource MacGroupedInsetContainerStyle}">
                                 <StackPanel>
                                     <!-- 1-Click Sound Mode Selector -->
@@ -1701,6 +1755,42 @@
                                     </Grid>
                                     <Border Style="{StaticResource MacInsetDividerStyle}"/>
 
+                                    <!-- Unified Connect Volume Spike Cap (moved from General) -->
+                                    <Grid Style="{StaticResource MacInsetRow}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Grid.Column="0" Symbol="ShieldCheckmark24" Style="{StaticResource MacRowIcon}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{loc:Tr SafeVol_Enable}" Style="{StaticResource RowTitle}"/>
+                                            <TextBlock Text="{loc:Tr SafeVol_BtNote}" Style="{StaticResource RowText}"/>
+                                        </StackPanel>
+                                        <ui:ToggleSwitch Grid.Column="2" x:Name="ChkSafeVolumeEnabled" Style="{StaticResource MacToggleSwitchStyle}"
+                                                         IsChecked="{Binding SoundLabTab.ConnectSafeVolumeEnabled, Mode=TwoWay}"
+                                                         AutomationProperties.Name="{loc:Tr SafeVol_Enable}"/>
+                                    </Grid>
+                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                    <Grid Style="{StaticResource MacInsetRow}" IsEnabled="{Binding SoundLabTab.ConnectSafeVolumeEnabled}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Grid.Column="0" Symbol="Headphones24" Style="{StaticResource MacRowIcon}"/>
+                                        <TextBlock Grid.Column="1" Text="{loc:Tr SafeVol_CapPercent}" Style="{StaticResource RowTitle}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Slider x:Name="SliderSafeVolCap" Style="{StaticResource LiquidLensSliderStyle}" Width="180" Minimum="10" Maximum="80" SmallChange="5" LargeChange="10"
+                                                    IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center"
+                                                    Value="{Binding SoundLabTab.ConnectSafeVolumeCapPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    AutomationProperties.Name="{loc:Tr SafeVol_CapPercent}"/>
+                                            <TextBlock Text="{Binding SoundLabTab.ConnectSafeVolumeCapText}" Style="{StaticResource ValueBadge}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
                                     <!-- Preferred Output Device Priority Order (Pro) -->
                                     <StackPanel x:Name="PanelPreferredPriority" Margin="14,11">
                                         <StackPanel Orientation="Horizontal">
@@ -1938,24 +2028,6 @@
                                         <ui:ToggleSwitch Grid.Column="2" x:Name="ChkCommsLinked" Style="{StaticResource MacToggleSwitchStyle}"
                                                          IsChecked="{Binding ProExtras.KeepCommunicationsLinked, Mode=TwoWay}"
                                                          AutomationProperties.Name="{loc:Tr Settings_CommsLinkTitle}"/>
-                                    </Grid>
-                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
-
-                                    <!-- Bluetooth HFP Mitigation -->
-                                    <Grid Style="{StaticResource MacInsetRow}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <ui:SymbolIcon Grid.Column="0" Symbol="BluetoothConnected24" Style="{StaticResource MacRowIcon}"/>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{loc:Tr Settings_095}" Style="{StaticResource RowTitle}"/>
-                                            <TextBlock Text="{loc:Tr Settings_096}" Style="{StaticResource RowText}"/>
-                                        </StackPanel>
-                                        <ui:ToggleSwitch Grid.Column="2" x:Name="ChkBtHfpMitigation" Style="{StaticResource MacToggleSwitchStyle}"
-                                                         IsChecked="{Binding DevicesTab.EnableBluetoothHfpMitigation, Mode=TwoWay}"
-                                                         AutomationProperties.Name="{loc:Tr Settings_095}"/>
                                     </Grid>
                                     <Border Style="{StaticResource MacInsetDividerStyle}"/>
 

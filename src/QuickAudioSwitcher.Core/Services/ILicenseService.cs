@@ -25,12 +25,13 @@ namespace QuickAudioSwitcher.Core.Services
     }
 
     /// <summary>
-    /// Core SoundBar features that remain free forever in v5.4.0.0+.
+    /// Core SoundBar features that remain free forever in v5.5.0.0+.
     /// </summary>
     public enum FreeFeature
     {
         DeviceSwitching,
         PerAppVolumeMuteFocus,
+        PerAppOutputRouting,
         RecentSoundRadar,
         PushToTalkAndCoughMute,
         BasicFocusSoundscapesAndTimer,
@@ -40,7 +41,7 @@ namespace QuickAudioSwitcher.Core.Services
     }
 
     /// <summary>
-    /// Central Free vs. Pro feature classification and gating helper for SoundBar v5.4.0.0.
+    /// Central Free vs. Pro feature classification and gating helper for SoundBar v5.5.0.0.
     /// </summary>
     public static class ProFeatureGating
     {
@@ -51,7 +52,8 @@ namespace QuickAudioSwitcher.Core.Services
         public static bool IsFreeFeature(FreeFeature feature) => true;
 
         public static bool HasAccess(ILicenseService? license, ProFeature feature) =>
-            license != null && license.HasFeatureAccess(feature);
+            feature is ProFeature.PerAppOutputRouting or ProFeature.PerAppMixer
+            || (license != null && license.HasFeatureAccess(feature));
 
         public static bool HasAccess(ILicenseService? license, FreeFeature feature) => true;
     }

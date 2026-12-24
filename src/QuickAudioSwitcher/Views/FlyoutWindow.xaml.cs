@@ -143,6 +143,9 @@ namespace QuickAudioSwitcher.Views
         public void AttachSoundboardService(ISoundboardService? soundboard) =>
             ViewModel.AttachSoundboardService(soundboard);
 
+        public void AttachAudioDoctor(IAudioDoctorService? audioDoctor) =>
+            ViewModel.AttachAudioDoctor(audioDoctor);
+
         public event Action? TourPreviewBluetoothRequested;
 
         public void StartInteractiveTour()
@@ -585,6 +588,34 @@ namespace QuickAudioSwitcher.Views
                     ViewModel.SetSessionMute(groupKey, !s.IsMuted);
                 }
             }
+        }
+
+        private void OnAudioDoctorClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.ToggleAudioDoctor();
+        }
+
+        private void OnAudioDoctorRescanClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.RunAudioDoctorScan();
+        }
+
+        private void OnAudioDoctorCloseClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.CloseAudioDoctor();
+        }
+
+        private void OnAudioDoctorFixItemClick(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement { DataContext: AudioDoctorIssueItem item })
+            {
+                ViewModel.FixAudioDoctorIssue(item);
+            }
+        }
+
+        private void OnAudioDoctorFixAllClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.FixAllAudioDoctorIssues();
         }
 
         private void OnPinClick(object sender, RoutedEventArgs e)

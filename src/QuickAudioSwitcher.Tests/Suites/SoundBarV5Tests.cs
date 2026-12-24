@@ -2922,7 +2922,14 @@ namespace QuickAudioSwitcher.Tests.Suites
             foreach (var p in ProFeatureGating.AllProFeatures)
             {
                 Assert.IsTrue(ProFeatureGating.IsProFeature(p));
-                Assert.IsFalse(ProFeatureGating.HasAccess(free, p), $"Free user must NOT access ProFeature.{p}");
+                if (p is ProFeature.PerAppOutputRouting or ProFeature.PerAppMixer)
+                {
+                    Assert.IsTrue(ProFeatureGating.HasAccess(free, p), $"v5.5 Free user must access ProFeature.{p}");
+                }
+                else
+                {
+                    Assert.IsFalse(ProFeatureGating.HasAccess(free, p), $"Free user must NOT access ProFeature.{p}");
+                }
                 Assert.IsTrue(ProFeatureGating.HasAccess(pro, p), $"Pro user must access ProFeature.{p}");
             }
         }

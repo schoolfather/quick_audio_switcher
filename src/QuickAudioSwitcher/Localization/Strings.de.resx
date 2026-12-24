@@ -332,7 +332,7 @@ Details are in the log file:
   <data name="Paywall_B4Title" xml:space="preserve"><value>Mic lock, hijack &amp; Bluetooth guards</value></data>
   <data name="Paywall_B5Text" xml:space="preserve"><value>1-click Stream Deck plugin, local HTTP/CLI automation, Radial Wheel &amp; Command Palette.</value></data>
   <data name="Paywall_B5Title" xml:space="preserve"><value>Elgato Stream Deck &amp; local REST API</value></data>
-  <data name="Paywall_FreeNote" xml:space="preserve"><value>Device switching, per-app volume mixer, Now Playing, Pill OSD, and global hotkeys stay free forever.</value></data>
+  <data name="Paywall_FreeNote" xml:space="preserve"><value>Gerätewechsel, App-Lautstärke &amp; -Routing, Audio Doctor, Aktuelle Wiedergabe, Pill OSD und globale Hotkeys bleiben dauerhaft kostenlos.</value></data>
   <data name="ProSurfaces_PreviewToastFormat" xml:space="preserve"><value>✨ Previewing Pro Floating Surfaces · {0}s left</value></data>
   <data name="Pro_AppOutput" xml:space="preserve"><value>Target Output Device</value></data>
   <data name="Pro_FallbackMic" xml:space="preserve"><value>Fallback Microphone</value></data>
@@ -958,28 +958,28 @@ Both are on by default. Keep them on?</value></data>
     <value>Akku schwach</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>6 DSP-Ebenen mit Oszillation, 40-Hz-Gamma &amp; Fokus-Ziel mischen.</value>
+    <value>Anruf-Autopilot, Smart Auto-Ducking, Auto-Switch-Regeln &amp; Audioprofile.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Multi-Layer Klangwelten-Studio</value>
+    <value>Meeting- &amp; Gaming-Automatisierung</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>1-Klick-Workflow-Presets &amp; verzögerungsfreie WAV/MP3-Pads.</value>
+    <value>Game/Voice-Chat-Balance &amp; bevorzugte Gerätepriorität beim Ausfall.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Audio-Szenen &amp; 8-Pad-Soundboard</value>
+    <value>Virtueller Chat-Mix &amp; Smart-Priorität</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
-    <value>Verschiebbare Albumcover-Mini-Pille &amp; Klick-durch-Edge-Visualizer.</value>
+    <value>6 DSP-Ebenen, Oszillation, 40-Hz-Gamma &amp; Fokus-Ziel mischen.</value>
   </data>
   <data name="Paywall_Pillar3Title" xml:space="preserve">
-    <value>Pro Desk-Setup-Visuals</value>
+    <value>Multi-Layer-Fokus-Klangwelten</value>
   </data>
   <data name="Paywall_Pillar4Desc" xml:space="preserve">
-    <value>Bevorzugte Gerätereihenfolge, App-Routing, Chat-Mix &amp; Auto-Ducking.</value>
+    <value>1-Klick-Szenen, WAV/MP3-Pads, Mini-Pille &amp; Edge-Visualizer.</value>
   </data>
   <data name="Paywall_Pillar4Title" xml:space="preserve">
-    <value>Prioritäts-Fallback &amp; Pro-Routing</value>
+    <value>Audio-Szenen, 8-Pad-Soundboard &amp; Desk-Visuals</value>
   </data>
   <data name="Settings_AboutSection" xml:space="preserve">
     <value>About SoundBar Beta</value>
@@ -1642,7 +1642,7 @@ Both are on by default. Keep them on?</value></data>
     <value>Leise Klicktöne beim Wechseln von Tabs, Schaltern oder Bereichen abspielen</value>
   </data>
   <data name="Settings_HearingSafetySection" xml:space="preserve">
-    <value>Hörschutz &amp; Gerätepriorität</value>
+    <value>Hörschutz, Verbindungslimit &amp; Priorität</value>
   </data>
   <data name="Settings_HearingCap" xml:space="preserve">
     <value>Maximale Lautstärkebegrenzung</value>
@@ -1736,5 +1736,41 @@ Both are on by default. Keep them on?</value></data>
   </data>
   <data name="Lang_PortugueseBr" xml:space="preserve">
     <value>Português (Brasil)</value>
+  </data>
+  <data name="AudioDoctor_Section" xml:space="preserve">
+    <value>Audio-Doktor</value>
+  </data>
+  <data name="AudioDoctor_Title" xml:space="preserve">
+    <value>Audio Doctor</value>
+  </data>
+  <data name="AudioDoctor_Desc" xml:space="preserve">
+    <value>Prüft und behebt dumpfes Bluetooth-Audio, Controller-Übernahmen, stumme Mikros, zu hohe Lautstärke und asynchrone Rollen.</value>
+  </data>
+  <data name="AudioDoctor_Tooltip" xml:space="preserve">
+    <value>Audio Doctor — Windows-Audioprobleme prüfen &amp; beheben</value>
+  </data>
+  <data name="AudioDoctor_ScanButton" xml:space="preserve">
+    <value>Audio prüfen</value>
+  </data>
+  <data name="AudioDoctor_Rescan" xml:space="preserve">
+    <value>Erneut prüfen</value>
+  </data>
+  <data name="AudioDoctor_AllClear" xml:space="preserve">
+    <value>Alles in Ordnung — {0} Prüfungen bestanden</value>
+  </data>
+  <data name="AudioDoctor_IssuesFound" xml:space="preserve">
+    <value>{0} Problem(e) erkannt</value>
+  </data>
+  <data name="AudioDoctor_FixAll" xml:space="preserve">
+    <value>Alle beheben</value>
+  </data>
+  <data name="AudioDoctor_FixedSummary" xml:space="preserve">
+    <value>{0} von {1} Problem(en) behoben.</value>
+  </data>
+  <data name="Paywall_PortableBadge" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="Paywall_PortableUpgradeBtn" xml:space="preserve">
+    <value>Pro im Microsoft Store holen</value>
   </data>
 </root>

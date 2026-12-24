@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://schoolfather.github.io/quick_audio_switcher/sitemap.xml

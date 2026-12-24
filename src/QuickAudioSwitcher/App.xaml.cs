@@ -91,6 +91,7 @@ namespace QuickAudioSwitcher
         private BluetoothConnectPopupWindow? _btConnectPopup;
         private AmbientSoundscapeService? _ambientSoundscape;
         private HearingSafetyService? _hearingSafety;
+        private AudioDoctorService? _audioDoctor;
         private SoundboardService? _soundboard;
         private BatteryServiceProxy? _batteryServiceProxy;
         private string? _peakMonitoredRenderId;
@@ -107,6 +108,7 @@ namespace QuickAudioSwitcher
         public IAppFocusMixerService? AppFocusMixer => _appFocusMixer;
         public IAmbientSoundscapeService? AmbientSoundscape => _ambientSoundscape;
         public IHearingSafetyService? HearingSafety => _hearingSafety;
+        public IAudioDoctorService? AudioDoctor => _audioDoctor;
         public IPushToTalkService? PushToTalk => _pttService;
         public ISoundboardService? Soundboard => _soundboard;
 
@@ -257,7 +259,7 @@ namespace QuickAudioSwitcher
                     // testing; it cannot affect Store builds because those always take the packaged branch above.
                     bool devPro = string.Equals(Environment.GetEnvironmentVariable("QAS_DEV_LICENSE"), "pro", StringComparison.OrdinalIgnoreCase);
                     _licenseService = new MockLicenseService(devPro ? LicenseStatus.ProLifetime : LicenseStatus.Free);
-                    DiagnosticLogger.Instance.LogInfo($"[License] Unpackaged run, mock license: {(devPro ? "Pro (QAS_DEV_LICENSE)" : "Free")}");
+                    DiagnosticLogger.Instance.LogInfo($"[License] Unpackaged run, mock license: {(devPro ? "Pro (QAS_DEV_LICENSE)" : "Free")} — Free features remain 100% functional offline; Pro upgrade opens Microsoft Store.");
                 }
                 _ = _licenseService.InitializeAsync();
                 _reviewService = new StoreReviewService(_settingsManager);
@@ -567,6 +569,8 @@ namespace QuickAudioSwitcher
                     _osdService.ShowDeviceSwitch(DeviceNameFor(deviceId), true));
                 _hearingSafety.Start();
 
+                _audioDoctor = new AudioDoctorService(_deviceService, _settingsManager, _hearingSafety);
+
                 _soundboard = new SoundboardService(
                     _settingsManager,
                     _deviceService,
@@ -580,6 +584,7 @@ namespace QuickAudioSwitcher
                 });
 
                 _flyout.AttachFocusServices(_ambientSoundscape, _hearingSafety);
+                _flyout.AttachAudioDoctor(_audioDoctor);
                 _flyout.AttachSoundboardService(_soundboard);
 
                 // The app lives hidden in the tray: when none of its windows has been in use for a minute, hand back unused memory.
@@ -1768,6 +1773,7 @@ namespace QuickAudioSwitcher
                         DiagnosticLogger.Instance.LogInfo($"[ShowSettingsInternal] Creating new SettingsWindow for tab={tab}");
                         _settingsWindow = new SettingsWindow(_settingsManager, _deviceService, _profileManager, _ruleEngine!, _licenseService, _inputHook?.HotkeyService);
                         _settingsWindow.AttachSoundLabServices(_soundEnhancer, _btStereoGuard, _micSidetone, _publicSafeMode);
+                        _settingsWindow.AttachAudioDoctor(_audioDoctor);
                         _settingsWindow.HideInsteadOfClose = true;
                         _settingsWindow.IsVisibleChanged += (_, _) => UpdateInteractiveWindowOpenFlag();
                         _settingsWindow.ReplayOnboardingRequested += () => ShowOnboarding();

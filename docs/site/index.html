@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SoundBar v5.5 — Free Audio Switcher, Per-App Mixer &amp; Windows Audio Fixer</title>
+  <meta name="description" content="Switch speakers &amp; mics in 1 click, control per-app volume with Alt+Scroll, route apps free, and automatically fix muffled Bluetooth audio, PS5 controller hijacks, and public Wi-Fi speaker blasts on Windows 10/11." />
+  <link rel="canonical" href="https://schoolfather.github.io/quick_audio_switcher/" />
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SoundBar" />
+  <meta property="og:title" content="SoundBar v5.5 — Control Center Audio for Windows 10 &amp; 11" />
+  <meta property="og:description" content="1-click speaker &amp; mic switching, Alt+Scroll per-app volume &amp; free routing, plus automatic fixes for Windows' worst audio bugs. Free &amp; GPL-3.0 open source." />
+  <meta property="og:url" content="https://schoolfather.github.io/quick_audio_switcher/" />
+  <meta property="og:image" content="https://schoolfather.github.io/quick_audio_switcher/assets/og-cover.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="SoundBar v5.5 — Free Audio Control Center for Windows 10/11" />
+  <meta name="twitter:description" content="Fix muffled Bluetooth headsets, PS5 controller audio hijacks, and slow Volume Mixer habits in 1 click." />
+  <meta name="twitter:image" content="https://schoolfather.github.io/quick_audio_switcher/assets/og-cover.png" />
+
+  <link rel="stylesheet" href="assets/style.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "SoundBar",
+    "alternateName": "Quick Audio Switcher",
+    "operatingSystem": "Windows 10, Windows 11",
+    "applicationCategory": "UtilitiesApplication",
+    "softwareVersion": "5.5.0.0",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Organization",
+      "name": "MTD Studio",
+      "url": "https://github.com/schoolfather/quick_audio_switcher"
+    },
+    "downloadUrl": "https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=site-home",
+    "description": "Free, GPL-3.0 open-source macOS 26 Tahoe Liquid Glass audio control center for Windows 10/11 with 1-click speaker and mic switching, Alt+Scroll per-app volume, free output routing, Bluetooth Stereo HD guard, PS5 controller hijack guard, and Public Safe Mode."
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav-bar glass" aria-label="Primary navigation">
+      <a class="brand" href="./">
+        <img src="assets/logo.png" alt="SoundBar logo" width="32" height="32" />
+        <span>SoundBar</span>
+        <span class="brand-version">v5.5</span>
+      </a>
+      <div class="nav-links">
+        <a href="#fixes">Audio Fixes</a>
+        <a href="#extras">More Features</a>
+        <a href="https://github.com/schoolfather/quick_audio_switcher" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <a class="btn btn-primary btn-sm" href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=site-home" target="_blank" rel="noopener">Microsoft Store</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="badge"><span class="badge-dot" aria-hidden="true"></span>Free &amp; GPL-3.0 Open Source · Zero Kernel Drivers</span>
+          <h1>Windows audio that <span class="text-gradient">actually behaves.</span></h1>
+          <p class="hero-lead">
+            A sleek macOS 26 Tahoe Liquid Glass control center for Windows 10 &amp; 11. Built directly on native Core Audio (WASAPI) with zero virtual drivers or bloat.
+          </p>
+
+          <div class="promises-grid" role="list" aria-label="Core promises">
+            <div class="promise-item" role="listitem">
+              <span class="promise-num">01</span>
+              <strong>1-Click Speaker &amp; Mic Switching</strong>
+              <span>Switch outputs &amp; mics instantly, scroll the tray for volume, and check Bluetooth battery.</span>
+            </div>
+            <div class="promise-item" role="listitem">
+              <span class="promise-num">02</span>
+              <strong>Per-App Volume &amp; Free Routing</strong>
+              <span>Hold Alt + Scroll over any window, Soft Focus (15%), and route apps to outputs — now free.</span>
+            </div>
+            <div class="promise-item" role="listitem">
+              <span class="promise-num">03</span>
+              <strong>Fix Windows' Worst Audio Bugs Automatically</strong>
+              <span>Stop muffled Bluetooth calls, PS5 controller hijacks, and public Wi-Fi speaker blasts.</span>
+            </div>
+          </div>
+
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=site-home" target="_blank" rel="noopener">Get on Microsoft Store — Free</a>
+            <a class="btn btn-secondary" href="https://github.com/schoolfather/quick_audio_switcher/releases" target="_blank" rel="noopener">Portable ZIP &amp; Source</a>
+          </div>
+
+          <div class="winget-box" aria-label="WinGet install command">
+            <code id="winget-cmd">winget install 9PC7TTDCCN2V --source msstore</code>
+            <button type="button" class="copy-btn" data-copy="winget install 9PC7TTDCCN2V --source msstore">Copy</button>
+          </div>
+
+          <p class="hero-meta">
+            Windows 10 (2004+) &amp; Windows 11 (x64) · EN / VI / DE / PT-BR · Optional lifetime Pro add-on (no subscription) · <a href="https://github.com/schoolfather/quick_audio_switcher" target="_blank" rel="noopener">View GPL-3.0 code</a>
+          </p>
+        </div>
+
+        <aside class="showcase" aria-label="SoundBar UI preview">
+          <div class="showcase-tabs" role="tablist" aria-label="Preview tabs">
+            <button type="button" class="showcase-tab active" role="tab" aria-selected="true" data-preview="control">Devices</button>
+            <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-preview="mixer">Apps Mixer</button>
+            <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-preview="focus">Focus</button>
+          </div>
+          <div class="showcase-frame">
+            <img class="ui-shot" id="shot-control" src="assets/ui-control-center.png" alt="SoundBar Liquid Glass Control Center flyout showing speakers, WH-1000XM5 battery, sound modes, and microphones" width="460" height="726" />
+            <img class="ui-shot hidden" id="shot-mixer" src="assets/ui-mixer.png" alt="SoundBar Per-App Volume Mixer with Soft Focus 15%, Recent Sound Radar, and per-app output dropdown" width="470" height="732" />
+            <img class="ui-shot hidden" id="shot-focus" src="assets/ui-focus.png" alt="SoundBar Focus Studio with zero-MB DSP ambient soundscapes, Pomodoro fade-out timer, and Audio Scenes" width="470" height="732" />
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="fixes">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Fix Windows' most annoying audio bugs</h2>
+            <p>Step-by-step manual Windows guides — or turn on the automatic guard in SoundBar v5.5 for free.</p>
+          </div>
+          <div class="filter-bar" role="group" aria-label="Filter guides by topic">
+            <button type="button" class="filter-chip active" data-filter="all">All</button>
+            <button type="button" class="filter-chip" data-filter="bluetooth">Bluetooth</button>
+            <button type="button" class="filter-chip" data-filter="gaming">Gaming</button>
+            <button type="button" class="filter-chip" data-filter="volume">Volume</button>
+            <button type="button" class="filter-chip" data-filter="privacy">Privacy</button>
+          </div>
+        </div>
+
+        <div class="cards-grid">
+          <a class="fix-card glass" data-category="bluetooth" href="guides/bluetooth-headset-muffled-mic.html">
+            <div><span class="badge badge-red">Bluetooth · Audio Quality</span></div>
+            <h3>Bluetooth Headset Sounds Muffled When Mic Is Active?</h3>
+            <p>Why AirPods &amp; Sony WH-1000XM5 drop into low-bitrate Hands-Free mode on Discord or Zoom — and how Stereo HD Guard locks crisp A2DP audio automatically.</p>
+            <div class="fix-card-foot">
+              <span class="pill-fix">1-click fix: Stereo HD Guard</span>
+              <span>Read guide &rarr;</span>
+            </div>
+          </a>
+
+          <a class="fix-card glass" data-category="gaming" href="guides/ps5-controller-takes-over-pc-audio.html">
+            <div><span class="badge badge-amber">Gaming · USB Hijack</span></div>
+            <h3>PS5 DualSense Controller Takes Over Your PC Audio?</h3>
+            <p>Stop Windows from switching your default speakers to the controller every time you plug it in to charge — with manual steps or automatic Hijack Guard.</p>
+            <div class="fix-card-foot">
+              <span class="pill-fix">1-click fix: Hijack Guard</span>
+              <span>Read guide &rarr;</span>
+            </div>
+          </a>
+
+          <a class="fix-card glass" data-category="volume" href="guides/per-app-volume-scroll-wheel.html">
+            <div><span class="badge">Volume · Workflow</span></div>
+            <h3>Adjust Any App's Volume With Alt + Scroll Wheel</h3>
+            <p>Quit alt-tabbing into Windows Volume Mixer. Change Chrome, Discord, Spotify, or game volume in 2% steps over any window — plus free per-app routing.</p>
+            <div class="fix-card-foot">
+              <span class="pill-fix">1-click fix: Alt + Scroll</span>
+              <span>Read guide &rarr;</span>
+            </div>
+          </a>
+
+          <a class="fix-card glass" data-category="privacy" href="guides/auto-mute-speakers-public-wifi.html">
+            <div><span class="badge badge-purple">Laptop · Public Privacy</span></div>
+            <h3>Auto-Mute Laptop Speakers on Public Wi-Fi</h3>
+            <p>Trust your home &amp; office networks once so coffee-shop Wi-Fi or undocking immediately mutes speakers and pauses media while leaving headphones untouched.</p>
+            <div class="fix-card-foot">
+              <span class="pill-fix">1-click fix: Public Safe Mode</span>
+              <span>Read guide &rarr;</span>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="extras">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Compact extras below the fold</h2>
+            <p>Built right into the same lightweight tray flyout when you want calm focus or desk personality.</p>
+          </div>
+        </div>
+        <div class="secondary-grid">
+          <div class="mini-card">
+            <span class="mini-tag">Focus Studio</span>
+            <h3>0-MB Ambient Soundscapes</h3>
+            <p>Synthesize Rain, Brown/Pink Noise, Warm Wind, Cafe Murmur, and 40Hz Gamma focus audio with a Pomodoro fade-out timer.</p>
+          </div>
+          <div class="mini-card">
+            <span class="mini-tag">Synced Lyrics</span>
+            <h3>Floating Lyrics Pill</h3>
+            <p>Sleek click-through desktop lyrics bar synced to your media session. Auto-suspends at 0% CPU in fullscreen games.</p>
+          </div>
+          <div class="mini-card">
+            <span class="mini-tag">Soundboard</span>
+            <h3>8 Instant Pads &amp; Scenes</h3>
+            <p>Low-latency WAV/MP3 soundboard pads plus 1-click Audio Scenes for Deep Work, On-Air Stream, FPS Gaming, and Meetings.</p>
+          </div>
+          <div class="mini-card">
+            <span class="mini-tag">Desk Visuals</span>
+            <h3>Mini Player &amp; Visualizer</h3>
+            <p>Draggable album-art tinted Mini Now Playing pill and GPU click-through Edge Visualizer that auto-pauses for games and privacy.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="install-banner glass-strong">
+          <div>
+            <h2>Ready to stop fighting Windows audio?</h2>
+            <p>Install signed from Microsoft Store for automatic updates, or grab the portable ZIP and GPL-3.0 source from GitHub.</p>
+          </div>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=site-home" target="_blank" rel="noopener">Download Free on Store</a>
+            <button type="button" class="btn btn-secondary copy-btn" data-copy="winget install 9PC7TTDCCN2V --source msstore">Copy WinGet</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-row">
+      <span>&copy; 2026 MTD Studio &middot; SoundBar is open source under GPL-3.0. Brand names &amp; official icons protected under TRADEMARKS.md.</span>
+      <div class="footer-links">
+        <a href="https://github.com/schoolfather/quick_audio_switcher" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=site-home" target="_blank" rel="noopener">Microsoft Store</a>
+        <a href="https://github.com/schoolfather/quick_audio_switcher/blob/main/PRIVACY_POLICY.md" target="_blank" rel="noopener">Privacy</a>
+        <a href="sitemap.xml">Sitemap</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      // One-click WinGet copy
+      function copyText(text, btn) {
+        function done() {
+          var prev = btn.textContent;
+          btn.classList.add('copied');
+          btn.textContent = 'Copied!';
+          setTimeout(function () {
+            btn.classList.remove('copied');
+            btn.textContent = prev;
+          }, 1800);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(fallback);
+        } else {
+          fallback();
+        }
+        function fallback() {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta);
+          done();
+        }
+      }
+      document.querySelectorAll('[data-copy]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          copyText(btn.getAttribute('data-copy'), btn);
+        });
+      });
+
+      // Hero preview tabs
+      var tabs = document.querySelectorAll('.showcase-tab');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var target = tab.getAttribute('data-preview');
+          tabs.forEach(function (t) {
+            var active = t === tab;
+            t.classList.toggle('active', active);
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          document.querySelectorAll('.showcase-frame .ui-shot').forEach(function (img) {
+            img.classList.toggle('hidden', img.id !== 'shot-' + target);
+          });
+        });
+      });
+
+      // Problem-to-Fix category filter
+      var chips = document.querySelectorAll('.filter-chip');
+      var cards = document.querySelectorAll('.fix-card');
+      chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          var f = chip.getAttribute('data-filter');
+          chips.forEach(function (c) { c.classList.toggle('active', c === chip); });
+          cards.forEach(function (card) {
+            var show = f === 'all' || card.getAttribute('data-category') === f;
+            card.classList.toggle('hidden', !show);
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

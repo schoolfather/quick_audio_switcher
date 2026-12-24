@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Auto-Mute Laptop Speakers on Public Wi-Fi (Windows 11/10 Privacy Guide)</title>
+  <meta name="description" content="Prevent embarrassing speaker blasts in cafes, libraries, and offices. Learn how to mute Windows laptop speakers automatically when connecting to untrusted Wi-Fi or undocking — with SoundBar Public Safe Mode." />
+  <link rel="canonical" href="https://schoolfather.github.io/quick_audio_switcher/guides/auto-mute-speakers-public-wifi.html" />
+  <link rel="icon" type="image/png" href="../assets/logo.png" />
+
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="SoundBar" />
+  <meta property="og:title" content="Auto-Mute Laptop Speakers on Public Wi-Fi (Windows 11/10)" />
+  <meta property="og:description" content="Trust your home &amp; office Wi-Fi once and let SoundBar mute laptop speakers and pause media automatically on public Wi-Fi. Headphones stay unaffected." />
+  <meta property="og:url" content="https://schoolfather.github.io/quick_audio_switcher/guides/auto-mute-speakers-public-wifi.html" />
+  <meta property="og:image" content="https://schoolfather.github.io/quick_audio_switcher/assets/poster-04.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Auto-Mute Laptop Speakers on Public Wi-Fi" />
+  <meta name="twitter:description" content="Stop accidental laptop speaker blasts in coffee shops, classrooms, and open offices." />
+  <meta name="twitter:image" content="https://schoolfather.github.io/quick_audio_switcher/assets/poster-04.jpg" />
+
+  <link rel="stylesheet" href="../assets/style.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Can Windows 11 automatically mute speakers when I join public Wi-Fi?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Not natively. Windows remembers your last speaker volume regardless of whether you are at home or in a quiet cafe. You need either a manual Task Scheduler script or a lightweight utility like SoundBar with Public Safe Mode."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Will Public Safe Mode mute my headphones too?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. SoundBar's Public Safe Mode only mutes built-in laptop speakers and pauses playback when joining untrusted Wi-Fi networks or undocking from an external monitor. Headphones and earbuds are unaffected."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does SoundBar know which Wi-Fi networks are safe?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "When you are at home or the office, click 'Trust Current Wi-Fi' once in SoundBar settings. Any network not on your local trusted list is automatically treated as public."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav-bar glass" aria-label="Primary navigation">
+      <a class="brand" href="../">
+        <img src="../assets/logo.png" alt="SoundBar logo" width="32" height="32" />
+        <span>SoundBar</span>
+        <span class="brand-version">v5.5</span>
+      </a>
+      <div class="nav-links">
+        <a href="../#fixes">All Guides</a>
+        <a href="https://github.com/schoolfather/quick_audio_switcher" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <a class="btn btn-primary btn-sm" href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=guide-public-wifi-mute" target="_blank" rel="noopener">Get Free</a>
+    </nav>
+  </header>
+
+  <main class="guide-shell">
+    <div class="container guide-article">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="../">Home</a><span>/</span>
+        <a href="../#fixes">Guides</a><span>/</span>
+        <span>Auto-Mute Speakers on Public Wi-Fi</span>
+      </nav>
+
+      <header class="guide-hero glass">
+        <span class="badge badge-purple">Laptop Privacy · Public Safe Mode</span>
+        <h1>Auto-Mute Laptop Speakers on Public Wi-Fi</h1>
+        <p class="lead">Open your laptop in a cafe, library, or meeting room without accidentally blasting last night's video at 80% volume — while leaving headphones completely untouched.</p>
+      </header>
+
+      <section class="guide-section glass">
+        <h2>Why Windows doesn't protect you in public</h2>
+        <p>Windows tracks volume per audio endpoint, not per location. If you closed your lid at home with speakers at 75%, waking up on coffee-shop Wi-Fi (or unplugging from your desk monitor) keeps speakers hot and unmuted — one auto-playing tab or Slack chime turns every head in the room.</p>
+      </section>
+
+      <section class="guide-section glass">
+        <h2>Manual Windows 11 / 10 Workarounds</h2>
+        <ol>
+          <li><strong>Quick manual habit:</strong> Before shutting your laptop at home, click the taskbar volume icon and press the mute button (or hit your keyboard's <kbd>Mute</kbd> key). Windows preserves mute across sleep and reboot.</li>
+          <li><strong>Disable startup sound:</strong> Open <strong>Settings &rarr; System &rarr; Sound &rarr; More sound settings &rarr; Sounds</strong> tab, uncheck <strong>Play Windows Startup sound</strong>, and click <strong>OK</strong>.</li>
+          <li><strong>Mute via PowerShell on network connect (advanced):</strong> You can trigger a script in <strong>Task Scheduler</strong> on event <code>Microsoft-Windows-NetworkProfile/Operational</code> (Event ID <code>10000</code>), check the active SSID with <code>netsh wlan show interfaces</code>, and send a virtual mute keystroke — though it requires maintaining your own script and won't distinguish headphones from speakers reliably.</li>
+        </ol>
+      </section>
+
+      <section class="callout-soundbar">
+        <span class="badge badge-green"><span class="badge-dot" aria-hidden="true"></span>Or automate it in 1 click with SoundBar (Free)</span>
+        <h2>Enable Public Safe Mode — trust home Wi-Fi once</h2>
+        <p>In <strong>SoundBar v5.5</strong>, enable <strong>Public Safe Mode</strong> and click <strong>Trust Current Wi-Fi</strong> while at home or the office. The next time you join an untrusted network — or undock from an external monitor — SoundBar automatically mutes your laptop speakers and pauses playback. Your headphones always keep working normally.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=guide-public-wifi-mute" target="_blank" rel="noopener">Get SoundBar Free on Microsoft Store</a>
+          <button type="button" class="btn btn-secondary copy-btn" data-copy="winget install 9PC7TTDCCN2V --source msstore">Copy WinGet Command</button>
+        </div>
+        <div class="winget-box">
+          <code>winget install 9PC7TTDCCN2V --source msstore</code>
+          <button type="button" class="copy-btn" data-copy="winget install 9PC7TTDCCN2V --source msstore">Copy</button>
+        </div>
+      </section>
+
+      <section class="guide-section glass">
+        <h2>Quick Video Preview</h2>
+        <figure class="promo-clip-card">
+          <img class="poster" src="../assets/poster-04.jpg" alt="Preview frame from SoundBar Public Safe Mode auto-mute promo clip" width="960" height="540" />
+          <figcaption>
+            <span>Promo clips (18s, H.264): <code>04_public_wifi_auto_mute_16x9.mp4</code> &amp; <code>04_public_wifi_auto_mute_9x16.mp4</code></span>
+            <a href="https://github.com/schoolfather/quick_audio_switcher/releases" target="_blank" rel="noopener">Download assets on Releases &rarr;</a>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="guide-section glass faq-list">
+        <h2>Frequently Asked Questions</h2>
+        <details open>
+          <summary>Can Windows 11 automatically mute speakers when I join public Wi-Fi?</summary>
+          <p>Not natively. Windows keeps your previous speaker volume everywhere you go. SoundBar adds automatic Wi-Fi-aware muting with zero scripting.</p>
+        </details>
+        <details>
+          <summary>Will Public Safe Mode mute my headphones too?</summary>
+          <p>No. Only built-in laptop speakers are muted and playback paused when joining untrusted Wi-Fi or undocking. Headphones and earbuds stay unaffected.</p>
+        </details>
+        <details>
+          <summary>How does SoundBar know which Wi-Fi networks are safe?</summary>
+          <p>Click 'Trust Current Wi-Fi' once while connected to your home or office network. Everything stays local on your PC with zero telemetry — any network not on your trusted list is treated as public.</p>
+        </details>
+      </section>
+
+      <section class="guide-section glass">
+        <h2>More Windows audio guides</h2>
+        <div class="related-guides">
+          <a class="related-link" href="bluetooth-headset-muffled-mic.html">Bluetooth Headset Sounds Muffled When Mic Is Active?</a>
+          <a class="related-link" href="ps5-controller-takes-over-pc-audio.html">PS5 DualSense Controller Takes Over PC Audio?</a>
+          <a class="related-link" href="per-app-volume-scroll-wheel.html">Adjust Any App's Volume With Alt + Scroll Wheel</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-row">
+      <span>&copy; 2026 MTD Studio &middot; SoundBar is free &amp; GPL-3.0 open source.</span>
+      <div class="footer-links">
+        <a href="../">Home</a>
+        <a href="https://github.com/schoolfather/quick_audio_switcher" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=guide-public-wifi-mute" target="_blank" rel="noopener">Microsoft Store</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('[data-copy]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var text = btn.getAttribute('data-copy');
+        function done() {
+          var prev = btn.textContent;
+          btn.classList.add('copied');
+          btn.textContent = 'Copied!';
+          setTimeout(function () { btn.classList.remove('copied'); btn.textContent = prev; }, 1800);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(fallback);
+        } else { fallback(); }
+        function fallback() {
+          var ta = document.createElement('textarea');
+          ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta); done();
+        }
+      });
+    });
+  </script>
+</body>
+</html>

@@ -95,25 +95,7 @@
                         Background="{DynamicResource LiquidCardBrush}"
                         BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
                     <StackPanel>
-                        <!-- Pillar 1: Per-App Audio Routing -->
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Style="{StaticResource PillarIconBadge}">
-                                <ui:SymbolIcon Symbol="Apps24" FontSize="16" Foreground="{DynamicResource MacAccentBrush}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{loc:Tr Paywall_Pillar1Title}" Style="{StaticResource PillarTitle}"/>
-                                <TextBlock Text="{loc:Tr Paywall_Pillar1Desc}" Style="{StaticResource PillarDesc}"/>
-                            </StackPanel>
-                        </Grid>
-
-                        <Border Style="{StaticResource PillarDivider}"/>
-
-                        <!-- Pillar 2: Smart Auto-Switch & Profiles -->
+                        <!-- Pillar 1: Meeting & Gaming Automation -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -124,14 +106,14 @@
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{loc:Tr Paywall_Pillar2Title}" Style="{StaticResource PillarTitle}"/>
-                                <TextBlock Text="{loc:Tr Paywall_Pillar2Desc}" Style="{StaticResource PillarDesc}"/>
+                                <TextBlock Text="{loc:Tr Paywall_Pillar1Title}" Style="{StaticResource PillarTitle}"/>
+                                <TextBlock Text="{loc:Tr Paywall_Pillar1Desc}" Style="{StaticResource PillarDesc}"/>
                             </StackPanel>
                         </Grid>
 
                         <Border Style="{StaticResource PillarDivider}"/>
 
-                        <!-- Pillar 3: Game / Chat Mix & Auto-Ducking -->
+                        <!-- Pillar 2: Virtual Chat-Mix & Smart Priority -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -142,6 +124,24 @@
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{loc:Tr Paywall_Pillar2Title}" Style="{StaticResource PillarTitle}"/>
+                                <TextBlock Text="{loc:Tr Paywall_Pillar2Desc}" Style="{StaticResource PillarDesc}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Style="{StaticResource PillarDivider}"/>
+
+                        <!-- Pillar 3: Multi-Layer Focus Soundscapes -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource PillarIconBadge}">
+                                <ui:SymbolIcon Symbol="SoundWaveCircle24" FontSize="16" Foreground="{DynamicResource MacAccentBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="{loc:Tr Paywall_Pillar3Title}" Style="{StaticResource PillarTitle}"/>
                                 <TextBlock Text="{loc:Tr Paywall_Pillar3Desc}" Style="{StaticResource PillarDesc}"/>
                             </StackPanel>
@@ -149,14 +149,14 @@
 
                         <Border Style="{StaticResource PillarDivider}"/>
 
-                        <!-- Pillar 4: Smart Audio Guard -->
+                        <!-- Pillar 4: Audio Scenes, 8-Pad Soundboard & Desk Visuals -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Style="{StaticResource PillarIconBadge}">
-                                <ui:SymbolIcon Symbol="ShieldCheckmark24" FontSize="16" Foreground="{DynamicResource MacAccentBrush}"
+                                <ui:SymbolIcon Symbol="Grid24" FontSize="16" Foreground="{DynamicResource MacAccentBrush}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">

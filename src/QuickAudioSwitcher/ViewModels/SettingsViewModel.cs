@@ -267,6 +267,41 @@ namespace QuickAudioSwitcher.ViewModels
             ProExtras = new ProExtrasViewModel(_settings, OnSettingsChangedDebounced);
             ProfilesAndRulesTab = new ProfilesAndRulesTabViewModel(_settings, _profileManager, _ruleEngine, _deviceService, OnSettingsChangedDebounced, ShowStatus);
 
+            // Keep consolidated Settings toggles in sync across legacy model fields (zero serialization breakage).
+            SoundLabTab.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(SoundLabTabViewModel.BluetoothStereoGuardEnabled))
+                {
+                    DevicesTab.EnableBluetoothHfpMitigation = SoundLabTab.BluetoothStereoGuardEnabled;
+                }
+                else if (args.PropertyName == nameof(SoundLabTabViewModel.ConnectSafeVolumeEnabled))
+                {
+                    GeneralTab.SafeVolumeEnabled = SoundLabTab.ConnectSafeVolumeEnabled;
+                }
+                else if (args.PropertyName == nameof(SoundLabTabViewModel.ConnectSafeVolumeCapPercent))
+                {
+                    GeneralTab.SafeVolumeCapPercent = SoundLabTab.ConnectSafeVolumeCapPercent;
+                }
+            };
+            DevicesTab.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(DevicesTabViewModel.EnableBluetoothHfpMitigation))
+                {
+                    SoundLabTab.BluetoothStereoGuardEnabled = DevicesTab.EnableBluetoothHfpMitigation;
+                }
+            };
+            GeneralTab.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(GeneralTabViewModel.SafeVolumeEnabled))
+                {
+                    SoundLabTab.ConnectSafeVolumeEnabled = GeneralTab.SafeVolumeEnabled;
+                }
+                else if (args.PropertyName == nameof(GeneralTabViewModel.SafeVolumeCapPercent))
+                {
+                    SoundLabTab.ConnectSafeVolumeCapPercent = GeneralTab.SafeVolumeCapPercent;
+                }
+            };
+
             SwitchTabCommand = new RelayCommand(param =>
             {
                 if (param is SettingsTab tab)
@@ -499,6 +534,11 @@ namespace QuickAudioSwitcher.ViewModels
             PublicSafeModeService? publicSafe = null)
         {
             SoundLabTab.AttachServices(soundEnhancer, btGuard, micSidetone, publicSafe);
+        }
+
+        public void AttachAudioDoctor(IAudioDoctorService? audioDoctor)
+        {
+            SoundLabTab.AttachAudioDoctor(audioDoctor);
         }
 
         public void Dispose()

@@ -95,8 +95,22 @@ namespace QuickAudioSwitcher.Views
             return Loc.Format(key, args);
         }
 
+        private const string PortableUpgradeUrl = "https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=portable-upgrade";
+
+        private static bool IsPortableMode => !StoreLicenseService.IsRunningPackaged();
+
         private void ApplySafeInitialPriceLabel()
         {
+            if (IsPortableMode)
+            {
+                TxtPrice.Text = GetLocOrFallback("Paywall_PortableBadge", "Microsoft Store");
+                TxtPrice.FontSize = 13.5;
+                TxtPrice.FontWeight = FontWeights.SemiBold;
+                TxtPrice.SetResourceReference(TextBlock.ForegroundProperty, "MacTextSecondaryBrush");
+                TxtBuyButton.Text = GetLocOrFallback("Paywall_PortableUpgradeBtn", "Get Pro on Microsoft Store");
+                return;
+            }
+
             TxtPrice.Text = GetLocOrFallback("Paywall_PriceLoading", "Loading price...");
             TxtPrice.FontSize = 13.5;
             TxtPrice.FontWeight = FontWeights.SemiBold;
@@ -106,6 +120,13 @@ namespace QuickAudioSwitcher.Views
 
         private void UpdateTrialUi()
         {
+            if (IsPortableMode)
+            {
+                TrialStatusBanner.Visibility = Visibility.Collapsed;
+                BtnStartTrial.Visibility = Visibility.Collapsed;
+                return;
+            }
+
             if (_licenseService == null)
             {
                 TrialStatusBanner.Visibility = Visibility.Collapsed;
@@ -144,7 +165,7 @@ namespace QuickAudioSwitcher.Views
         /// <summary>Loads the live, localized price from the Microsoft Store (no hardcoded price strings).</summary>
         private async System.Threading.Tasks.Task LoadStorePriceAsync()
         {
-            if (_licenseService is not StoreLicenseService store) return;
+            if (IsPortableMode || _licenseService is not StoreLicenseService store) return;
             try
             {
                 string? price = await store.GetProFormattedPriceAsync();
@@ -202,6 +223,22 @@ namespace QuickAudioSwitcher.Views
             try
             {
                 PurchaseRequested?.Invoke(this, EventArgs.Empty);
+                if (IsPortableMode)
+                {
+                    try
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(PortableUpgradeUrl)
+                        {
+                            UseShellExecute = true
+                        });
+                    }
+                    catch (Exception openEx)
+                    {
+                        DiagnosticLogger.Instance.LogError("[Paywall] Failed to open portable upgrade Store URL", openEx);
+                    }
+                    return;
+                }
+
                 if (_licenseService != null)
                 {
                     if (_licenseService is StoreLicenseService store)
@@ -260,6 +297,22 @@ namespace QuickAudioSwitcher.Views
             try
             {
                 RestoreRequested?.Invoke(this, EventArgs.Empty);
+                if (IsPortableMode)
+                {
+                    try
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(PortableUpgradeUrl)
+                        {
+                            UseShellExecute = true
+                        });
+                    }
+                    catch (Exception openEx)
+                    {
+                        DiagnosticLogger.Instance.LogError("[Paywall] Failed to open portable restore Store URL", openEx);
+                    }
+                    return;
+                }
+
                 if (_licenseService != null)
                 {
                     bool ok = await _licenseService.RestorePurchasesAsync();

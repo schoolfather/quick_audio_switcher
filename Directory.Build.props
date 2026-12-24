@@ -5,7 +5,7 @@
     Microsoft Store requires every submission to have a higher version than the last one.
   -->
   <PropertyGroup>
-    <QasVersion>5.4.1.0</QasVersion>
+    <QasVersion>5.5.0.0</QasVersion>
     <Version>$(QasVersion)</Version>
     <AssemblyVersion>$(QasVersion)</AssemblyVersion>
     <FileVersion>$(QasVersion)</FileVersion>

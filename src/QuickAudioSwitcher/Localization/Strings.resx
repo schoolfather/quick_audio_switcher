@@ -332,7 +332,7 @@ Details are in the log file:
   <data name="Paywall_B4Title" xml:space="preserve"><value>Mic lock, hijack &amp; Bluetooth guards</value></data>
   <data name="Paywall_B5Text" xml:space="preserve"><value>1-click Stream Deck plugin, local HTTP/CLI automation, Radial Wheel &amp; Command Palette.</value></data>
   <data name="Paywall_B5Title" xml:space="preserve"><value>Elgato Stream Deck &amp; local REST API</value></data>
-  <data name="Paywall_FreeNote" xml:space="preserve"><value>Device switching, per-app volume mixer, Now Playing, Pill OSD, and global hotkeys stay free forever.</value></data>
+  <data name="Paywall_FreeNote" xml:space="preserve"><value>Device switching, per-app volume &amp; output routing, Audio Doctor, Now Playing, Pill OSD, and global hotkeys stay free forever.</value></data>
   <data name="ProSurfaces_PreviewToastFormat" xml:space="preserve"><value>✨ Previewing Pro Floating Surfaces · {0}s left</value></data>
   <data name="Pro_AppOutput" xml:space="preserve"><value>Target Output Device</value></data>
   <data name="Pro_FallbackMic" xml:space="preserve"><value>Fallback Microphone</value></data>
@@ -958,28 +958,28 @@ Both are on by default. Keep them on?</value></data>
     <value>Low Battery</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Blend 6 DSP layers with Oscillation, 40Hz Gamma &amp; Task Headline.</value>
+    <value>Call Autopilot, Smart Auto-Ducking, Auto-Switch Rules &amp; Audio Profiles.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Multi-Layer Soundscape Studio</value>
+    <value>Meeting &amp; Gaming Automation</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>1-click workflow presets and instant low-latency WAV/MP3 pads.</value>
+    <value>Game/Voice Chat balance dial &amp; Preferred Device Priority failover.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Audio Scenes &amp; 8-Pad Soundboard</value>
+    <value>Virtual Chat-Mix &amp; Smart Priority</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
-    <value>Draggable album-art Mini Pill &amp; click-through GPU Edge Visualizer.</value>
+    <value>Blend 6 DSP layers, Oscillation, 40Hz Gamma &amp; Task Headline.</value>
   </data>
   <data name="Paywall_Pillar3Title" xml:space="preserve">
-    <value>Pro Desk Setup Visuals</value>
+    <value>Multi-Layer Focus Soundscapes</value>
   </data>
   <data name="Paywall_Pillar4Desc" xml:space="preserve">
-    <value>Preferred device order, Per-App Routing, Chat-Mix &amp; Smart Ducking.</value>
+    <value>1-click scenes, low-latency WAV/MP3 pads, Mini Pill &amp; Edge Visualizer.</value>
   </data>
   <data name="Paywall_Pillar4Title" xml:space="preserve">
-    <value>Priority Fallback &amp; Pro Routing</value>
+    <value>Audio Scenes, 8-Pad Soundboard &amp; Desk Visuals</value>
   </data>
   <data name="Settings_AboutSection" xml:space="preserve">
     <value>About SoundBar Beta</value>
@@ -1642,7 +1642,7 @@ Both are on by default. Keep them on?</value></data>
     <value>Play soft tactile ticks when switching tabs, toggling controls, or expanding panels</value>
   </data>
   <data name="Settings_HearingSafetySection" xml:space="preserve">
-    <value>Hearing Safety &amp; Priority</value>
+    <value>Hearing Safety, Connect Cap &amp; Priority</value>
   </data>
   <data name="Settings_HearingCap" xml:space="preserve">
     <value>Max Volume Safety Cap</value>
@@ -1736,5 +1736,41 @@ Both are on by default. Keep them on?</value></data>
   </data>
   <data name="Lang_PortugueseBr" xml:space="preserve">
     <value>Português (Brasil)</value>
+  </data>
+  <data name="AudioDoctor_Section" xml:space="preserve">
+    <value>Audio Doctor</value>
+  </data>
+  <data name="AudioDoctor_Title" xml:space="preserve">
+    <value>Audio Doctor</value>
+  </data>
+  <data name="AudioDoctor_Desc" xml:space="preserve">
+    <value>Check and fix muffled Bluetooth audio, controller hijacks, muted mics, unsafe volume, and desynced roles.</value>
+  </data>
+  <data name="AudioDoctor_Tooltip" xml:space="preserve">
+    <value>Audio Doctor — scan and fix Windows audio issues</value>
+  </data>
+  <data name="AudioDoctor_ScanButton" xml:space="preserve">
+    <value>Scan Audio</value>
+  </data>
+  <data name="AudioDoctor_Rescan" xml:space="preserve">
+    <value>Rescan</value>
+  </data>
+  <data name="AudioDoctor_AllClear" xml:space="preserve">
+    <value>All clear — {0} checks passed</value>
+  </data>
+  <data name="AudioDoctor_IssuesFound" xml:space="preserve">
+    <value>{0} issue(s) detected</value>
+  </data>
+  <data name="AudioDoctor_FixAll" xml:space="preserve">
+    <value>Fix All</value>
+  </data>
+  <data name="AudioDoctor_FixedSummary" xml:space="preserve">
+    <value>Fixed {0} of {1} issue(s).</value>
+  </data>
+  <data name="Paywall_PortableBadge" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="Paywall_PortableUpgradeBtn" xml:space="preserve">
+    <value>Get Pro on Microsoft Store</value>
   </data>
 </root>

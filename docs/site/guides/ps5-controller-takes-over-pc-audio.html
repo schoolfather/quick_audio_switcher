@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PS5 DualSense Controller Takes Over PC Audio? Fix It on Windows 11/10</title>
+  <meta name="description" content="Stop Windows 11/10 from switching your default speaker to your PS5 DualSense or Xbox controller every time you plug it in to charge. Manual Windows fix + 1-click SoundBar Hijack Guard." />
+  <link rel="canonical" href="https://schoolfather.github.io/quick_audio_switcher/guides/ps5-controller-takes-over-pc-audio.html" />
+  <link rel="icon" type="image/png" href="../assets/logo.png" />
+
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="SoundBar" />
+  <meta property="og:title" content="PS5 DualSense Controller Takes Over PC Audio? Fix It on Windows 11/10" />
+  <meta property="og:description" content="Stop losing game audio every time you plug in your PS5 controller to charge. Manual Sound Control Panel fix or automatic Hijack Guard in SoundBar." />
+  <meta property="og:url" content="https://schoolfather.github.io/quick_audio_switcher/guides/ps5-controller-takes-over-pc-audio.html" />
+  <meta property="og:image" content="https://schoolfather.github.io/quick_audio_switcher/assets/poster-02.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Stop PS5 Controller From Hijacking Windows PC Audio" />
+  <meta name="twitter:description" content="Fix the DualSense USB audio takeover bug permanently on Windows 10 &amp; 11." />
+  <meta name="twitter:image" content="https://schoolfather.github.io/quick_audio_switcher/assets/poster-02.jpg" />
+
+  <link rel="stylesheet" href="../assets/style.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Why does my PC have no sound when I plug in a PS5 DualSense controller?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The PS5 DualSense controller includes a built-in USB speaker, headphone jack, and microphone. When plugged in over USB, Windows automatically promotes the newly detected controller endpoint to your default playback and recording device."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does disabling the DualSense speaker stop rumble or adaptive triggers on PC?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Usually no — standard controller input and vibration work over HID. However, games that send special DualSense haptics over USB audio (such as some PlayStation PC ports) need the DualSense speaker enabled if you want controller-based haptic feedback."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I stop controllers from stealing audio without disabling them?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "SoundBar's Hijack Guard watches for newly plugged USB game controllers and immediately restores your preferred speakers or headphones without permanently disabling the controller device."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav-bar glass" aria-label="Primary navigation">
+      <a class="brand" href="../">
+        <img src="../assets/logo.png" alt="SoundBar logo" width="32" height="32" />
+        <span>SoundBar</span>
+        <span class="brand-version">v5.5</span>
+      </a>
+      <div class="nav-links">
+        <a href="../#fixes">All Guides</a>
+        <a href="https://github.com/schoolfather/quick_audio_switcher" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <a class="btn btn-primary btn-sm" href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=guide-ps5-controller" target="_blank" rel="noopener">Get Free</a>
+    </nav>
+  </header>
+
+  <main class="guide-shell">
+    <div class="container guide-article">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="../">Home</a><span>/</span>
+        <a href="../#fixes">Guides</a><span>/</span>
+        <span>PS5 Controller Audio Hijack Fix</span>
+      </nav>
+
+      <header class="guide-hero glass">
+        <span class="badge badge-amber">Gaming · USB Audio Hijack</span>
+        <h1>PS5 DualSense Controller Takes Over Your PC Audio?</h1>
+        <p class="lead">Every time you plug in your PS5 DualSense or Xbox controller to charge, Windows silently switches your default speaker to the controller. Here is how to stop it permanently.</p>
+      </header>
+
+      <section class="guide-section glass">
+        <h2>Why plugging in a controller steals your PC sound</h2>
+        <p>The Sony DualSense controller exposes a USB audio interface (<strong>Wireless Controller</strong>) with both a speaker/headphone jack and a microphone. Whenever you connect it via USB-C, Windows treats it like a freshly plugged headset and makes it your new default playback and recording device — instantly muting your desk speakers or gaming headset mid-match.</p>
+      </section>
+
+      <section class="guide-section glass">
+        <h2>Manual Windows 11 / 10 Fix (Step by Step)</h2>
+        <ol>
+          <li>Plug your PS5 DualSense controller into your PC via USB so it appears in Windows.</li>
+          <li>Press <kbd>Win</kbd> + <kbd>R</kbd>, type <strong><code>mmsys.cpl</code></strong>, and press Enter to open the classic Sound Control Panel.</li>
+          <li>In the <strong>Playback</strong> tab, locate <strong>Speakers — Wireless Controller</strong> (DualSense).</li>
+          <li>Right-click it and select <strong>Disable</strong>.</li>
+          <li>Switch to the <strong>Recording</strong> tab, locate <strong>Microphone — Wireless Controller</strong>, right-click it, and select <strong>Disable</strong>.</li>
+          <li>Verify your real speakers or headset show the green checkmark (Default Device), then click <strong>OK</strong>.</li>
+        </ol>
+        <p><strong>Tip:</strong> Windows updates or plugging the controller into a different USB port can sometimes re-create the endpoint and reset your default speaker again.</p>
+      </section>
+
+      <section class="callout-soundbar">
+        <span class="badge badge-green"><span class="badge-dot" aria-hidden="true"></span>Or fix it in 1 click with SoundBar (Free)</span>
+        <h2>Turn on Hijack Guard — protect every USB port</h2>
+        <p>In <strong>SoundBar v5.5</strong>, open <strong>Settings &rarr; Devices &amp; hijack guard</strong> and toggle <strong>Hijack guard</strong> on. Plug in your PS5 DualSense, Xbox controller, VR headset, or dock to charge — SoundBar prevents them from stealing your default speaker and keeps your game audio uninterrupted.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=guide-ps5-controller" target="_blank" rel="noopener">Get SoundBar Free on Microsoft Store</a>
+          <button type="button" class="btn btn-secondary copy-btn" data-copy="winget install 9PC7TTDCCN2V --source msstore">Copy WinGet Command</button>
+        </div>
+        <div class="winget-box">
+          <code>winget install 9PC7TTDCCN2V --source msstore</code>
+          <button type="button" class="copy-btn" data-copy="winget install 9PC7TTDCCN2V --source msstore">Copy</button>
+        </div>
+      </section>
+
+      <section class="guide-section glass">
+        <h2>Quick Video Preview</h2>
+        <figure class="promo-clip-card">
+          <img class="poster" src="../assets/poster-02.jpg" alt="Preview frame from SoundBar PS5 DualSense Hijack Guard promo clip" width="960" height="540" />
+          <figcaption>
+            <span>Promo clips (18s, H.264): <code>02_ps5_controller_hijack_fix_16x9.mp4</code> &amp; <code>02_ps5_controller_hijack_fix_9x16.mp4</code></span>
+            <a href="https://github.com/schoolfather/quick_audio_switcher/releases" target="_blank" rel="noopener">Download assets on Releases &rarr;</a>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="guide-section glass faq-list">
+        <h2>Frequently Asked Questions</h2>
+        <details open>
+          <summary>Why does my PC have no sound when I plug in a PS5 DualSense controller?</summary>
+          <p>The DualSense controller includes a USB audio device for its built-in speaker, 3.5mm jack, and mic. Windows automatically switches your default audio output to it on connection.</p>
+        </details>
+        <details>
+          <summary>Does disabling the DualSense speaker stop rumble or adaptive triggers on PC?</summary>
+          <p>Standard button input and basic rumble keep working over HID, though certain PlayStation PC ports that drive DualSense haptics through USB audio require the speaker endpoint to remain enabled.</p>
+        </details>
+        <details>
+          <summary>How do I stop controllers from stealing audio without disabling them?</summary>
+          <p>Turn on Hijack Guard in SoundBar. It intercepts newly plugged USB controllers from becoming the default speaker while leaving the device usable whenever you explicitly want it.</p>
+        </details>
+      </section>
+
+      <section class="guide-section glass">
+        <h2>More Windows audio guides</h2>
+        <div class="related-guides">
+          <a class="related-link" href="bluetooth-headset-muffled-mic.html">Bluetooth Headset Sounds Muffled When Mic Is Active?</a>
+          <a class="related-link" href="per-app-volume-scroll-wheel.html">Adjust Any App's Volume With Alt + Scroll Wheel</a>
+          <a class="related-link" href="auto-mute-speakers-public-wifi.html">Auto-Mute Laptop Speakers on Public Wi-Fi</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-row">
+      <span>&copy; 2026 MTD Studio &middot; SoundBar is free &amp; GPL-3.0 open source.</span>
+      <div class="footer-links">
+        <a href="../">Home</a>
+        <a href="https://github.com/schoolfather/quick_audio_switcher" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=guide-ps5-controller" target="_blank" rel="noopener">Microsoft Store</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('[data-copy]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var text = btn.getAttribute('data-copy');
+        function done() {
+          var prev = btn.textContent;
+          btn.classList.add('copied');
+          btn.textContent = 'Copied!';
+          setTimeout(function () { btn.classList.remove('copied'); btn.textContent = prev; }, 1800);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(fallback);
+        } else { fallback(); }
+        function fallback() {
+          var ta = document.createElement('textarea');
+          ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta); done();
+        }
+      });
+    });
+  </script>
+</body>
+</html>

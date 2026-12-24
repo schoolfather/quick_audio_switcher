@@ -10,9 +10,14 @@
   5. Copies Store assets + manifest into a clean layout, stamping version from Directory.Build.props
   6. Runs QuickAudioSwitcher.exe --smoke-test before packing
   7. makepri -> resources.pri
-  8. makeappx -> artifacts\QuickAudioSwitcher_<version>_x64.msix (Store) + .msixupload (containing .msix and .appxsym)
-                 or artifacts\QuickAudioSwitcher_<version>_x64_SIDELOAD_DO_NOT_SUBMIT.msix (Sideload)
-  9. Prints top 15 largest files in MSIX and enforces -SizeBudgetMiB
+  8. In Store/Sideload mode:
+     - makepri -> resources.pri
+     - makeappx -> artifacts\QuickAudioSwitcher_<version>_x64.msix (Store) + .msixupload (containing .msix and .appxsym)
+                   or artifacts\QuickAudioSwitcher_<version>_x64_SIDELOAD_DO_NOT_SUBMIT.msix (Sideload)
+     - Prints top 15 largest files in MSIX and enforces -SizeBudgetMiB
+     In Portable mode:
+     - Zips self-contained layout (no *.pdb, no AppxManifest.xml) to artifacts\SoundBar_<version>_win-x64_portable.zip
+     - Writes SHA256 checksum to artifacts\SoundBar_<version>_win-x64_portable.zip.sha256
 
   The source Package.appxmanifest is never modified.
 
@@ -20,10 +25,11 @@
   .\build\package.ps1
   .\build\package.ps1 -Mode Store -SizeBudgetMiB 66
   .\build\package.ps1 -Mode Sideload -CertThumbprint 82F34B334FE0D4EDD0E4604636245FCB4437DC88
+  .\build\package.ps1 -Mode Portable
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet("Store", "Sideload")]
+    [ValidateSet("Store", "Sideload", "Portable")]
     [string]$Mode = "Store",
     [double]$SizeBudgetMiB = 66,
     [string]$CertThumbprint = "",
@@ -69,8 +75,12 @@ function Find-SdkTool([string]$name) {
     if (-not $tool) { throw "$name not found. Install the Windows SDK or restore Microsoft.Windows.SDK.BuildTools." }
     return $tool.FullName
 }
-$makepri  = Find-SdkTool "makepri.exe"
-$makeappx = Find-SdkTool "makeappx.exe"
+$makepri  = $null
+$makeappx = $null
+if ($Mode -ne "Portable") {
+    $makepri  = Find-SdkTool "makepri.exe"
+    $makeappx = Find-SdkTool "makeappx.exe"
+}
 
 # --- 1. Publish ---
 if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
@@ -300,40 +310,88 @@ if ($Mode -eq "Sideload") {
     if ($LASTEXITCODE -ne 0) { throw "signtool (binaries) failed" }
 }
 
-# --- 5. Assets + stamped manifest ---
-$assetsDst = Join-Path $layout "Assets"
-New-Item -ItemType Directory -Force $assetsDst | Out-Null
-Copy-Item (Join-Path $assetsSrc "*.png") $assetsDst -Force
-
+# --- 5. Assets + stamped manifest (MSIX modes only) ---
 $pluginArtifact = Join-Path $artifacts "com.mtdstudio.quickaudioswitcher.streamDeckPlugin"
 if (Test-Path $pluginArtifact) {
     Copy-Item $pluginArtifact $layout -Force
 }
 
-[xml]$m = [System.IO.File]::ReadAllText($manifest, [System.Text.Encoding]::UTF8)
-$m.Package.Identity.Version = $packageVersion
-if ($Mode -eq "Sideload") {
-    $cert = Get-Item "Cert:\CurrentUser\My\$CertThumbprint" -ErrorAction SilentlyContinue
-    if (-not $cert) { $cert = Get-Item "Cert:\LocalMachine\My\$CertThumbprint" -ErrorAction SilentlyContinue }
-    if (-not $cert) { throw "Certificate with thumbprint '$CertThumbprint' not found in CurrentUser\My or LocalMachine\My." }
-    $m.Package.Identity.Publisher = $cert.Subject
-} else {
-    # Store mode: assert Partner Center Publisher and Version
-    if ($m.Package.Identity.Publisher -notlike "CN=F6CFEAEE-*") {
-        throw "Store mode requires Partner Center Publisher starting with 'CN=F6CFEAEE-', found '$($m.Package.Identity.Publisher)'."
+if ($Mode -ne "Portable") {
+    $assetsDst = Join-Path $layout "Assets"
+    New-Item -ItemType Directory -Force $assetsDst | Out-Null
+    Copy-Item (Join-Path $assetsSrc "*.png") $assetsDst -Force
+
+    [xml]$m = [System.IO.File]::ReadAllText($manifest, [System.Text.Encoding]::UTF8)
+    $m.Package.Identity.Version = $packageVersion
+    if ($Mode -eq "Sideload") {
+        $cert = Get-Item "Cert:\CurrentUser\My\$CertThumbprint" -ErrorAction SilentlyContinue
+        if (-not $cert) { $cert = Get-Item "Cert:\LocalMachine\My\$CertThumbprint" -ErrorAction SilentlyContinue }
+        if (-not $cert) { throw "Certificate with thumbprint '$CertThumbprint' not found in CurrentUser\My or LocalMachine\My." }
+        $m.Package.Identity.Publisher = $cert.Subject
+    } else {
+        # Store mode: assert Partner Center Publisher and Version
+        if ($m.Package.Identity.Publisher -notlike "CN=F6CFEAEE-*") {
+            throw "Store mode requires Partner Center Publisher starting with 'CN=F6CFEAEE-', found '$($m.Package.Identity.Publisher)'."
+        }
+        if ($m.Package.Identity.Version -ne $packageVersion) {
+            throw "Manifest Version '$($m.Package.Identity.Version)' does not match QasVersion '$packageVersion'."
+        }
     }
-    if ($m.Package.Identity.Version -ne $packageVersion) {
-        throw "Manifest Version '$($m.Package.Identity.Version)' does not match QasVersion '$packageVersion'."
+    $layoutManifest = Join-Path $layout "AppxManifest.xml"
+    $m.Save($layoutManifest)
+} else {
+    foreach ($docName in @("LICENSE", "TRADEMARKS.md")) {
+        $docPath = Join-Path $root $docName
+        if (Test-Path $docPath) {
+            Copy-Item $docPath (Join-Path $layout $docName) -Force
+        }
     }
 }
-$layoutManifest = Join-Path $layout "AppxManifest.xml"
-$m.Save($layoutManifest)
 
-# --- 6. Smoke test before makeappx ---
+# --- 6. Smoke test before packing ---
 Write-Host "==> running QuickAudioSwitcher.exe --smoke-test" -ForegroundColor Cyan
 & (Join-Path $layout "QuickAudioSwitcher.exe") --smoke-test
 if ($LASTEXITCODE -ne 0) {
     throw "QuickAudioSwitcher.exe --smoke-test failed with exit code $LASTEXITCODE"
+}
+
+if ($Mode -eq "Portable") {
+    $portableZip = Join-Path $artifacts "SoundBar_${packageVersion}_win-x64_portable.zip"
+    $portableSha = "$portableZip.sha256"
+    if (Test-Path $portableZip) { Remove-Item $portableZip -Force }
+    if (Test-Path $portableSha) { Remove-Item $portableSha -Force }
+
+    Write-Host "==> creating portable ZIP ($portableZip)" -ForegroundColor Cyan
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($layout, $portableZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($portableZip)
+    try {
+        $zipPdbs = @($zip.Entries | Where-Object { $_.FullName -like '*.pdb' })
+        if ($zipPdbs.Count -gt 0) {
+            throw "Portable ZIP contains $($zipPdbs.Count) unexpected PDB file(s)."
+        }
+        Write-Host "==> Top 15 largest files in Portable ZIP (by compressed size):" -ForegroundColor Cyan
+        $zip.Entries |
+            Sort-Object CompressedLength -Descending |
+            Select-Object -First 15 |
+            ForEach-Object {
+                $compMiB = [math]::Round($_.CompressedLength / 1MB, 2)
+                $rawMiB  = [math]::Round($_.Length / 1MB, 2)
+                Write-Host ("  {0,6:N2} MiB compressed ({1,6:N2} MiB raw)  {2}" -f $compMiB, $rawMiB, $_.FullName)
+            }
+    } finally {
+        $zip.Dispose()
+    }
+
+    $zipHash = (Get-FileHash -Path $portableZip -Algorithm SHA256).Hash.ToUpperInvariant()
+    $zipName = Split-Path -Leaf $portableZip
+    [System.IO.File]::WriteAllText($portableSha, "$zipHash  $zipName`n", $utf8NoBom)
+
+    $portableSizeMiB = [math]::Round((Get-Item $portableZip).Length / 1MB, 2)
+    Write-Host "SUCCESS: $portableZip ($portableSizeMiB MiB)" -ForegroundColor Green
+    Write-Host "SHA256:  $zipHash" -ForegroundColor Green
+    Write-Host "CHECKSUM: $portableSha" -ForegroundColor Green
+    return
 }
 
 # --- 7. resources.pri ---

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Change Per-App Volume With Alt + Scroll Wheel on Windows 11/10</title>
+  <meta name="description" content="Stop alt-tabbing into Windows Volume Mixer. Adjust Discord, Chrome, Spotify, or any game's volume with Alt + mouse wheel, duck background apps to 15%, and route apps to outputs free with SoundBar." />
+  <link rel="canonical" href="https://schoolfather.github.io/quick_audio_switcher/guides/per-app-volume-scroll-wheel.html" />
+  <link rel="icon" type="image/png" href="../assets/logo.png" />
+
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="SoundBar" />
+  <meta property="og:title" content="Change Per-App Volume With Alt + Scroll Wheel on Windows 11/10" />
+  <meta property="og:description" content="Instant Alt + Scroll per-app volume control, Soft Focus (15%), Recent Sound Radar, and free Per-App Output Routing on Windows 10 &amp; 11." />
+  <meta property="og:url" content="https://schoolfather.github.io/quick_audio_switcher/guides/per-app-volume-scroll-wheel.html" />
+  <meta property="og:image" content="https://schoolfather.github.io/quick_audio_switcher/assets/poster-03.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Alt + Scroll Per-App Volume Mixer for Windows 11/10" />
+  <meta name="twitter:description" content="Adjust the volume of the app in front with Alt + mouse wheel — plus free per-app output routing." />
+  <meta name="twitter:image" content="https://schoolfather.github.io/quick_audio_switcher/assets/poster-03.jpg" />
+
+  <link rel="stylesheet" href="../assets/style.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Does Windows 11 have a built-in Alt + Scroll per-app volume shortcut?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Built-in Windows 11 only lets you adjust master system volume by scrolling the taskbar speaker icon. To adjust a single app, you have to open Volume Mixer manually (Win + Ctrl + V) unless you use a lightweight tool like SoundBar."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I route Spotify to speakers and Discord to headphones for free in SoundBar?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. In SoundBar v5.5, Per-App Audio Routing is completely free alongside the per-app volume mixer, Soft Focus (15%), and Alt + Scroll wheel volume."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How can I mute or lower every app except the one I am watching or playing?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Click the Soft Focus (15%) button next to an app in SoundBar's Apps tab — or trigger it with a global hotkey — to smoothly duck every other app to 15% volume and restore them in one click."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav-bar glass" aria-label="Primary navigation">
+      <a class="brand" href="../">
+        <img src="../assets/logo.png" alt="SoundBar logo" width="32" height="32" />
+        <span>SoundBar</span>
+        <span class="brand-version">v5.5</span>
+      </a>
+      <div class="nav-links">
+        <a href="../#fixes">All Guides</a>
+        <a href="https://github.com/schoolfather/quick_audio_switcher" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <a class="btn btn-primary btn-sm" href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=guide-alt-scroll-volume" target="_blank" rel="noopener">Get Free</a>
+    </nav>
+  </header>
+
+  <main class="guide-shell">
+    <div class="container guide-article">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="../">Home</a><span>/</span>
+        <a href="../#fixes">Guides</a><span>/</span>
+        <span>Per-App Volume Scroll Wheel</span>
+      </nav>
+
+      <header class="guide-hero glass">
+        <span class="badge">Volume · Workflow Speed</span>
+        <h1>Adjust Any App's Volume With Alt + Scroll Wheel</h1>
+        <p class="lead">Built-in Windows forces you to open Volume Mixer every time a browser tab or voice call is too loud. Adjust the active app directly with Alt + mouse wheel in smooth 2% steps.</p>
+      </header>
+
+      <section class="guide-section glass">
+        <h2>The fastest built-in Windows method (manual)</h2>
+        <p>If you prefer zero third-party tools, Windows 11 offers a quick shortcut to reach its built-in Volume Mixer:</p>
+        <ol>
+          <li>Press <strong><kbd>Win</kbd> + <kbd>Ctrl</kbd> + <kbd>V</kbd></strong> to open Quick Settings' Sound output &amp; Volume Mixer drawer.</li>
+          <li>Scroll down to the <strong>Apps</strong> section and drag the slider for Chrome, Discord, Spotify, or your game.</li>
+          <li>On Windows 10, right-click the taskbar speaker icon &rarr; <strong>Open Volume mixer</strong> (or press <kbd>Win</kbd> + <kbd>G</kbd> to adjust sliders inside Xbox Game Bar).</li>
+          <li>To send one app to a different speaker manually, open <strong>Settings &rarr; System &rarr; Sound &rarr; Volume mixer</strong> and change that app's <em>Output device</em> dropdown.</li>
+        </ol>
+        <p>It works — but it still pulls focus out of fullscreen games, movies, and calls every single time.</p>
+      </section>
+
+      <section class="callout-soundbar">
+        <span class="badge badge-green"><span class="badge-dot" aria-hidden="true"></span>Or do it in 1 click with SoundBar (Free)</span>
+        <h2>Alt + Scroll volume, Soft Focus (15%) &amp; free per-app routing</h2>
+        <p><strong>SoundBar v5.5</strong> turns <kbd>Alt</kbd> + scroll wheel into a precision volume knob for whichever app is in front of you — complete with a macOS-style Pill OSD, <strong>Soft Focus (15%)</strong>, <strong>Recent Sound Radar (60s)</strong>, and <strong>free Per-App Output Routing</strong>. Turn the toggle off anytime and SoundBar completely removes its mouse hook.</p>
+        <img class="callout-shot" src="../assets/ui-alt-scroll.png" alt="SoundBar Settings showing Volume step per scroll notch at 2% and Alt + scroll changes the app's volume toggle enabled" width="708" height="132" />
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=guide-alt-scroll-volume" target="_blank" rel="noopener">Get SoundBar Free on Microsoft Store</a>
+          <button type="button" class="btn btn-secondary copy-btn" data-copy="winget install 9PC7TTDCCN2V --source msstore">Copy WinGet Command</button>
+        </div>
+        <div class="winget-box">
+          <code>winget install 9PC7TTDCCN2V --source msstore</code>
+          <button type="button" class="copy-btn" data-copy="winget install 9PC7TTDCCN2V --source msstore">Copy</button>
+        </div>
+      </section>
+
+      <section class="guide-section glass">
+        <h2>Quick Video Preview</h2>
+        <figure class="promo-clip-card">
+          <img class="poster" src="../assets/poster-03.jpg" alt="Preview frame from SoundBar Alt + Scroll per-app volume promo clip" width="960" height="540" />
+          <figcaption>
+            <span>Promo clips (18s, H.264): <code>03_alt_scroll_per_app_volume_16x9.mp4</code> &amp; <code>03_alt_scroll_per_app_volume_9x16.mp4</code></span>
+            <a href="https://github.com/schoolfather/quick_audio_switcher/releases" target="_blank" rel="noopener">Download assets on Releases &rarr;</a>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="guide-section glass faq-list">
+        <h2>Frequently Asked Questions</h2>
+        <details open>
+          <summary>Does Windows 11 have a built-in Alt + Scroll per-app volume shortcut?</summary>
+          <p>No. Scrolling the taskbar speaker icon only adjusts master volume. SoundBar adds Alt + Scroll over any app window with configurable 1%–10% volume steps.</p>
+        </details>
+        <details>
+          <summary>Can I route Spotify to speakers and Discord to headphones for free in SoundBar?</summary>
+          <p>Yes. Per-App Audio Routing is free in SoundBar v5.5 alongside the per-app volume mixer, Soft Focus (15%), Reset 100%, and Alt + Scroll wheel volume.</p>
+        </details>
+        <details>
+          <summary>How can I lower every app except the one I am watching or playing?</summary>
+          <p>Use Soft Focus (15%) in SoundBar's Apps tab or bind a global hotkey in Settings &rarr; Hotkeys to duck every other app down to 15% and restore them instantly.</p>
+        </details>
+      </section>
+
+      <section class="guide-section glass">
+        <h2>More Windows audio guides</h2>
+        <div class="related-guides">
+          <a class="related-link" href="bluetooth-headset-muffled-mic.html">Bluetooth Headset Sounds Muffled When Mic Is Active?</a>
+          <a class="related-link" href="ps5-controller-takes-over-pc-audio.html">PS5 DualSense Controller Takes Over PC Audio?</a>
+          <a class="related-link" href="auto-mute-speakers-public-wifi.html">Auto-Mute Laptop Speakers on Public Wi-Fi</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-row">
+      <span>&copy; 2026 MTD Studio &middot; SoundBar is free &amp; GPL-3.0 open source.</span>
+      <div class="footer-links">
+        <a href="../">Home</a>
+        <a href="https://github.com/schoolfather/quick_audio_switcher" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=guide-alt-scroll-volume" target="_blank" rel="noopener">Microsoft Store</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('[data-copy]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var text = btn.getAttribute('data-copy');
+        function done() {
+          var prev = btn.textContent;
+          btn.classList.add('copied');
+          btn.textContent = 'Copied!';
+          setTimeout(function () { btn.classList.remove('copied'); btn.textContent = prev; }, 1800);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(fallback);
+        } else { fallback(); }
+        function fallback() {
+          var ta = document.createElement('textarea');
+          ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta); done();
+        }
+      });
+    });
+  </script>
+</body>
+</html>

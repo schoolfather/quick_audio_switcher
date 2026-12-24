@@ -379,31 +379,7 @@ namespace QuickAudioSwitcher.ViewModels
         {
             if (_routingService == null) return;
 
-            if (!option.IsSystemDefault && !string.IsNullOrEmpty(option.Id))
-            {
-                bool allowed = _onTryConsumePerAppMixer != null
-                    ? _onTryConsumePerAppMixer()
-                    : (_licenseService == null || _licenseService.IsPro || _licenseService.TryConsumeFreeUse(ProFeature.PerAppMixer));
-
-                if (!allowed)
-                {
-                    _isUpdatingFromService = true;
-                    try
-                    {
-                        SelectedPlaybackDevice = previousOption ?? AvailablePlaybackDevices.FirstOrDefault(d => d.IsSystemDefault);
-                    }
-                    finally
-                    {
-                        _isUpdatingFromService = false;
-                    }
-                    if (_onTryConsumePerAppMixer == null)
-                    {
-                        _onRequestPaywall?.Invoke();
-                    }
-                    return;
-                }
-            }
-
+            // v5.5.0: Per-App Output Routing is 100% Free for all users.
             string targetKey = !string.IsNullOrWhiteSpace(ProcessName) ? ProcessName : GroupKey;
             IsRoutingPending = true;
 

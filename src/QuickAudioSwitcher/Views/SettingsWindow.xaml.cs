@@ -38,6 +38,11 @@ namespace QuickAudioSwitcher.Views
             ViewModel.AttachSoundLabServices(soundEnhancer, btGuard, micSidetone, publicSafe);
         }
 
+        public void AttachAudioDoctor(IAudioDoctorService? audioDoctor)
+        {
+            ViewModel.AttachAudioDoctor(audioDoctor);
+        }
+
         public SettingsWindow(SettingsViewModel viewModel, ILicenseService? licenseService = null)
         {
             ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
