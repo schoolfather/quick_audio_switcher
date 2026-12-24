@@ -143,6 +143,11 @@ namespace QuickAudioSwitcher.Tests
                 return QuickAudioSwitcher.Tests.Snapshots.UiSnapshotRunner.Run(args[1], only);
             }
 
+            if (args.Length >= 1 && string.Equals(args[0], "--dual-output-soak", StringComparison.OrdinalIgnoreCase))
+            {
+                return DualOutputPrototypeTests.RunSoakCli(args[1..]);
+            }
+
             string? filter = null;
             int? tier = null;
 
@@ -216,7 +221,8 @@ namespace QuickAudioSwitcher.Tests
                 new V4Milestone1Tests(),
                 new V4Milestone2Tests(),
                 new SoundBarV5Tests(),
-                new AudioDoctorAndRebalanceTests()
+                new AudioDoctorAndRebalanceTests(),
+                new DualOutputPrototypeTests()
             };
 
             var runner = new TestRunner();
