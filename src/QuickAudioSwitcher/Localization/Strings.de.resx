@@ -1773,4 +1773,103 @@ Both are on by default. Keep them on?</value></data>
   <data name="Paywall_PortableUpgradeBtn" xml:space="preserve">
     <value>Pro im Microsoft Store holen</value>
   </data>
+  <data name="MeetingMode_UnknownApp" xml:space="preserve">
+    <value>Anruf</value>
+  </data>
+  <data name="MeetingMode_ToastTitleFormat" xml:space="preserve">
+    <value>Besprechungsmodus: {0}</value>
+  </data>
+  <data name="MeetingMode_ToastPaused" xml:space="preserve">
+    <value>Medien für die Besprechung pausiert</value>
+  </data>
+  <data name="MeetingMode_ToastDuckedFormat" xml:space="preserve">
+    <value>Andere Apps auf {0}% abgesenkt</value>
+  </data>
+  <data name="MeetingMode_ToastMuted" xml:space="preserve">
+    <value>Andere Medien stummgeschaltet</value>
+  </data>
+  <data name="MeetingMode_ToastActive" xml:space="preserve">
+    <value>Besprechungsprofil aktiv</value>
+  </data>
+  <data name="MeetingMode_IgnoreThisCall" xml:space="preserve">
+    <value>Diesen Anruf ignorieren</value>
+  </data>
+  <data name="Settings_MeetingModeSection" xml:space="preserve">
+    <value>Besprechungsmodus</value>
+  </data>
+  <data name="Settings_MeetingModeTitle" xml:space="preserve">
+    <value>Besprechungsmodus aktivieren</value>
+  </data>
+  <data name="Settings_MeetingModeText" xml:space="preserve">
+    <value>Erkennt Anrufe über alle Mikrofone und Browser-Tabs (auch nur Zuhören) und steuert Musik, Profil, Mikrofonsperre und Klanglandschaft automatisch.</value>
+  </data>
+  <data name="Settings_MeetingMediaActionTitle" xml:space="preserve">
+    <value>Während einer Besprechung</value>
+  </data>
+  <data name="Settings_MeetingMediaActionText" xml:space="preserve">
+    <value>Eine koordinierte Aktion wählen, damit Pause und Ducking nie kollidieren.</value>
+  </data>
+  <data name="Settings_MeetingActionPause" xml:space="preserve">
+    <value>Musik pausieren</value>
+  </data>
+  <data name="Settings_MeetingActionDuck" xml:space="preserve">
+    <value>Andere Apps absenken</value>
+  </data>
+  <data name="Settings_MeetingActionMute" xml:space="preserve">
+    <value>Medien stummschalten</value>
+  </data>
+  <data name="Settings_MeetingDuckPercentTitle" xml:space="preserve">
+    <value>Ziel-Lautstärke beim Absenken</value>
+  </data>
+  <data name="Settings_MeetingDuckPercentText" xml:space="preserve">
+    <value>Lautstärkepegel für andere Apps während einer aktiven Besprechung.</value>
+  </data>
+  <data name="Settings_MeetingAutoResumeTitle" xml:space="preserve">
+    <value>Exakt pausierte Musik danach fortsetzen</value>
+  </data>
+  <data name="Settings_MeetingAutoResumeText" xml:space="preserve">
+    <value>Setzt nur die vom Besprechungsmodus pausierten Sitzungen fort und überspringt bei getrennten Kopfhörern.</value>
+  </data>
+  <data name="Settings_MeetingSwitchProfileTitle" xml:space="preserve">
+    <value>Zum Besprechungsprofil wechseln</value>
+  </data>
+  <data name="Settings_MeetingSwitchProfileText" xml:space="preserve">
+    <value>Aktiviert während Anrufen ein eigenes Audioprofil und stellt danach das vorherige wieder her.</value>
+  </data>
+  <data name="Settings_MeetingProfilePlaceholder" xml:space="preserve">
+    <value>Profil auswählen...</value>
+  </data>
+  <data name="Settings_MeetingAutoLockMicTitle" xml:space="preserve">
+    <value>Mikrofonpegel automatisch sperren</value>
+  </data>
+  <data name="Settings_MeetingAutoLockMicText" xml:space="preserve">
+    <value>Sperrt den Mikrofonpegel während Besprechungen, damit Apps die Verstärkung nicht ändern.</value>
+  </data>
+  <data name="Settings_MeetingPauseSoundscapeTitle" xml:space="preserve">
+    <value>Fokus-Klanglandschaft pausieren</value>
+  </data>
+  <data name="Settings_MeetingPauseSoundscapeText" xml:space="preserve">
+    <value>Schaltet Hintergrundklänge bei Besprechungsbeginn automatisch leiser.</value>
+  </data>
+  <data name="Settings_MeetingIncludeGameVoiceTitle" xml:space="preserve">
+    <value>Spiel-Sprachchat einbeziehen</value>
+  </data>
+  <data name="Settings_MeetingIncludeGameVoiceText" xml:space="preserve">
+    <value>Besprechungsmodus auch für Voice-Chat in Spielen auslösen (standardmäßig aus).</value>
+  </data>
+  <data name="Settings_MeetingCustomAppsTitle" xml:space="preserve">
+    <value>Benutzerdefinierte Anruf-Apps</value>
+  </data>
+  <data name="Settings_MeetingCustomAppsText" xml:space="preserve">
+    <value>Durch Kommas getrennte Prozessnamen (z. B. zalo, telegram).</value>
+  </data>
+  <data name="Settings_MeetingIgnoreListTitle" xml:space="preserve">
+    <value>Ignorierte Prozesse</value>
+  </data>
+  <data name="Settings_MeetingIgnoreListText" xml:space="preserve">
+    <value>Durch Kommas getrennte Apps, die nie den Besprechungsmodus auslösen (z. B. obs64, audacity, nvidia broadcast).</value>
+  </data>
+  <data name="Settings_ChatMixAppsSection" xml:space="preserve">
+    <value>Spiel / Chat-Mix</value>
+  </data>
 </root>

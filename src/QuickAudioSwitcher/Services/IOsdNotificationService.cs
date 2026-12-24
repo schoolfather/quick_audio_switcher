@@ -23,5 +23,14 @@ namespace QuickAudioSwitcher.Services
 
         /// <summary>General notification (no level bar): app ready, updates, errors...</summary>
         void ShowInfo(string message, Wpf.Ui.Controls.SymbolRegular icon = Wpf.Ui.Controls.SymbolRegular.Info24);
+
+        /// <summary>Interactive 1-click action toast (e.g. "Meeting Mode: Zoom" with an "Ignore this call" button).</summary>
+        void ShowActionToast(
+            string title,
+            string message,
+            string actionLabel,
+            Action onAction,
+            TimeSpan duration,
+            Wpf.Ui.Controls.SymbolRegular icon = Wpf.Ui.Controls.SymbolRegular.Call24) { }
     }
 }

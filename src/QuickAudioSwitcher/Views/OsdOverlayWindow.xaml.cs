@@ -563,7 +563,26 @@ namespace QuickAudioSwitcher.Views
         }
 
         /// <summary>Shows an interactive pill toast with a clickable action (e.g. Safe Volume Cap 6s Undo).</summary>
-        public void ShowUndoToast(string message, string undoLabel, Action onUndo, TimeSpan duration)
+        public void ShowUndoToast(string message, string undoLabel, Action onUndo, TimeSpan duration) =>
+            ShowActionToast(
+                "SoundBar",
+                message,
+                undoLabel,
+                onUndo,
+                duration,
+                Wpf.Ui.Controls.SymbolRegular.ShieldCheckmark24);
+
+        /// <summary>
+        /// Shows an interactive pill toast with a custom title, icon, message, and 1-click action button
+        /// (e.g. "Meeting Mode: Google Meet" with "Ignore this call").
+        /// </summary>
+        public void ShowActionToast(
+            string title,
+            string message,
+            string actionLabel,
+            Action onAction,
+            TimeSpan duration,
+            Wpf.Ui.Controls.SymbolRegular icon = Wpf.Ui.Controls.SymbolRegular.Call24)
         {
             if (_isClosed) return;
             Dispatcher.BeginInvoke(() =>
@@ -575,12 +594,12 @@ namespace QuickAudioSwitcher.Views
                     _hideTimer.Stop();
 
                     SetWrappedLayout(Accent, showProgress: false);
-                    OsdIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.ShieldCheckmark24;
-                    TitleText.Text = "SoundBar";
+                    OsdIcon.Symbol = icon;
+                    TitleText.Text = string.IsNullOrWhiteSpace(title) ? "SoundBar" : title;
                     ValueText.Text = message;
-                    UndoButton.Content = string.IsNullOrWhiteSpace(undoLabel) ? Loc.Get("Osd_Undo") : undoLabel;
+                    UndoButton.Content = string.IsNullOrWhiteSpace(actionLabel) ? Loc.Get("Osd_Undo") : actionLabel;
 
-                    BeginDisplay(undo: onUndo, durationOverride: duration > TimeSpan.Zero ? duration : TimeSpan.FromSeconds(6));
+                    BeginDisplay(undo: onAction, durationOverride: duration > TimeSpan.Zero ? duration : TimeSpan.FromSeconds(6));
                 }
                 catch (Exception ex)
                 {

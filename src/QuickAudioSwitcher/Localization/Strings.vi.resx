@@ -1773,4 +1773,103 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
   <data name="Paywall_PortableUpgradeBtn" xml:space="preserve">
     <value>Nhận Pro trên Microsoft Store</value>
   </data>
+  <data name="MeetingMode_UnknownApp" xml:space="preserve">
+    <value>Cuộc gọi</value>
+  </data>
+  <data name="MeetingMode_ToastTitleFormat" xml:space="preserve">
+    <value>Chế độ họp: {0}</value>
+  </data>
+  <data name="MeetingMode_ToastPaused" xml:space="preserve">
+    <value>Đã tạm dừng nhạc cho cuộc họp</value>
+  </data>
+  <data name="MeetingMode_ToastDuckedFormat" xml:space="preserve">
+    <value>Đã giảm âm lượng ứng dụng khác còn {0}%</value>
+  </data>
+  <data name="MeetingMode_ToastMuted" xml:space="preserve">
+    <value>Đã tắt tiếng nhạc cho cuộc họp</value>
+  </data>
+  <data name="MeetingMode_ToastActive" xml:space="preserve">
+    <value>Đã bật hồ sơ cuộc họp</value>
+  </data>
+  <data name="MeetingMode_IgnoreThisCall" xml:space="preserve">
+    <value>Bỏ qua cuộc gọi này</value>
+  </data>
+  <data name="Settings_MeetingModeSection" xml:space="preserve">
+    <value>Chế độ họp</value>
+  </data>
+  <data name="Settings_MeetingModeTitle" xml:space="preserve">
+    <value>Bật Chế độ họp</value>
+  </data>
+  <data name="Settings_MeetingModeText" xml:space="preserve">
+    <value>Phát hiện cuộc gọi trên mọi micro và tab họp trên trình duyệt (kể cả chỉ nghe), tự động xử lý nhạc, hồ sơ âm thanh, khóa mic và âm nền tập trung.</value>
+  </data>
+  <data name="Settings_MeetingMediaActionTitle" xml:space="preserve">
+    <value>Khi đang họp</value>
+  </data>
+  <data name="Settings_MeetingMediaActionText" xml:space="preserve">
+    <value>Chọn một hành động thống nhất để tạm dừng và giảm nhạc không bao giờ xung đột.</value>
+  </data>
+  <data name="Settings_MeetingActionPause" xml:space="preserve">
+    <value>Tạm dừng nhạc</value>
+  </data>
+  <data name="Settings_MeetingActionDuck" xml:space="preserve">
+    <value>Giảm âm lượng nhạc</value>
+  </data>
+  <data name="Settings_MeetingActionMute" xml:space="preserve">
+    <value>Tắt tiếng nhạc</value>
+  </data>
+  <data name="Settings_MeetingDuckPercentTitle" xml:space="preserve">
+    <value>Mức âm lượng khi giảm</value>
+  </data>
+  <data name="Settings_MeetingDuckPercentText" xml:space="preserve">
+    <value>Mức âm lượng cho các ứng dụng không phải cuộc gọi khi đang họp.</value>
+  </data>
+  <data name="Settings_MeetingAutoResumeTitle" xml:space="preserve">
+    <value>Tự phát lại đúng nhạc đã tạm dừng</value>
+  </data>
+  <data name="Settings_MeetingAutoResumeText" xml:space="preserve">
+    <value>Chỉ phát lại đúng phiên nhạc mà Chế độ họp đã tạm dừng và không phát ra loa ngoài nếu tai nghe bị ngắt kết nối.</value>
+  </data>
+  <data name="Settings_MeetingSwitchProfileTitle" xml:space="preserve">
+    <value>Chuyển sang hồ sơ Họp</value>
+  </data>
+  <data name="Settings_MeetingSwitchProfileText" xml:space="preserve">
+    <value>Tự áp dụng hồ sơ âm thanh riêng khi họp và khôi phục hồ sơ trước đó khi kết thúc.</value>
+  </data>
+  <data name="Settings_MeetingProfilePlaceholder" xml:space="preserve">
+    <value>Chọn hồ sơ...</value>
+  </data>
+  <data name="Settings_MeetingAutoLockMicTitle" xml:space="preserve">
+    <value>Tự khóa mức mic khi họp</value>
+  </data>
+  <data name="Settings_MeetingAutoLockMicText" xml:space="preserve">
+    <value>Tạm khóa mức âm lượng micro trong cuộc họp để ngăn ứng dụng tự chỉnh gain.</value>
+  </data>
+  <data name="Settings_MeetingPauseSoundscapeTitle" xml:space="preserve">
+    <value>Tạm dừng âm nền tập trung</value>
+  </data>
+  <data name="Settings_MeetingPauseSoundscapeText" xml:space="preserve">
+    <value>Tự làm nhỏ âm nền ambient khi bắt đầu cuộc họp.</value>
+  </data>
+  <data name="Settings_MeetingIncludeGameVoiceTitle" xml:space="preserve">
+    <value>Bao gồm voice chat trong game</value>
+  </data>
+  <data name="Settings_MeetingIncludeGameVoiceText" xml:space="preserve">
+    <value>Kích hoạt Chế độ họp cho voice chat trong game (tắt mặc định để không làm gián đoạn lúc chơi).</value>
+  </data>
+  <data name="Settings_MeetingCustomAppsTitle" xml:space="preserve">
+    <value>Ứng dụng gọi tùy chỉnh</value>
+  </data>
+  <data name="Settings_MeetingCustomAppsText" xml:space="preserve">
+    <value>Danh sách tên tiến trình cách nhau bằng dấu phẩy để coi là cuộc gọi (VD: zalo, telegram).</value>
+  </data>
+  <data name="Settings_MeetingIgnoreListTitle" xml:space="preserve">
+    <value>Danh sách bỏ qua</value>
+  </data>
+  <data name="Settings_MeetingIgnoreListText" xml:space="preserve">
+    <value>Các ứng dụng cách nhau bằng dấu phẩy không bao giờ kích hoạt Chế độ họp (VD: obs64, audacity, nvidia broadcast).</value>
+  </data>
+  <data name="Settings_ChatMixAppsSection" xml:space="preserve">
+    <value>Trộn Game / Chat</value>
+  </data>
 </root>

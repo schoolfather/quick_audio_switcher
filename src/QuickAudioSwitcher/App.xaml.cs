@@ -71,6 +71,9 @@ namespace QuickAudioSwitcher
         private PaywallWindow? _paywallWindow;
         private OnboardingWindow? _onboardingWindow;
         private CallAutopilotService? _callAutopilot;
+        private CallDetectorService? _callDetector;
+        private MeetingModeService? _meetingMode;
+        private readonly object _callAutomationSync = new();
         private BluetoothBatteryGuard? _btBatteryGuard;
         private bool _crashNoticeShown;
         private ChatMixEngine? _chatMixEngine;
@@ -381,6 +384,7 @@ namespace QuickAudioSwitcher
                 _mediaPause.Paused += (_, _) =>
                 {
                     _sessionLedger?.NotifyOutputDisconnected();
+                    _meetingMode?.NotifyOutputDisconnected();
                     Dispatcher.BeginInvoke(() =>
                         _osdService.ShowInfo(Loc.Get("Osd_MediaPaused"), Wpf.Ui.Controls.SymbolRegular.Pause24));
                 };
@@ -624,22 +628,82 @@ namespace QuickAudioSwitcher
                 // 5. Khởi tạo Auto-Switch Rule Engine & Watchers
                 _foregroundWatcher = new ForegroundWatcher();
                 _microphoneWatcher = new MicrophoneWatcher(_deviceService);
-                _microphoneWatcher.MicActiveStateChanged += (_, active) => _ambientSoundscape?.SetCallActive(active);
+                _microphoneWatcher.MicActiveStateChanged += (_, active) =>
+                {
+                    if (!IsMeetingModeManagingCalls())
+                    {
+                        _ambientSoundscape?.SetCallActive(active);
+                    }
+                };
                 _microphoneWatcher.Start();
 
-                // Pro Audio Automation: Call Autopilot & Bluetooth Battery Guard
-                _callAutopilot = new CallAutopilotService(
+                // Unified Meeting Mode (Pro): multi-mic + browser listen-only detector + Ledger-backed coordinator.
+                // When enabled (and Pro), it supersedes legacy standalone CallAutopilot & unconditional SmartDucking polling.
+                _callDetector = new CallDetectorService(
                     micWatcher: _microphoneWatcher,
+                    audioSessionService: _sessionService,
+                    settingsManager: _settingsManager);
+
+                _meetingMode = new MeetingModeService(
+                    callDetector: _callDetector,
                     settingsManager: _settingsManager,
-                    isMediaPlaying: () => _nowPlaying?.Current?.IsPlaying == true,
-                    pauseMediaAsync: () => _nowPlaying?.PauseAllAsync() ?? System.Threading.Tasks.Task.CompletedTask,
-                    resumeMediaAsync: () => _nowPlaying != null && _nowPlaying.Current?.IsPlaying != true
-                        ? _nowPlaying.TogglePlayPauseAsync()
-                        : System.Threading.Tasks.Task.CompletedTask,
+                    audioSessionService: _sessionService,
+                    deviceService: _deviceService,
+                    profileManager: _profileManager,
                     licenseService: _licenseService,
-                    ledger: _sessionLedger);
-                _callAutopilot.PausedForCall += (_, _) => Dispatcher.BeginInvoke(() =>
-                    _osdService.ShowInfo(Loc.Get("Island_CallAutopilotPaused"), Wpf.Ui.Controls.SymbolRegular.Pause24));
+                    ledger: _sessionLedger,
+                    pauseAndCaptureSessionsAsync: () =>
+                        _nowPlaying != null
+                            ? _nowPlaying.PauseAndCapturePlayingSessionsAsync()
+                            : Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>()),
+                    resumeCapturedSessionsAsync: ids =>
+                        _nowPlaying != null
+                            ? _nowPlaying.ResumeCapturedSessionsAsync(ids)
+                            : Task.CompletedTask,
+                    setMicLockActive: active =>
+                    {
+                        Settings.Devices.MicLockEnabled = active;
+                        if (active && _deviceService != null)
+                        {
+                            try
+                            {
+                                var mic = _deviceService.GetDefaultDevice(EDataFlow.eCapture, ERole.eCommunications)
+                                          ?? _deviceService.GetDefaultDevice(EDataFlow.eCapture, ERole.eConsole);
+                                if (mic != null)
+                                {
+                                    float target = Math.Clamp(Settings.Devices.MicLockLevelPercent, 1, 100) / 100f;
+                                    if (Math.Abs(mic.MasterVolume - target) > 0.02f)
+                                        _deviceService.SetMasterVolume(mic.Id, target);
+                                }
+                            }
+                            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                        }
+                    },
+                    setSoundscapeCallActive: active => _ambientSoundscape?.SetCallActive(active),
+                    activateProfile: profileId => _profileManager?.ActivateProfile(profileId) ?? false,
+                    getActiveProfileId: () => _profileManager?.ActiveProfile?.Id);
+
+                _meetingMode.MeetingStateChanged += (_, ev) =>
+                {
+                    if (!ev.IsActive) return;
+                    string appLabel = string.IsNullOrWhiteSpace(ev.ActiveCallDisplayName)
+                        ? (string.IsNullOrWhiteSpace(ev.ActiveCallApp) ? Loc.Get("MeetingMode_UnknownApp") : ev.ActiveCallApp)
+                        : ev.ActiveCallDisplayName;
+                    string message = ev.AppliedMediaAction switch
+                    {
+                        MeetingMediaAction.PauseMusic => Loc.Get("MeetingMode_ToastPaused"),
+                        MeetingMediaAction.DuckToPercent => Loc.Format("MeetingMode_ToastDuckedFormat", Math.Clamp(Settings.MeetingMode.DuckTargetPercent, 0, 100)),
+                        MeetingMediaAction.MuteMedia => Loc.Get("MeetingMode_ToastMuted"),
+                        _ => Loc.Get("MeetingMode_ToastActive")
+                    };
+                    Dispatcher.BeginInvoke(() => _osdService.ShowActionToast(
+                        Loc.Format("MeetingMode_ToastTitleFormat", appLabel),
+                        message,
+                        Loc.Get("MeetingMode_IgnoreThisCall"),
+                        () => _meetingMode?.IgnoreCurrentCall(),
+                        TimeSpan.FromSeconds(7),
+                        Wpf.Ui.Controls.SymbolRegular.Call24));
+                };
 
                 _btBatteryGuard = new BluetoothBatteryGuard(_deviceService, _settingsManager, _licenseService);
                 _btBatteryGuard.LowBatteryDetected += (_, ev) => Dispatcher.BeginInvoke(() =>
@@ -707,10 +771,9 @@ namespace QuickAudioSwitcher
 
                 // 5.3 Khởi tạo Smart Real-Time Audio Ducking Engine (Milestone 3)
                 _smartDuckingEngine = new SmartDuckingEngine(_sessionService, _settingsManager, licenseService: _licenseService, microphoneWatcher: _microphoneWatcher);
-                // Runs only while Smart Ducking is switched on (and Pro): a running engine polls 40x/s and keeps the
-                // peak meters going, which must not cost CPU for users who never enabled it.
-                _duckingLifecycle = new DuckingLifecycle(_smartDuckingEngine, _settingsManager, _licenseService);
-                _duckingLifecycle.Start();
+                // Reconcile Meeting Mode vs legacy CallAutopilot & unconditional SmartDucking polling so they never fight or waste CPU.
+                ReconcileCallAutomationServices();
+                _licenseService.LicenseChanged += (_, _) => ReconcileCallAutomationServices();
 
                 // 6. Khởi tạo Input Hook & Phím tắt
                 _inputHook = new InputHookService(
@@ -726,6 +789,7 @@ namespace QuickAudioSwitcher
                     _inputHook?.MouseHook.ApplySettings(current.Hotkeys.FocusedAppVolumeScroll);
                     _inputHook?.HotkeyService.Rebind(current.Hotkeys, current.Profiles, current.AudioScenes, current.SoundboardPads);
                     _pttService?.UpdateSettings(current.Hotkeys.PushToTalk);
+                    ReconcileCallAutomationServices();
                 }, quietPeriodMs: 300, maxLatencyMs: 600);
                 _settingsManager.SettingsChanged += (_, _) => _settingsRebindDebouncer?.Trigger();
 
@@ -2010,6 +2074,10 @@ namespace QuickAudioSwitcher
             try { _publicSafeMode?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
             _publicSafeMode = null;
             _presentationPrivacy = null;
+            try { _meetingMode?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            _meetingMode = null;
+            try { _callDetector?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            _callDetector = null;
             try { _callAutopilot?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
             _callAutopilot = null;
             try { _btBatteryGuard?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
@@ -2241,6 +2309,67 @@ namespace QuickAudioSwitcher
             catch (Exception ex)
             {
                 DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
+        }
+
+        private bool IsMeetingModeManagingCalls()
+        {
+            var mm = _settingsManager?.CurrentSettings.MeetingMode;
+            return mm != null && mm.Enabled && ProFeatureGating.HasAccess(_licenseService, ProFeature.CallAutoDucking);
+        }
+
+        private void ReconcileCallAutomationServices()
+        {
+            lock (_callAutomationSync)
+            {
+                if (_settingsManager == null) return;
+
+                if (IsMeetingModeManagingCalls())
+                {
+                    // Stop & dispose legacy standalone CallAutopilot and unconditional SmartDucking polling
+                    // so MeetingModeService is the single owner (zero fights, 0% idle peak polling).
+                    if (_callAutopilot != null)
+                    {
+                        try { _callAutopilot.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                        _callAutopilot = null;
+                    }
+                    if (_duckingLifecycle != null)
+                    {
+                        try { _duckingLifecycle.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                        _duckingLifecycle = null;
+                    }
+                    try { _smartDuckingEngine?.Stop(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+
+                    _callDetector?.Start();
+                    _meetingMode?.Start();
+                }
+                else
+                {
+                    try { _meetingMode?.Stop(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                    try { _callDetector?.Stop(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+
+                    if (_callAutopilot == null && _microphoneWatcher != null)
+                    {
+                        _callAutopilot = new CallAutopilotService(
+                            micWatcher: _microphoneWatcher,
+                            settingsManager: _settingsManager,
+                            isMediaPlaying: () => _nowPlaying?.Current?.IsPlaying == true,
+                            pauseMediaAsync: () => _nowPlaying?.PauseAllAsync() ?? Task.CompletedTask,
+                            resumeMediaAsync: () => _nowPlaying != null && _nowPlaying.Current?.IsPlaying != true
+                                ? _nowPlaying.TogglePlayPauseAsync()
+                                : Task.CompletedTask,
+                            licenseService: _licenseService,
+                            ledger: _sessionLedger);
+                        _callAutopilot.PausedForCall += (_, _) => Dispatcher.BeginInvoke(() =>
+                            _osdService.ShowInfo(Loc.Get("Island_CallAutopilotPaused"), Wpf.Ui.Controls.SymbolRegular.Pause24));
+                    }
+
+                    if (_duckingLifecycle == null && _smartDuckingEngine != null)
+                    {
+                        _duckingLifecycle = new DuckingLifecycle(_smartDuckingEngine, _settingsManager, _licenseService);
+                        _duckingLifecycle.Start();
+                    }
+                }
             }
         }
 

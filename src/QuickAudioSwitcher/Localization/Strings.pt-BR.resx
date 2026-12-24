@@ -1773,4 +1773,103 @@ Both are on by default. Keep them on?</value></data>
   <data name="Paywall_PortableUpgradeBtn" xml:space="preserve">
     <value>Obter Pro na Microsoft Store</value>
   </data>
+  <data name="MeetingMode_UnknownApp" xml:space="preserve">
+    <value>Chamada</value>
+  </data>
+  <data name="MeetingMode_ToastTitleFormat" xml:space="preserve">
+    <value>Modo Reunião: {0}</value>
+  </data>
+  <data name="MeetingMode_ToastPaused" xml:space="preserve">
+    <value>Mídia pausada para a reunião</value>
+  </data>
+  <data name="MeetingMode_ToastDuckedFormat" xml:space="preserve">
+    <value>Outros áudios reduzidos para {0}%</value>
+  </data>
+  <data name="MeetingMode_ToastMuted" xml:space="preserve">
+    <value>Outras mídias silenciadas na reunião</value>
+  </data>
+  <data name="MeetingMode_ToastActive" xml:space="preserve">
+    <value>Perfil de reunião ativo</value>
+  </data>
+  <data name="MeetingMode_IgnoreThisCall" xml:space="preserve">
+    <value>Ignorar esta chamada</value>
+  </data>
+  <data name="Settings_MeetingModeSection" xml:space="preserve">
+    <value>Modo Reunião</value>
+  </data>
+  <data name="Settings_MeetingModeTitle" xml:space="preserve">
+    <value>Ativar Modo Reunião</value>
+  </data>
+  <data name="Settings_MeetingModeText" xml:space="preserve">
+    <value>Detecta chamadas em todos os microfones e abas de reunião do navegador (mesmo apenas ouvindo) e ajusta música, perfil, trava de mic e som ambiente.</value>
+  </data>
+  <data name="Settings_MeetingMediaActionTitle" xml:space="preserve">
+    <value>Durante uma reunião</value>
+  </data>
+  <data name="Settings_MeetingMediaActionText" xml:space="preserve">
+    <value>Escolha uma ação unificada para que pausa e redução nunca entrem em conflito.</value>
+  </data>
+  <data name="Settings_MeetingActionPause" xml:space="preserve">
+    <value>Pausar música</value>
+  </data>
+  <data name="Settings_MeetingActionDuck" xml:space="preserve">
+    <value>Reduzir outros áudios</value>
+  </data>
+  <data name="Settings_MeetingActionMute" xml:space="preserve">
+    <value>Silenciar mídia</value>
+  </data>
+  <data name="Settings_MeetingDuckPercentTitle" xml:space="preserve">
+    <value>Volume alvo da redução</value>
+  </data>
+  <data name="Settings_MeetingDuckPercentText" xml:space="preserve">
+    <value>Nível de volume para outros apps durante uma reunião ativa.</value>
+  </data>
+  <data name="Settings_MeetingAutoResumeTitle" xml:space="preserve">
+    <value>Retomar apenas a música pausada</value>
+  </data>
+  <data name="Settings_MeetingAutoResumeText" xml:space="preserve">
+    <value>Retoma somente as sessões pausadas pelo Modo Reunião e evita retomar se o fone desconectar.</value>
+  </data>
+  <data name="Settings_MeetingSwitchProfileTitle" xml:space="preserve">
+    <value>Mudar para Perfil de Reunião</value>
+  </data>
+  <data name="Settings_MeetingSwitchProfileText" xml:space="preserve">
+    <value>Aplica um perfil de áudio dedicado nas chamadas e restaura o anterior ao terminar.</value>
+  </data>
+  <data name="Settings_MeetingProfilePlaceholder" xml:space="preserve">
+    <value>Selecionar perfil...</value>
+  </data>
+  <data name="Settings_MeetingAutoLockMicTitle" xml:space="preserve">
+    <value>Travar nível do mic na reunião</value>
+  </data>
+  <data name="Settings_MeetingAutoLockMicText" xml:space="preserve">
+    <value>Trava temporariamente o volume do microfone para impedir que apps alterem o ganho.</value>
+  </data>
+  <data name="Settings_MeetingPauseSoundscapeTitle" xml:space="preserve">
+    <value>Pausar som ambiente de foco</value>
+  </data>
+  <data name="Settings_MeetingPauseSoundscapeText" xml:space="preserve">
+    <value>Reduz automaticamente sons ambientes de foco quando a reunião começar.</value>
+  </data>
+  <data name="Settings_MeetingIncludeGameVoiceTitle" xml:space="preserve">
+    <value>Incluir chat de voz de jogos</value>
+  </data>
+  <data name="Settings_MeetingIncludeGameVoiceText" xml:space="preserve">
+    <value>Também ativar o Modo Reunião para voz dentro de jogos (desativado por padrão).</value>
+  </data>
+  <data name="Settings_MeetingCustomAppsTitle" xml:space="preserve">
+    <value>Apps de chamada personalizados</value>
+  </data>
+  <data name="Settings_MeetingCustomAppsText" xml:space="preserve">
+    <value>Nomes de processo separados por vírgula (ex.: zalo, telegram).</value>
+  </data>
+  <data name="Settings_MeetingIgnoreListTitle" xml:space="preserve">
+    <value>Processos ignorados</value>
+  </data>
+  <data name="Settings_MeetingIgnoreListText" xml:space="preserve">
+    <value>Apps separados por vírgula que nunca ativam o Modo Reunião (ex.: obs64, audacity, nvidia broadcast).</value>
+  </data>
+  <data name="Settings_ChatMixAppsSection" xml:space="preserve">
+    <value>Mix Jogo / Chat</value>
+  </data>
 </root>

@@ -106,6 +106,7 @@ namespace QuickAudioSwitcher.ViewModels
         public HotkeysTabViewModel HotkeysTab { get; }
         public DevicesTabViewModel DevicesTab { get; }
         public ProExtrasViewModel ProExtras { get; }
+        public MeetingModeSettingsViewModel MeetingMode { get; }
         public ProfilesAndRulesTabViewModel ProfilesAndRulesTab { get; }
 
         // Commands
@@ -265,7 +266,9 @@ namespace QuickAudioSwitcher.ViewModels
             }
             DevicesTab = new DevicesTabViewModel(_settings, _deviceService, OnSettingsChangedDebounced);
             ProExtras = new ProExtrasViewModel(_settings, OnSettingsChangedDebounced);
+            MeetingMode = new MeetingModeSettingsViewModel(_settings, _profileManager, OnSettingsChangedDebounced);
             ProfilesAndRulesTab = new ProfilesAndRulesTabViewModel(_settings, _profileManager, _ruleEngine, _deviceService, OnSettingsChangedDebounced, ShowStatus);
+            ProfilesAndRulesTab.Profiles.CollectionChanged += (_, _) => MeetingMode.RefreshProfiles();
 
             // Keep consolidated Settings toggles in sync across legacy model fields (zero serialization breakage).
             SoundLabTab.PropertyChanged += (_, args) =>
@@ -446,6 +449,7 @@ namespace QuickAudioSwitcher.ViewModels
             HotkeysTab.RefreshFromModel(_settings);
             DevicesTab.RefreshDevices();
             ProExtras.Refresh();
+            MeetingMode.Refresh();
             HotkeysTab.RefreshProfileHotkeys();
             ProfilesAndRulesTab.RefreshProfiles();
             ProfilesAndRulesTab.RefreshRules();

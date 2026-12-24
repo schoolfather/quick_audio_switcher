@@ -1922,55 +1922,15 @@
                                 </Border>
                             </StackPanel>
 
-                            <!-- Game / Chat Mix & Auto-Ducking (Pro) -->
+                            <!-- Game / Chat Mix Voice Apps (Pro) -->
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{loc:Tr Settings_ChatMixDuckingSection}" Style="{StaticResource MacGroupHeader}"/>
+                                <TextBlock Text="{loc:Tr Settings_ChatMixAppsSection}" Style="{StaticResource MacGroupHeader}"/>
                                 <Border Style="{StaticResource ProBadge}" Margin="8,14,0,4">
                                     <TextBlock Text="{loc:Tr Settings_ProBadge}" FontSize="10" FontWeight="Bold" Foreground="#FFFFFFFF"/>
                                 </Border>
                             </StackPanel>
                             <Border Style="{StaticResource MacGroupedInsetContainerStyle}">
                                 <StackPanel>
-                                    <!-- Smart Ducking -->
-                                    <Grid Style="{StaticResource MacInsetRow}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <ui:SymbolIcon Grid.Column="0" Symbol="Speaker124" Style="{StaticResource MacRowIcon}"/>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{loc:Tr Settings_SmartDuckingTitle}" Style="{StaticResource RowTitle}"/>
-                                            <TextBlock Text="{loc:Tr Settings_SmartDuckingText}" Style="{StaticResource RowText}"/>
-                                        </StackPanel>
-                                        <ui:ToggleSwitch Grid.Column="2" x:Name="ChkSmartDucking" Style="{StaticResource MacToggleSwitchStyle}"
-                                                         IsChecked="{Binding ProExtras.SmartDuckingEnabled, Mode=TwoWay}"
-                                                         AutomationProperties.Name="{loc:Tr Settings_SmartDuckingTitle}"/>
-                                    </Grid>
-                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
-
-                                    <!-- Smart Ducking Level -->
-                                    <Grid Style="{StaticResource MacInsetRow}" IsEnabled="{Binding ProExtras.SmartDuckingEnabled}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <ui:SymbolIcon Grid.Column="0" Symbol="Speaker024" Style="{StaticResource MacRowIcon}"/>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{loc:Tr Settings_SmartDuckingLevelTitle}" Style="{StaticResource RowTitle}"/>
-                                            <TextBlock Text="{loc:Tr Settings_SmartDuckingLevelText}" Style="{StaticResource RowText}"/>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Slider x:Name="SliderDuckingLevel" Style="{StaticResource LiquidLensSliderStyle}" Width="180" Minimum="5" Maximum="80" SmallChange="5" LargeChange="10"
-                                                    IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center"
-                                                    Value="{Binding ProExtras.SmartDuckingVolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                    AutomationProperties.Name="{loc:Tr Settings_SmartDuckingLevelTitle}"/>
-                                            <TextBlock Text="{Binding ProExtras.SmartDuckingVolumeText}" Style="{StaticResource ValueBadge}"/>
-                                        </StackPanel>
-                                    </Grid>
-                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
-
                                     <!-- ChatMix Voice Apps -->
                                     <Grid Style="{StaticResource MacInsetRow}">
                                         <Grid.ColumnDefinitions>
@@ -2120,15 +2080,16 @@
                             <TextBlock Text="{loc:Tr Settings_NavAutomation}" Style="{StaticResource PageTitle}"/>
                             <TextBlock Text="{loc:Tr Settings_AutomationSubtitle}" Style="{StaticResource PageSubtitle}"/>
 
-                            <!-- Call Autopilot & Game Mode -->
+                            <!-- Unified Meeting Mode (Pro) -->
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{loc:Tr Settings_CallGameSection}" Style="{StaticResource MacGroupHeader}" Margin="6,4,0,6"/>
+                                <TextBlock Text="{loc:Tr Settings_MeetingModeSection}" Style="{StaticResource MacGroupHeader}" Margin="6,4,0,6"/>
                                 <Border Style="{StaticResource ProBadge}" Margin="8,2,0,4">
                                     <TextBlock Text="{loc:Tr Settings_ProBadge}" FontSize="10" FontWeight="Bold" Foreground="#FFFFFFFF"/>
                                 </Border>
                             </StackPanel>
-                            <Border Style="{StaticResource MacGroupedInsetContainerStyle}">
+                            <Border x:Name="CardMeetingMode" Style="{StaticResource MacGroupedInsetContainerStyle}">
                                 <StackPanel>
+                                    <!-- Master Toggle -->
                                     <Grid Style="{StaticResource MacInsetRow}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
@@ -2137,46 +2098,206 @@
                                         </Grid.ColumnDefinitions>
                                         <ui:SymbolIcon Grid.Column="0" Symbol="Call24" Style="{StaticResource MacRowIcon}"/>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{loc:Tr Settings_CallAutopilotTitle}" Style="{StaticResource RowTitle}"/>
-                                            <TextBlock Text="{loc:Tr Settings_CallAutopilotText}" Style="{StaticResource RowText}"/>
+                                            <TextBlock Text="{loc:Tr Settings_MeetingModeTitle}" Style="{StaticResource RowTitle}"/>
+                                            <TextBlock Text="{loc:Tr Settings_MeetingModeText}" Style="{StaticResource RowText}"/>
                                         </StackPanel>
-                                        <ui:ToggleSwitch Grid.Column="2" x:Name="ChkCallAutopilot" Style="{StaticResource MacToggleSwitchStyle}"
-                                                         IsChecked="{Binding ProExtras.AutoPauseMusicOnCall, Mode=TwoWay}"
-                                                         AutomationProperties.Name="{loc:Tr Settings_CallAutopilotTitle}"/>
+                                        <ui:ToggleSwitch Grid.Column="2" x:Name="ChkMeetingMode" Style="{StaticResource MacToggleSwitchStyle}"
+                                                         IsChecked="{Binding MeetingMode.Enabled, Mode=TwoWay}"
+                                                         AutomationProperties.Name="{loc:Tr Settings_MeetingModeTitle}"/>
                                     </Grid>
-                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
-                                    <Grid Style="{StaticResource MacInsetRow}" IsEnabled="{Binding ProExtras.AutoPauseMusicOnCall}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <ui:SymbolIcon Grid.Column="0" Symbol="Play24" Style="{StaticResource MacRowIcon}"/>
-                                        <TextBlock Grid.Column="1" Text="{loc:Tr Settings_CallAutopilotResumeTitle}" Style="{StaticResource RowTitle}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                        <ui:ToggleSwitch Grid.Column="2" x:Name="ChkCallAutopilotResume" Style="{StaticResource MacToggleSwitchStyle}"
-                                                         IsChecked="{Binding ProExtras.AutoResumeMusicAfterCall, Mode=TwoWay}"
-                                                         AutomationProperties.Name="{loc:Tr Settings_CallAutopilotResumeTitle}"/>
-                                    </Grid>
-                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
-                                    <Grid Style="{StaticResource MacInsetRow}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <ui:SymbolIcon Grid.Column="0" Symbol="Speaker124" Style="{StaticResource MacRowIcon}"/>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{loc:Tr Settings_CallDuckingTargetTitle}" Style="{StaticResource RowTitle}"/>
-                                            <TextBlock Text="{loc:Tr Settings_CallDuckingTargetText}" Style="{StaticResource RowText}"/>
+
+                                    <StackPanel IsEnabled="{Binding MeetingMode.Enabled}">
+                                        <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                        <!-- Media Action Selector -->
+                                        <Grid Style="{StaticResource MacInsetRow}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ui:SymbolIcon Grid.Column="0" Symbol="MusicNote224" Style="{StaticResource MacRowIcon}"/>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <TextBlock Text="{loc:Tr Settings_MeetingMediaActionTitle}" Style="{StaticResource RowTitle}"/>
+                                                <TextBlock Text="{loc:Tr Settings_MeetingMediaActionText}" Style="{StaticResource RowText}"/>
+                                            </StackPanel>
+                                            <ComboBox Grid.Column="2" x:Name="CmbMeetingMediaAction" MinWidth="200" VerticalAlignment="Center"
+                                                      SelectedIndex="{Binding MeetingMode.SelectedMediaActionIndex, Mode=TwoWay}"
+                                                      AutomationProperties.Name="{loc:Tr Settings_MeetingMediaActionTitle}">
+                                                <ComboBoxItem Content="{loc:Tr Settings_MeetingActionPause}"/>
+                                                <ComboBoxItem Content="{loc:Tr Settings_MeetingActionDuck}"/>
+                                                <ComboBoxItem Content="{loc:Tr Settings_MeetingActionMute}"/>
+                                            </ComboBox>
+                                        </Grid>
+
+                                        <!-- Duck Target % Slider (visible only when DuckToPercent selected) -->
+                                        <StackPanel Visibility="{Binding MeetingMode.IsDuckActionSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <Border Style="{StaticResource MacInsetDividerStyle}"/>
+                                            <Grid Style="{StaticResource MacInsetRow}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <ui:SymbolIcon Grid.Column="0" Symbol="Speaker124" Style="{StaticResource MacRowIcon}"/>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                    <TextBlock Text="{loc:Tr Settings_MeetingDuckPercentTitle}" Style="{StaticResource RowTitle}"/>
+                                                    <TextBlock Text="{loc:Tr Settings_MeetingDuckPercentText}" Style="{StaticResource RowText}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Slider x:Name="SliderMeetingDuckPercent" Style="{StaticResource LiquidLensSliderStyle}" Width="180" Minimum="5" Maximum="80" SmallChange="5" LargeChange="10"
+                                                            IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center"
+                                                            Value="{Binding MeetingMode.DuckTargetPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                            AutomationProperties.Name="{loc:Tr Settings_MeetingDuckPercentTitle}"/>
+                                                    <TextBlock Text="{Binding MeetingMode.DuckTargetText}" Style="{StaticResource ValueBadge}"/>
+                                                </StackPanel>
+                                            </Grid>
                                         </StackPanel>
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Slider x:Name="SliderCallDuckingTarget" Style="{StaticResource LiquidLensSliderStyle}" Width="180" Minimum="5" Maximum="80" SmallChange="5" LargeChange="10"
-                                                    IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center"
-                                                    Value="{Binding SoundLabTab.CallDuckingTargetPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                    AutomationProperties.Name="{loc:Tr Settings_CallDuckingTargetTitle}"/>
-                                            <TextBlock Text="{Binding SoundLabTab.CallDuckingTargetText}" Style="{StaticResource ValueBadge}"/>
-                                        </StackPanel>
-                                    </Grid>
+
+                                        <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                        <!-- Auto-resume Exact Paused Sessions -->
+                                        <Grid Style="{StaticResource MacInsetRow}" IsEnabled="{Binding MeetingMode.CanConfigureAutoResume}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ui:SymbolIcon Grid.Column="0" Symbol="Play24" Style="{StaticResource MacRowIcon}"/>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <TextBlock Text="{loc:Tr Settings_MeetingAutoResumeTitle}" Style="{StaticResource RowTitle}"/>
+                                                <TextBlock Text="{loc:Tr Settings_MeetingAutoResumeText}" Style="{StaticResource RowText}"/>
+                                            </StackPanel>
+                                            <ui:ToggleSwitch Grid.Column="2" x:Name="ChkMeetingAutoResume" Style="{StaticResource MacToggleSwitchStyle}"
+                                                             IsChecked="{Binding MeetingMode.AutoResumeAfterCall, Mode=TwoWay}"
+                                                             AutomationProperties.Name="{loc:Tr Settings_MeetingAutoResumeTitle}"/>
+                                        </Grid>
+
+                                        <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                        <!-- Sub-toggle 1: Switch to Meeting Profile + Dropdown -->
+                                        <Grid Style="{StaticResource MacInsetRow}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ui:SymbolIcon Grid.Column="0" Symbol="PeopleTeam24" Style="{StaticResource MacRowIcon}"/>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <TextBlock Text="{loc:Tr Settings_MeetingSwitchProfileTitle}" Style="{StaticResource RowTitle}"/>
+                                                <TextBlock Text="{loc:Tr Settings_MeetingSwitchProfileText}" Style="{StaticResource RowText}"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <ComboBox x:Name="CmbMeetingProfile" MinWidth="170" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                          IsEnabled="{Binding MeetingMode.SwitchToMeetingProfile}"
+                                                          ItemsSource="{Binding MeetingMode.AvailableProfiles}"
+                                                          DisplayMemberPath="Name"
+                                                          SelectedValuePath="Id"
+                                                          SelectedValue="{Binding MeetingMode.MeetingProfileId, Mode=TwoWay}"
+                                                          AutomationProperties.Name="{loc:Tr Settings_MeetingProfilePlaceholder}"/>
+                                                <ui:ToggleSwitch x:Name="ChkMeetingSwitchProfile" Style="{StaticResource MacToggleSwitchStyle}"
+                                                                 IsChecked="{Binding MeetingMode.SwitchToMeetingProfile, Mode=TwoWay}"
+                                                                 AutomationProperties.Name="{loc:Tr Settings_MeetingSwitchProfileTitle}"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                        <!-- Sub-toggle 2: Auto Mic Lock during calls -->
+                                        <Grid Style="{StaticResource MacInsetRow}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ui:SymbolIcon Grid.Column="0" Symbol="Mic24" Style="{StaticResource MacRowIcon}"/>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <TextBlock Text="{loc:Tr Settings_MeetingAutoLockMicTitle}" Style="{StaticResource RowTitle}"/>
+                                                <TextBlock Text="{loc:Tr Settings_MeetingAutoLockMicText}" Style="{StaticResource RowText}"/>
+                                            </StackPanel>
+                                            <ui:ToggleSwitch Grid.Column="2" x:Name="ChkMeetingAutoLockMic" Style="{StaticResource MacToggleSwitchStyle}"
+                                                             IsChecked="{Binding MeetingMode.AutoLockMicLevel, Mode=TwoWay}"
+                                                             AutomationProperties.Name="{loc:Tr Settings_MeetingAutoLockMicTitle}"/>
+                                        </Grid>
+
+                                        <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                        <!-- Sub-toggle 3: Pause Focus Soundscape -->
+                                        <Grid Style="{StaticResource MacInsetRow}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ui:SymbolIcon Grid.Column="0" Symbol="Pause24" Style="{StaticResource MacRowIcon}"/>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <TextBlock Text="{loc:Tr Settings_MeetingPauseSoundscapeTitle}" Style="{StaticResource RowTitle}"/>
+                                                <TextBlock Text="{loc:Tr Settings_MeetingPauseSoundscapeText}" Style="{StaticResource RowText}"/>
+                                            </StackPanel>
+                                            <ui:ToggleSwitch Grid.Column="2" x:Name="ChkMeetingPauseSoundscape" Style="{StaticResource MacToggleSwitchStyle}"
+                                                             IsChecked="{Binding MeetingMode.PauseFocusSoundscape, Mode=TwoWay}"
+                                                             AutomationProperties.Name="{loc:Tr Settings_MeetingPauseSoundscapeTitle}"/>
+                                        </Grid>
+
+                                        <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                        <!-- Include Game Voice Chat -->
+                                        <Grid Style="{StaticResource MacInsetRow}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ui:SymbolIcon Grid.Column="0" Symbol="Games24" Style="{StaticResource MacRowIcon}"/>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <TextBlock Text="{loc:Tr Settings_MeetingIncludeGameVoiceTitle}" Style="{StaticResource RowTitle}"/>
+                                                <TextBlock Text="{loc:Tr Settings_MeetingIncludeGameVoiceText}" Style="{StaticResource RowText}"/>
+                                            </StackPanel>
+                                            <ui:ToggleSwitch Grid.Column="2" x:Name="ChkMeetingIncludeGameVoice" Style="{StaticResource MacToggleSwitchStyle}"
+                                                             IsChecked="{Binding MeetingMode.IncludeGameVoiceChat, Mode=TwoWay}"
+                                                             AutomationProperties.Name="{loc:Tr Settings_MeetingIncludeGameVoiceTitle}"/>
+                                        </Grid>
+
+                                        <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                        <!-- Custom Call Apps -->
+                                        <Grid Style="{StaticResource MacInsetRow}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ui:SymbolIcon Grid.Column="0" Symbol="Apps24" Style="{StaticResource MacRowIcon}"/>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <TextBlock Text="{loc:Tr Settings_MeetingCustomAppsTitle}" Style="{StaticResource RowTitle}"/>
+                                                <TextBlock Text="{loc:Tr Settings_MeetingCustomAppsText}" Style="{StaticResource RowText}"/>
+                                            </StackPanel>
+                                            <ui:TextBox Grid.Column="2" x:Name="TxtMeetingCustomApps" MinWidth="260" MaxWidth="340"
+                                                        Text="{Binding MeetingMode.CustomCallAppsCsv, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                                        AutomationProperties.Name="{loc:Tr Settings_MeetingCustomAppsTitle}"/>
+                                        </Grid>
+
+                                        <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                        <!-- Ignored Processes -->
+                                        <Grid Style="{StaticResource MacInsetRow}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ui:SymbolIcon Grid.Column="0" Symbol="Prohibited24" Style="{StaticResource MacRowIcon}"/>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <TextBlock Text="{loc:Tr Settings_MeetingIgnoreListTitle}" Style="{StaticResource RowTitle}"/>
+                                                <TextBlock Text="{loc:Tr Settings_MeetingIgnoreListText}" Style="{StaticResource RowText}"/>
+                                            </StackPanel>
+                                            <ui:TextBox Grid.Column="2" x:Name="TxtMeetingIgnoredProcesses" MinWidth="260" MaxWidth="340"
+                                                        Text="{Binding MeetingMode.IgnoredProcessesCsv, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                                        AutomationProperties.Name="{loc:Tr Settings_MeetingIgnoreListTitle}"/>
+                                        </Grid>
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
 

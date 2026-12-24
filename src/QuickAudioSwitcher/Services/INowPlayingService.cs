@@ -84,5 +84,18 @@ namespace QuickAudioSwitcher.Services
 
         /// <summary>Pauses every playing session (used when the output device disappears).</summary>
         Task PauseAllAsync();
+
+        /// <summary>
+        /// Pauses every currently playing session and returns the exact session identifiers
+        /// that were paused so callers (e.g. Meeting Mode) can resume only those sessions.
+        /// </summary>
+        Task<IReadOnlyList<string>> PauseAndCapturePlayingSessionsAsync() =>
+            Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+
+        /// <summary>
+        /// Resumes only the specific sessions identified by <paramref name="sessionIds"/>
+        /// returned from <see cref="PauseAndCapturePlayingSessionsAsync"/>.
+        /// </summary>
+        Task ResumeCapturedSessionsAsync(IReadOnlyList<string> sessionIds) => Task.CompletedTask;
     }
 }
