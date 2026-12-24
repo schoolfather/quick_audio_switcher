@@ -42,8 +42,7 @@ public class MicrophoneWatcher : IMicrophoneWatcher
     private bool _disposed;
     private int _refreshQueued;
 
-    private string? _cachedCaptureId;
-    private IAudioSessionManager2? _cachedSessionManager;
+    private readonly Dictionary<string, IAudioSessionManager2> _cachedSessionManagers = new(StringComparer.Ordinal);
     private readonly List<IAudioSessionControl> _trackedSessions = [];
 
     private RegistryKey? _consentRegKey;
@@ -365,25 +364,32 @@ public class MicrophoneWatcher : IMicrophoneWatcher
             try { session.UnregisterAudioSessionNotification(_sessionCallback); }
             catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
 
-            try { Marshal.ReleaseComObject(session); }
-            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            SafeReleaseComObject(session);
         }
         _trackedSessions.Clear();
     }
 
     private void ReleaseCachedSessionManagerLocked()
     {
-        var mgr = _cachedSessionManager;
-        _cachedSessionManager = null;
-        _cachedCaptureId = null;
-        if (mgr != null)
+        foreach (var mgr in _cachedSessionManagers.Values)
         {
             try { mgr.UnregisterSessionNotification(_sessionCallback); }
             catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
 
-            try { Marshal.ReleaseComObject(mgr); }
-            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            SafeReleaseComObject(mgr);
         }
+        _cachedSessionManagers.Clear();
+    }
+
+    private static void SafeReleaseComObject(object? obj)
+    {
+        if (obj == null) return;
+        try
+        {
+            if (Marshal.IsComObject(obj))
+                Marshal.ReleaseComObject(obj);
+        }
+        catch { }
     }
 
     /// <summary>
@@ -475,6 +481,72 @@ public class MicrophoneWatcher : IMicrophoneWatcher
         return activeApps;
     }
 
+    private List<IMMDevice> EnumerateActiveCaptureEndpoints(IMMDeviceEnumerator enumerator)
+    {
+        var devices = new List<IMMDevice>();
+        int hr = enumerator.EnumAudioEndpoints(EDataFlow.eCapture, DeviceState.Active, out var collection);
+        if (AudioHResults.IsSuccess(hr) && collection != null)
+        {
+            try
+            {
+                hr = collection.GetCount(out uint count);
+                if (AudioHResults.IsSuccess(hr))
+                {
+                    for (uint i = 0; i < count; i++)
+                    {
+                        hr = collection.Item(i, out var dev);
+                        if (AudioHResults.IsSuccess(hr) && dev != null)
+                        {
+                            devices.Add(dev);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                SafeReleaseComObject(collection);
+            }
+        }
+
+        // Fallback to default endpoint if EnumAudioEndpoints is unsupported or returned none
+        if (devices.Count == 0)
+        {
+            hr = enumerator.GetDefaultAudioEndpoint(EDataFlow.eCapture, ERole.eCommunications, out var fallbackDev);
+            if (!AudioHResults.IsSuccess(hr) || fallbackDev == null)
+            {
+                hr = enumerator.GetDefaultAudioEndpoint(EDataFlow.eCapture, ERole.eConsole, out fallbackDev);
+            }
+            if (AudioHResults.IsSuccess(hr) && fallbackDev != null)
+            {
+                devices.Add(fallbackDev);
+            }
+        }
+
+        return devices;
+    }
+
+    private static string? TryExtractActiveProcessName(IAudioSessionControl sessionControl)
+    {
+        if (sessionControl is not IAudioSessionControl2 ctrl2)
+            return null;
+
+        if (ctrl2.IsSystemSoundsSession() == AudioHResults.S_OK)
+            return null;
+
+        ctrl2.GetProcessId(out uint pid);
+        if (pid == 0)
+            return null;
+
+        string? procName = ResolveProcessNameSafe((int)pid);
+        if (string.IsNullOrEmpty(procName) ||
+            string.Equals(procName, "QuickAudioSwitcher.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return procName;
+    }
+
     private List<string> EnumerateAndSubscribeWasapiCaptureSessions(bool rebindManager)
     {
         var results = new List<string>();
@@ -485,104 +557,128 @@ public class MicrophoneWatcher : IMicrophoneWatcher
         {
             if (_disposed) return results;
 
-            int hr = enumerator.GetDefaultAudioEndpoint(EDataFlow.eCapture, ERole.eCommunications, out var captureDev);
-            if (!AudioHResults.IsSuccess(hr) || captureDev == null)
+            var captureDevices = EnumerateActiveCaptureEndpoints(enumerator);
+            if (captureDevices.Count == 0)
             {
-                hr = enumerator.GetDefaultAudioEndpoint(EDataFlow.eCapture, ERole.eConsole, out captureDev);
-                if (!AudioHResults.IsSuccess(hr) || captureDev == null)
-                {
-                    ReleaseTrackedSessionsLocked();
-                    ReleaseCachedSessionManagerLocked();
-                    return results;
-                }
+                ReleaseTrackedSessionsLocked();
+                ReleaseCachedSessionManagerLocked();
+                return results;
             }
 
             try
             {
-                captureDev.GetId(out string captureId);
-                if (rebindManager || _cachedSessionManager == null || !string.Equals(_cachedCaptureId, captureId, StringComparison.Ordinal))
-                {
-                    ReleaseTrackedSessionsLocked();
-                    ReleaseCachedSessionManagerLocked();
-
-                    Guid iid = typeof(IAudioSessionManager2).GUID;
-                    hr = captureDev.Activate(ref iid, ClsCtx.CLSCTX_ALL, IntPtr.Zero, out object sessionMgrObj);
-                    if (AudioHResults.IsSuccess(hr) && sessionMgrObj is IAudioSessionManager2 activated)
-                    {
-                        int regHr = activated.RegisterSessionNotification(_sessionCallback);
-                        if (!AudioHResults.IsSuccess(regHr))
-                        {
-                            DiagnosticLogger.Instance.LogWarning($"[MicrophoneWatcher] RegisterSessionNotification failed (hr=0x{regHr:X8})");
-                        }
-                        _cachedSessionManager = activated;
-                        _cachedCaptureId = captureId;
-                    }
-                }
-
-                if (_cachedSessionManager == null) return results;
-
+                var activeIds = new HashSet<string>(StringComparer.Ordinal);
                 ReleaseTrackedSessionsLocked();
 
-                hr = _cachedSessionManager.GetSessionEnumerator(out var sessionEnum);
-                if (AudioHResults.IsSuccess(hr) && sessionEnum != null)
+                if (rebindManager)
                 {
+                    ReleaseCachedSessionManagerLocked();
+                }
+
+                Guid iid = typeof(IAudioSessionManager2).GUID;
+
+                foreach (var captureDev in captureDevices)
+                {
+                    string captureId = string.Empty;
                     try
                     {
-                        hr = sessionEnum.GetCount(out int count);
-                        if (AudioHResults.IsSuccess(hr))
+                        captureDev.GetId(out captureId);
+                    }
+                    catch { }
+                    if (string.IsNullOrEmpty(captureId))
+                        continue;
+
+                    activeIds.Add(captureId);
+
+                    if (!_cachedSessionManagers.TryGetValue(captureId, out var sessionMgr) || sessionMgr == null)
+                    {
+                        int hr = captureDev.Activate(ref iid, ClsCtx.CLSCTX_ALL, IntPtr.Zero, out object sessionMgrObj);
+                        if (AudioHResults.IsSuccess(hr) && sessionMgrObj is IAudioSessionManager2 activated)
                         {
-                            for (int i = 0; i < count; i++)
+                            int regHr = activated.RegisterSessionNotification(_sessionCallback);
+                            if (!AudioHResults.IsSuccess(regHr))
                             {
-                                hr = sessionEnum.GetSession(i, out var sessionControl);
-                                if (!AudioHResults.IsSuccess(hr) || sessionControl == null) continue;
+                                DiagnosticLogger.Instance.LogWarning($"[MicrophoneWatcher] RegisterSessionNotification failed for '{captureId}' (hr=0x{regHr:X8})");
+                            }
+                            _cachedSessionManagers[captureId] = activated;
+                            sessionMgr = activated;
+                        }
+                    }
 
-                                bool kept = false;
-                                try
+                    if (sessionMgr == null) continue;
+
+                    int enumHr = sessionMgr.GetSessionEnumerator(out var sessionEnum);
+                    if (!AudioHResults.IsSuccess(enumHr) || sessionEnum == null) continue;
+
+                    try
+                    {
+                        enumHr = sessionEnum.GetCount(out int count);
+                        if (!AudioHResults.IsSuccess(enumHr)) continue;
+
+                        for (int i = 0; i < count; i++)
+                        {
+                            enumHr = sessionEnum.GetSession(i, out var sessionControl);
+                            if (!AudioHResults.IsSuccess(enumHr) || sessionControl == null) continue;
+
+                            bool kept = false;
+                            try
+                            {
+                                sessionControl.GetState(out AudioSessionState state);
+                                if (state != AudioSessionState.AudioSessionStateExpired)
                                 {
-                                    sessionControl.GetState(out AudioSessionState state);
-                                    if (state != AudioSessionState.AudioSessionStateExpired)
+                                    // Subscribe to session state changes on every active capture endpoint
+                                    if (_isRunning && AudioHResults.IsSuccess(sessionControl.RegisterAudioSessionNotification(_sessionCallback)))
                                     {
-                                        // Subscribe to session state changes so we wake instantly when a mic turns on/off.
-                                        if (_isRunning && AudioHResults.IsSuccess(sessionControl.RegisterAudioSessionNotification(_sessionCallback)))
-                                        {
-                                            _trackedSessions.Add(sessionControl);
-                                            kept = true;
-                                        }
-                                    }
-
-                                    if (state == AudioSessionState.AudioSessionStateActive && sessionControl is IAudioSessionControl2 ctrl2)
-                                    {
-                                        ctrl2.GetProcessId(out uint pid);
-                                        if (pid > 0)
-                                        {
-                                            string? procName = ResolveProcessNameSafe((int)pid);
-                                            if (!string.IsNullOrEmpty(procName) &&
-                                                !string.Equals(procName, "QuickAudioSwitcher.exe", StringComparison.OrdinalIgnoreCase))
-                                            {
-                                                results.Add(procName);
-                                            }
-                                        }
+                                        _trackedSessions.Add(sessionControl);
+                                        kept = true;
                                     }
                                 }
-                                finally
+
+                                if (state == AudioSessionState.AudioSessionStateActive)
                                 {
-                                    if (!kept)
+                                    string? procName = TryExtractActiveProcessName(sessionControl);
+                                    if (!string.IsNullOrEmpty(procName))
                                     {
-                                        try { Marshal.ReleaseComObject(sessionControl); } catch { }
+                                        results.Add(procName);
                                     }
+                                }
+                            }
+                            finally
+                            {
+                                if (!kept)
+                                {
+                                    SafeReleaseComObject(sessionControl);
                                 }
                             }
                         }
                     }
                     finally
                     {
-                        try { Marshal.ReleaseComObject(sessionEnum); } catch { }
+                        SafeReleaseComObject(sessionEnum);
+                    }
+                }
+
+                // Prune cached session managers for disconnected capture endpoints
+                if (!rebindManager && _cachedSessionManagers.Count > activeIds.Count)
+                {
+                    var staleIds = _cachedSessionManagers.Keys.Where(id => !activeIds.Contains(id)).ToList();
+                    foreach (var staleId in staleIds)
+                    {
+                        if (_cachedSessionManagers.Remove(staleId, out var staleMgr))
+                        {
+                            try { staleMgr.UnregisterSessionNotification(_sessionCallback); }
+                            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                            SafeReleaseComObject(staleMgr);
+                        }
                     }
                 }
             }
             finally
             {
-                try { Marshal.ReleaseComObject(captureDev); } catch { }
+                foreach (var dev in captureDevices)
+                {
+                    SafeReleaseComObject(dev);
+                }
             }
         }
 
@@ -595,77 +691,70 @@ public class MicrophoneWatcher : IMicrophoneWatcher
         var enumerator = EnsureEnumeratorOnMta();
         if (enumerator == null) return results;
 
-        int hr = enumerator.GetDefaultAudioEndpoint(EDataFlow.eCapture, ERole.eCommunications, out var captureDev);
-        if (!AudioHResults.IsSuccess(hr) || captureDev == null)
-        {
-            hr = enumerator.GetDefaultAudioEndpoint(EDataFlow.eCapture, ERole.eConsole, out captureDev);
-            if (!AudioHResults.IsSuccess(hr) || captureDev == null)
-                return results;
-        }
+        var captureDevices = EnumerateActiveCaptureEndpoints(enumerator);
+        if (captureDevices.Count == 0) return results;
 
+        Guid iid = typeof(IAudioSessionManager2).GUID;
         try
         {
-            Guid iid = typeof(IAudioSessionManager2).GUID;
-            hr = captureDev.Activate(ref iid, ClsCtx.CLSCTX_ALL, IntPtr.Zero, out object sessionMgrObj);
-            if (AudioHResults.IsSuccess(hr) && sessionMgrObj is IAudioSessionManager2 sessionMgr)
+            foreach (var captureDev in captureDevices)
             {
+                int hr = captureDev.Activate(ref iid, ClsCtx.CLSCTX_ALL, IntPtr.Zero, out object sessionMgrObj);
+                if (!AudioHResults.IsSuccess(hr) || sessionMgrObj is not IAudioSessionManager2 sessionMgr)
+                    continue;
+
                 try
                 {
                     hr = sessionMgr.GetSessionEnumerator(out var sessionEnum);
-                    if (AudioHResults.IsSuccess(hr) && sessionEnum != null)
-                    {
-                        try
-                        {
-                            hr = sessionEnum.GetCount(out int count);
-                            if (AudioHResults.IsSuccess(hr))
-                            {
-                                for (int i = 0; i < count; i++)
-                                {
-                                    hr = sessionEnum.GetSession(i, out var sessionControl);
-                                    if (!AudioHResults.IsSuccess(hr) || sessionControl == null) continue;
+                    if (!AudioHResults.IsSuccess(hr) || sessionEnum == null)
+                        continue;
 
-                                    try
+                    try
+                    {
+                        hr = sessionEnum.GetCount(out int count);
+                        if (!AudioHResults.IsSuccess(hr))
+                            continue;
+
+                        for (int i = 0; i < count; i++)
+                        {
+                            hr = sessionEnum.GetSession(i, out var sessionControl);
+                            if (!AudioHResults.IsSuccess(hr) || sessionControl == null) continue;
+
+                            try
+                            {
+                                sessionControl.GetState(out AudioSessionState state);
+                                if (state == AudioSessionState.AudioSessionStateActive)
+                                {
+                                    string? procName = TryExtractActiveProcessName(sessionControl);
+                                    if (!string.IsNullOrEmpty(procName))
                                     {
-                                        if (sessionControl is IAudioSessionControl2 ctrl2)
-                                        {
-                                            ctrl2.GetState(out AudioSessionState state);
-                                            if (state == AudioSessionState.AudioSessionStateActive)
-                                            {
-                                                ctrl2.GetProcessId(out uint pid);
-                                                if (pid > 0)
-                                                {
-                                                    string? procName = ResolveProcessNameSafe((int)pid);
-                                                    if (!string.IsNullOrEmpty(procName) &&
-                                                        !string.Equals(procName, "QuickAudioSwitcher.exe", StringComparison.OrdinalIgnoreCase))
-                                                    {
-                                                        results.Add(procName);
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    finally
-                                    {
-                                        try { Marshal.ReleaseComObject(sessionControl); } catch { }
+                                        results.Add(procName);
                                     }
                                 }
                             }
+                            finally
+                            {
+                                SafeReleaseComObject(sessionControl);
+                            }
                         }
-                        finally
-                        {
-                            try { Marshal.ReleaseComObject(sessionEnum); } catch { }
-                        }
+                    }
+                    finally
+                    {
+                        SafeReleaseComObject(sessionEnum);
                     }
                 }
                 finally
                 {
-                    try { Marshal.ReleaseComObject(sessionMgr); } catch { }
+                    SafeReleaseComObject(sessionMgr);
                 }
             }
         }
         finally
         {
-            try { Marshal.ReleaseComObject(captureDev); } catch { }
+            foreach (var dev in captureDevices)
+            {
+                SafeReleaseComObject(dev);
+            }
         }
 
         return results;

@@ -143,6 +143,11 @@ namespace QuickAudioSwitcher.Core.Services
             settings.HearingSafety ??= new HearingSafetySettings();
             settings.HearingSafety.PreferredOutputDeviceIds ??= [];
 
+            settings.MeetingMode ??= new MeetingModeSettings();
+            settings.MeetingMode.MeetingProfileId ??= "";
+            settings.MeetingMode.CustomCallApps ??= [];
+            settings.MeetingMode.IgnoredProcesses ??= MeetingModeSettings.CreateDefaultIgnoredProcesses();
+
             if (settings.AudioScenes == null || settings.AudioScenes.Count == 0)
             {
                 settings.AudioScenes = AppSettings.CreateDefaultAudioScenes();
@@ -191,7 +196,15 @@ namespace QuickAudioSwitcher.Core.Services
             bool needsV4FloatingPass = settings.VisualMigration.HasAppliedV4GlassOnce
                 && !settings.VisualMigration.RevertedToClassic
                 && !settings.VisualMigration.HasAppliedV4FloatingGlass;
-            if (settings.SchemaVersion >= CurrentSchema && !hasLegacyExt && !needsV4FloatingPass)
+            bool hasNonDefaultLegacyCallSettings =
+                settings.SmartDucking.Enabled
+                || !settings.Devices.AutoPauseMusicOnCall
+                || !settings.Devices.AutoResumeMusicAfterCall
+                || !settings.Soundscape.PauseDuringCalls
+                || settings.SoundLab.CallDuckingTargetPercent != 15;
+            bool needsMeetingMigration = !settings.MeetingMode.HasMigratedLegacyCallSettings
+                && (settings.SchemaVersion < CurrentSchema || hasNonDefaultLegacyCallSettings);
+            if (settings.SchemaVersion >= CurrentSchema && !hasLegacyExt && !needsV4FloatingPass && !needsMeetingMigration)
             {
                 return false;
             }
@@ -228,6 +241,11 @@ namespace QuickAudioSwitcher.Core.Services
             if (oldVersion < 5 || needsV4FloatingPass)
             {
                 ApplyV5Migration3B(settings);
+            }
+
+            if (needsMeetingMigration)
+            {
+                MigrateLegacyCallSettingsToMeetingMode(settings);
             }
 
             // (4) Clear LegacyExtensionData and stamp SchemaVersion = CurrentSchema
@@ -301,6 +319,43 @@ namespace QuickAudioSwitcher.Core.Services
                     favLegacy.Key,
                     true);
             }
+        }
+
+        private static void MigrateLegacyCallSettingsToMeetingMode(AppSettings settings)
+        {
+            var mm = settings.MeetingMode;
+            if (mm.HasMigratedLegacyCallSettings) return;
+
+            var devices = settings.Devices;
+            var ducking = settings.SmartDucking;
+            var soundLab = settings.SoundLab;
+            var soundscape = settings.Soundscape;
+
+            if (ducking.Enabled)
+            {
+                mm.Enabled = true;
+                mm.MediaAction = MeetingMediaAction.DuckToPercent;
+            }
+            else if (devices.AutoPauseMusicOnCall)
+            {
+                mm.Enabled = true;
+                mm.MediaAction = MeetingMediaAction.PauseMusic;
+            }
+            else
+            {
+                mm.Enabled = false;
+                mm.MediaAction = MeetingMediaAction.PauseMusic;
+            }
+
+            mm.AutoResumeAfterCall = devices.AutoResumeMusicAfterCall;
+            mm.PauseFocusSoundscape = soundscape.PauseDuringCalls;
+
+            int legacyDuckPercent = soundLab.CallDuckingTargetPercent != 15
+                ? soundLab.CallDuckingTargetPercent
+                : (ducking.Enabled ? ducking.DuckedVolumePercent : soundLab.CallDuckingTargetPercent);
+            mm.DuckTargetPercent = Math.Clamp(legacyDuckPercent, 0, 100);
+
+            mm.HasMigratedLegacyCallSettings = true;
         }
 
         /// <summary>

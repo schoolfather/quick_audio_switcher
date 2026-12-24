@@ -481,20 +481,82 @@ namespace QuickAudioSwitcher.Services
             catch (Exception ex) { DiagnosticLogger.Instance.LogError("[NowPlaying] Seek failed", ex); }
         }
 
+        private string GetOrCreateSessionKey(GlobalSystemMediaTransportControlsSession session) =>
+            _sessionKeys.GetValue(session, static sess => $"{sess.SourceAppUserModelId}#{Guid.NewGuid():N}");
+
         public async Task PauseAllAsync()
         {
+            await PauseAndCapturePlayingSessionsAsync();
+        }
+
+        public async Task<IReadOnlyList<string>> PauseAndCapturePlayingSessionsAsync()
+        {
+            var pausedIds = new List<string>();
+            try
+            {
+                if (_manager == null && !_disposed)
+                {
+                    await StartAsync();
+                }
+                if (_manager == null) return pausedIds;
+
+                foreach (var s in _manager.GetSessions())
+                {
+                    try
+                    {
+                        if (s.GetPlaybackInfo()?.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                            continue;
+
+                        string key = GetOrCreateSessionKey(s);
+                        if (await s.TryPauseAsync())
+                        {
+                            pausedIds.Add(key);
+                        }
+                    }
+                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+                }
+
+                if (pausedIds.Count > 0)
+                {
+                    DiagnosticLogger.Instance.LogInfo($"[NowPlaying] Paused & captured {pausedIds.Count} session(s): {string.Join(", ", pausedIds)}");
+                }
+            }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogError("[NowPlaying] PauseAndCapture failed", ex); }
+            return pausedIds;
+        }
+
+        public async Task ResumeCapturedSessionsAsync(IReadOnlyList<string> sessionIds)
+        {
+            if (sessionIds == null || sessionIds.Count == 0) return;
             try
             {
                 if (_manager == null) return;
+                var targetSet = new HashSet<string>(sessionIds, StringComparer.Ordinal);
+                int resumed = 0;
+
                 foreach (var s in _manager.GetSessions())
                 {
-                    if (s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                    try
                     {
-                        await s.TryPauseAsync();
+                        if (!_sessionKeys.TryGetValue(s, out var key) || !targetSet.Contains(key))
+                            continue;
+
+                        var status = s.GetPlaybackInfo()?.PlaybackStatus;
+                        if (status == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                            continue;
+
+                        // Use TryPlayAsync (never TogglePlayPause) so we never pause an already-playing session.
+                        if (await s.TryPlayAsync())
+                        {
+                            resumed++;
+                        }
                     }
+                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
                 }
+
+                DiagnosticLogger.Instance.LogInfo($"[NowPlaying] Resumed {resumed}/{sessionIds.Count} captured session(s).");
             }
-            catch (Exception ex) { DiagnosticLogger.Instance.LogError("[NowPlaying] Pause failed", ex); }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogError("[NowPlaying] ResumeCaptured failed", ex); }
         }
 
         public void Dispose()

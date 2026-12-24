@@ -1773,4 +1773,103 @@ Both are on by default. Keep them on?</value></data>
   <data name="Paywall_PortableUpgradeBtn" xml:space="preserve">
     <value>Get Pro on Microsoft Store</value>
   </data>
+  <data name="MeetingMode_UnknownApp" xml:space="preserve">
+    <value>Call</value>
+  </data>
+  <data name="MeetingMode_ToastTitleFormat" xml:space="preserve">
+    <value>Meeting Mode: {0}</value>
+  </data>
+  <data name="MeetingMode_ToastPaused" xml:space="preserve">
+    <value>Media paused for your meeting</value>
+  </data>
+  <data name="MeetingMode_ToastDuckedFormat" xml:space="preserve">
+    <value>Other audio lowered to {0}%</value>
+  </data>
+  <data name="MeetingMode_ToastMuted" xml:space="preserve">
+    <value>Other media muted for your meeting</value>
+  </data>
+  <data name="MeetingMode_ToastActive" xml:space="preserve">
+    <value>Meeting profile active</value>
+  </data>
+  <data name="MeetingMode_IgnoreThisCall" xml:space="preserve">
+    <value>Ignore this call</value>
+  </data>
+  <data name="Settings_MeetingModeSection" xml:space="preserve">
+    <value>Meeting Mode</value>
+  </data>
+  <data name="Settings_MeetingModeTitle" xml:space="preserve">
+    <value>Enable Meeting Mode</value>
+  </data>
+  <data name="Settings_MeetingModeText" xml:space="preserve">
+    <value>Detect calls across all microphones and browser meeting tabs (even listen-only) and automatically handle music, profiles, mic lock, and soundscape.</value>
+  </data>
+  <data name="Settings_MeetingMediaActionTitle" xml:space="preserve">
+    <value>During a meeting</value>
+  </data>
+  <data name="Settings_MeetingMediaActionText" xml:space="preserve">
+    <value>Choose one coordinated action so pause and ducking never conflict.</value>
+  </data>
+  <data name="Settings_MeetingActionPause" xml:space="preserve">
+    <value>Pause Music</value>
+  </data>
+  <data name="Settings_MeetingActionDuck" xml:space="preserve">
+    <value>Duck Other Audio</value>
+  </data>
+  <data name="Settings_MeetingActionMute" xml:space="preserve">
+    <value>Mute Media</value>
+  </data>
+  <data name="Settings_MeetingDuckPercentTitle" xml:space="preserve">
+    <value>Duck target volume</value>
+  </data>
+  <data name="Settings_MeetingDuckPercentText" xml:space="preserve">
+    <value>Volume level for non-call apps while a meeting is active.</value>
+  </data>
+  <data name="Settings_MeetingAutoResumeTitle" xml:space="preserve">
+    <value>Resume exact paused music after call</value>
+  </data>
+  <data name="Settings_MeetingAutoResumeText" xml:space="preserve">
+    <value>Resumes only the media session(s) paused by Meeting Mode, and skips resuming if headphones disconnect.</value>
+  </data>
+  <data name="Settings_MeetingSwitchProfileTitle" xml:space="preserve">
+    <value>Switch to Meeting Profile</value>
+  </data>
+  <data name="Settings_MeetingSwitchProfileText" xml:space="preserve">
+    <value>Apply a dedicated audio profile during calls and restore your previous profile afterward.</value>
+  </data>
+  <data name="Settings_MeetingProfilePlaceholder" xml:space="preserve">
+    <value>Select a profile...</value>
+  </data>
+  <data name="Settings_MeetingAutoLockMicTitle" xml:space="preserve">
+    <value>Auto Mic Lock during calls</value>
+  </data>
+  <data name="Settings_MeetingAutoLockMicText" xml:space="preserve">
+    <value>Temporarily lock microphone level during meetings to stop apps from changing your gain.</value>
+  </data>
+  <data name="Settings_MeetingPauseSoundscapeTitle" xml:space="preserve">
+    <value>Pause Focus Soundscape</value>
+  </data>
+  <data name="Settings_MeetingPauseSoundscapeText" xml:space="preserve">
+    <value>Automatically quiet ambient focus sounds when a meeting starts.</value>
+  </data>
+  <data name="Settings_MeetingIncludeGameVoiceTitle" xml:space="preserve">
+    <value>Include game voice chat</value>
+  </data>
+  <data name="Settings_MeetingIncludeGameVoiceText" xml:space="preserve">
+    <value>Also trigger Meeting Mode for voice chat inside games (off by default to avoid interrupting play).</value>
+  </data>
+  <data name="Settings_MeetingCustomAppsTitle" xml:space="preserve">
+    <value>Custom call apps</value>
+  </data>
+  <data name="Settings_MeetingCustomAppsText" xml:space="preserve">
+    <value>Comma-separated process names to treat as call apps (e.g. zalo, telegram).</value>
+  </data>
+  <data name="Settings_MeetingIgnoreListTitle" xml:space="preserve">
+    <value>Ignored processes</value>
+  </data>
+  <data name="Settings_MeetingIgnoreListText" xml:space="preserve">
+    <value>Comma-separated apps that must never trigger Meeting Mode (e.g. obs64, audacity, nvidia broadcast).</value>
+  </data>
+  <data name="Settings_ChatMixAppsSection" xml:space="preserve">
+    <value>Game / Chat Mix</value>
+  </data>
 </root>

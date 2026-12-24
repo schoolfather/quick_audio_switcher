@@ -65,5 +65,17 @@ namespace QuickAudioSwitcher.Services
             if (_isSuppressed()) return;
             _overlayWindow.ShowLowBatteryAlert(device, fallbackSpeaker, switchAction);
         }
+
+        public void ShowActionToast(
+            string title,
+            string message,
+            string actionLabel,
+            Action onAction,
+            TimeSpan duration,
+            Wpf.Ui.Controls.SymbolRegular icon = Wpf.Ui.Controls.SymbolRegular.Call24)
+        {
+            if (_isSuppressed()) return;
+            _overlayWindow.ShowActionToast(title, message, actionLabel, onAction, duration, icon);
+        }
     }
 }

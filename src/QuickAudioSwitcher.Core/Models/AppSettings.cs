@@ -59,6 +59,7 @@ namespace QuickAudioSwitcher.Core.Models
         public SoundscapeSettings Soundscape { get; set; } = new();
         public SleepTimerSettings SleepTimer { get; set; } = new();
         public HearingSafetySettings HearingSafety { get; set; } = new();
+        public MeetingModeSettings MeetingMode { get; set; } = new();
         public List<AudioSceneItem> AudioScenes { get; set; } = CreateDefaultAudioScenes();
         public List<SoundboardPadItem> SoundboardPads { get; set; } = CreateDefaultSoundboardPads();
         private double _soundboardMasterVolume = 0.8;
@@ -1087,5 +1088,60 @@ namespace QuickAudioSwitcher.Core.Models
         public bool EnableEdgeVisualizer { get; set; } = false;
         /// <summary>"Bottom" | "Top"</summary>
         public string EdgeVisualizerPosition { get; set; } = "Bottom";
+    }
+
+    public enum MeetingMediaAction
+    {
+        PauseMusic = 0,
+        DuckToPercent = 1,
+        MuteMedia = 2
+    }
+
+    /// <summary>Unified Meeting Mode Pro settings replacing fragmented Call Autopilot and Smart Ducking controls.</summary>
+    public class MeetingModeSettings
+    {
+        private int _duckTargetPercent = 15;
+        private List<string> _customCallApps = [];
+        private List<string> _ignoredProcesses = CreateDefaultIgnoredProcesses();
+
+        public bool Enabled { get; set; } = true;
+        public MeetingMediaAction MediaAction { get; set; } = MeetingMediaAction.PauseMusic;
+
+        public int DuckTargetPercent
+        {
+            get => _duckTargetPercent;
+            set => _duckTargetPercent = Math.Clamp(value, 0, 100);
+        }
+
+        public bool AutoResumeAfterCall { get; set; } = true;
+        public bool SwitchToMeetingProfile { get; set; } = false;
+        public string MeetingProfileId { get; set; } = "";
+        public bool AutoLockMicLevel { get; set; } = false;
+        public bool PauseFocusSoundscape { get; set; } = true;
+        public bool IncludeGameVoiceChat { get; set; } = false;
+        public bool HasMigratedLegacyCallSettings { get; set; } = false;
+
+        public List<string> CustomCallApps
+        {
+            get => _customCallApps;
+            set => _customCallApps = value ?? [];
+        }
+
+        public List<string> IgnoredProcesses
+        {
+            get => _ignoredProcesses;
+            set => _ignoredProcesses = value ?? CreateDefaultIgnoredProcesses();
+        }
+
+        public static List<string> CreateDefaultIgnoredProcesses() =>
+        [
+            "obs64",
+            "obs32",
+            "nvcontainer",
+            "nvidia broadcast",
+            "audacity",
+            "soundrecorder",
+            "speechruntime"
+        ];
     }
 }
