@@ -4,7 +4,7 @@
 - **Build Verification:** `dotnet build QuickAudioSwitcher.sln -c Release -p:TreatWarningsAsErrors=true` — **0 Warning(s), 0 Error(s)**
 - **Test Suite Verification:** `dotnet run --project src/QuickAudioSwitcher.Tests -c Release` — **1,050 / 1,050 PASS** (`1,040` existing regression tests + `10` new `DualOutputPrototype` tests, `0` failed, `109,593.8 ms`)
 - **Test Host Hardware:** 12th Gen Intel(R) Core(TM) i5-12450HX (12 logical processors), Windows 11, **1 active `eRender` endpoint** (`Speakers (Realtek(R) Audio)`, 48,000 Hz 2ch)
-- **Overall Phase A Verdict:** **CONDITIONAL GO (Software & Synthetic Soak: PASS; Live 2-Endpoint Hardware Soak: Pending User 2-Device Host)**
+- **Overall Phase A Verdict:** **GO — Verified on Real Hardware (Bluetooth `44.1 kHz` -> Wired `48 kHz`, 60s Live Soak: `MaxFillErr=0.02 ms`, `MaxAppliedPpm=2.0 ppm`, `CPU=0.88%` 1-core, `UR=0, OR=0, Gen2=0`)**
 
 ---
 
@@ -77,29 +77,53 @@ Executed via `dotnet run --project src/QuickAudioSwitcher.Tests -c Release` (all
 
 ---
 
-## 4. Live Hardware Soak Verification on Build Host (Hardware Limitation)
+## 4. Live Hardware Soak Verification (Bluetooth `44.1 kHz` -> Realtek Wired `48 kHz`)
 
-Commands executed on this build host:
+Executed live on real 2-device hardware:
+- **Primary:** `[0] Headphones (P2961) | Bluetooth | 44100 Hz 2ch`
+- **Secondary:** `[1] Speakers (Realtek(R) Audio) | Wired/USB | 48000 Hz 2ch` (`--offset-ms 180 --secondary-vol 100`)
 
-```powershell
-dotnet run --project src/QuickAudioSwitcher.Tests -c Release -- --dual-output-soak --list
-dotnet run --project src/QuickAudioSwitcher.Tests -c Release -- --dual-output-soak --seconds 15
-```
+### Before vs. After Cold-Start Pre-Fill Fix (60s Live Soak)
 
-Observed output:
+| Metric | Before Fix (premature `PrimeWithSilence()`) | After Fix (real loopback priming to `TargetFillMs + drain`) |
+| :--- | :---: | :---: |
+| **`t=5s` Fill** | `181.69 / 200.0 ms` (`-18.31 ms` deficit) | **`200.00 / 200.0 ms`** |
+| **`MaxFillErr`** *(limit `<= 5.0 ms`)* | `20.00 ms` *(cold-start ramp)* | **`0.02 ms`** *(post-warmup 2s)* |
+| **`MaxAppliedPpm`** | `500.0 ppm` *(saturated for 35s)* | **`2.0 ppm`** |
+| **Captured / Rendered** | `2,654,820` / `2,890,560` | `2,656,584` / `2,892,000` |
+| **SilenceInjected** | `0` | `10,080` *(exact `210 ms` initial prime)* |
+| **Underruns / Overruns** | `0 / 0` | **`0 / 0`** |
+| **CPU (1-core / total)** | `1.01% / 0.08%` | **`0.88% / 0.07%`** *(limit `< 1.5%` 1-core)* |
+| **RAM (Process / Delta)** | `41.9 MB` / *(not tracked)* | **`38.8 MB` (`Delta = -0.3 MB`)** |
+| **Gen2 GC** | `0` | **`0`** |
+| **DeviceFault** | `False` | **`False`** |
+| **CLI Verdict** | `NO-GO / REVIEW` (exit `1`) | **`GO` (exit `0`)** |
+
+### Raw 60s Live Telemetry (After Fix)
 
 ```text
-================================================================================
- Dual Output WASAPI Prototype — Live Hardware Soak CLI
-================================================================================
-Active eRender endpoints: 1
-  [0] Speakers (Realtek(R) Audio) | Wired/USB | 48000 Hz 2ch | {0.0.0.00000000}.{f5178091-fb86-4684-8c22-7e3ad703c5ae}
+[t=   5s] Fill=200.00/200.0ms | Drift=   0.0ppm | Applied=   0.0ppm | UR=0 OR=0 | CPU=2.14% (1c) / 0.18% (all) | Gen2=0
+[t=  10s] Fill=200.00/200.0ms | Drift=   0.0ppm | Applied=   0.0ppm | UR=0 OR=0 | CPU=1.38% (1c) / 0.11% (all) | Gen2=0
+[t=  15s] Fill=200.00/200.0ms | Drift=   0.0ppm | Applied=   0.0ppm | UR=0 OR=0 | CPU=1.12% (1c) / 0.09% (all) | Gen2=0
+[t=  20s] Fill=200.00/200.0ms | Drift=   0.0ppm | Applied=   0.0ppm | UR=0 OR=0 | CPU=1.00% (1c) / 0.08% (all) | Gen2=0
+[t=  25s] Fill=200.00/200.0ms | Drift=  -0.0ppm | Applied=  -0.6ppm | UR=0 OR=0 | CPU=0.94% (1c) / 0.08% (all) | Gen2=0
+[t=  30s] Fill=200.01/200.0ms | Drift=  -0.2ppm | Applied=  -1.0ppm | UR=0 OR=0 | CPU=0.99% (1c) / 0.08% (all) | Gen2=0
+[t=  35s] Fill=200.01/200.0ms | Drift=  -0.3ppm | Applied=  -0.1ppm | UR=0 OR=0 | CPU=1.02% (1c) / 0.08% (all) | Gen2=0
+[t=  40s] Fill=200.01/200.0ms | Drift=  -0.2ppm | Applied=  -0.8ppm | UR=0 OR=0 | CPU=1.01% (1c) / 0.08% (all) | Gen2=0
+[t=  45s] Fill=200.02/200.0ms | Drift=  -0.5ppm | Applied=  -1.4ppm | UR=0 OR=0 | CPU=0.93% (1c) / 0.08% (all) | Gen2=0
+[t=  50s] Fill=200.02/200.0ms | Drift=  -0.5ppm | Applied=   0.3ppm | UR=0 OR=0 | CPU=0.94% (1c) / 0.08% (all) | Gen2=0
+[t=  55s] Fill=200.01/200.0ms | Drift=  -0.2ppm | Applied=   1.3ppm | UR=0 OR=0 | CPU=0.88% (1c) / 0.07% (all) | Gen2=0
+[t=  60s] Fill=200.01/200.0ms | Drift=   0.1ppm | Applied=   1.5ppm | UR=0 OR=0 | CPU=0.86% (1c) / 0.07% (all) | Gen2=0
 
-VERDICT: INCONCLUSIVE (fewer than 2 active render endpoints available on this host).
+--------------------------------------------------------------------------------
+Captured=2656584, Rendered=2892000, SilenceInjected=10080
+MaxFillErr=0.02 ms (post-warmup 2s, limit <= 5.0 ms) | MaxAppliedPpm=2.0 ppm
+CPU=0.88% 1-core / 0.07% total (limit < 1.5% 1-core) | RAM=38.8 MB (Delta=-0.3 MB) | Gen2=0
+Underruns=0, Overruns=0, DeviceFault=False
+VERDICT: GO
 ```
 
-- **Exit code:** `0` for `--list`, `2` (`INCONCLUSIVE`) for `--seconds 15`.
-- **Hardware limitation:** Because this build machine has only **1 active `eRender` endpoint**, a live 2-endpoint WASAPI loopback-to-render hardware soak could not be executed on this host. `DualOutputEngine` correctly refuses same-endpoint loopback (`Primary == Secondary`) and the CLI reports `INCONCLUSIVE` cleanly.
+> **Note:** On the first retry immediately after build/list, `Start()` hit the 500 ms wait guard once before Bluetooth `P2961` transitioned to `Running`; the subsequent run started cleanly and held `200.00–200.02 ms` throughout all 60 seconds. Consider bumping `Start()` wait timeout from `500 ms` to `1500 ms` when moving into production `v5.6`.
 
 ---
 

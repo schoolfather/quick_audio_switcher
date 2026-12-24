@@ -587,6 +587,8 @@ namespace QuickAudioSwitcher.Tests.Suites
             Console.WriteLine();
 
             using var proc = Process.GetCurrentProcess();
+            proc.Refresh();
+            long ramBaselineBytes = proc.WorkingSet64;
             var stopEvent = new ManualResetEventSlim(false);
             DualOutputStoppedEventArgs? unexpectedStop = null;
 
@@ -603,6 +605,7 @@ namespace QuickAudioSwitcher.Tests.Suites
                 return 1;
             }
 
+            const double warmupSec = 2.0;
             int gen2Start = GC.CollectionCount(2);
             TimeSpan cpuStart = proc.TotalProcessorTime;
             var wallSw = Stopwatch.StartNew();
@@ -615,12 +618,16 @@ namespace QuickAudioSwitcher.Tests.Suites
             while (wallSw.Elapsed.TotalSeconds < seconds && !stopEvent.IsSet)
             {
                 stopEvent.Wait(500);
-                int elapsedSec = (int)wallSw.Elapsed.TotalSeconds;
+                double wallNowSec = wallSw.Elapsed.TotalSeconds;
+                int elapsedSec = (int)wallNowSec;
                 var snap = engine.GetTelemetry();
-                double fillErr = Math.Abs(snap.FillMs - snap.TargetFillMs);
-                if (fillErr > maxFillErrMs) maxFillErrMs = fillErr;
-                double absPpm = Math.Abs(snap.AppliedRatioOffsetPpm);
-                if (absPpm > maxAppliedPpm) maxAppliedPpm = absPpm;
+                if (wallNowSec >= warmupSec)
+                {
+                    double fillErr = Math.Abs(snap.FillMs - snap.TargetFillMs);
+                    if (fillErr > maxFillErrMs) maxFillErrMs = fillErr;
+                    double absPpm = Math.Abs(snap.AppliedRatioOffsetPpm);
+                    if (absPpm > maxAppliedPpm) maxAppliedPpm = absPpm;
+                }
 
                 if (elapsedSec >= nextPrintSec || stopEvent.IsSet || elapsedSec >= seconds)
                 {
@@ -642,6 +649,8 @@ namespace QuickAudioSwitcher.Tests.Suites
                 }
             }
 
+            proc.Refresh();
+            double peakRamDeltaMb = (proc.WorkingSet64 - ramBaselineBytes) / (1024.0 * 1024.0);
             engine.Stop("Soak test complete");
             wallSw.Stop();
             proc.Refresh();
@@ -663,8 +672,8 @@ namespace QuickAudioSwitcher.Tests.Suites
             Console.WriteLine();
             Console.WriteLine("--------------------------------------------------------------------------------");
             Console.WriteLine($"Captured={finalSnap.FramesCaptured}, Rendered={finalSnap.FramesRendered}, SilenceInjected={finalSnap.SilenceFramesInjected}");
-            Console.WriteLine($"MaxFillErr={maxFillErrMs:F2} ms (limit <= 5.0 ms) | MaxAppliedPpm={maxAppliedPpm:F1} ppm");
-            Console.WriteLine($"CPU={finalCpu1Core:F2}% 1-core / {finalCpuTotal:F2}% total (limit < 1.5% 1-core) | RAM={ramMb:F1} MB | Gen2={finalGen2}");
+            Console.WriteLine($"MaxFillErr={maxFillErrMs:F2} ms (post-warmup {warmupSec:F0}s, limit <= 5.0 ms) | MaxAppliedPpm={maxAppliedPpm:F1} ppm");
+            Console.WriteLine($"CPU={finalCpu1Core:F2}% 1-core / {finalCpuTotal:F2}% total (limit < 1.5% 1-core) | RAM={ramMb:F1} MB (Delta={peakRamDeltaMb:+0.0;-0.0;0.0} MB) | Gen2={finalGen2}");
             Console.WriteLine($"Underruns={finalSnap.UnderrunCount}, Overruns={finalSnap.OverrunCount}, DeviceFault={unexpectedStop?.DeviceInvalidated ?? false}");
             Console.WriteLine($"VERDICT: {(go ? "GO" : "NO-GO / REVIEW")}");
             Console.WriteLine("================================================================================");

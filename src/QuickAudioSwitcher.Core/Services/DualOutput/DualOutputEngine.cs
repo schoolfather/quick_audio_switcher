@@ -648,6 +648,8 @@ namespace QuickAudioSwitcher.Core.Services.DualOutput
                 secondaryRenderClient = secRender;
 
                 // Pre-allocate DSP resampler and scratch buffers (ZERO allocations inside hot loop).
+                // Leave resampler in priming mode so real loopback fill reaches TargetFillMs + drain
+                // before Secondary begins consuming (eliminates cold-start deficit & -500 ppm ramp).
                 var resampler = new AdaptiveDriftResampler(
                     inputSampleRate: (int)loopFmt.nSamplesPerSec,
                     inputChannels: loopFmt.nChannels,
@@ -655,7 +657,6 @@ namespace QuickAudioSwitcher.Core.Services.DualOutput
                     outputChannels: secFmt.nChannels,
                     syncDelayOffsetMs: syncDelayOffsetMs,
                     secondaryVolume: secondaryVolume);
-                resampler.PrimeWithSilence();
                 _activeResampler = resampler;
 
                 int maxCaptureScratchFrames = Math.Max(4096, (int)(loopFmt.nSamplesPerSec / 10));

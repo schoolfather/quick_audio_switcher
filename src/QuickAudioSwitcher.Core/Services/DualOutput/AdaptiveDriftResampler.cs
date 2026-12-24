@@ -434,13 +434,17 @@ namespace QuickAudioSwitcher.Core.Services.DualOutput
 
             if (_isPriming)
             {
-                if (preFillFrames >= targetFillFrames && writePos >= readBase + 4)
+                double postPrimeFrames = preFillFrames - (outputFrames * _nominalRatio);
+                if (postPrimeFrames >= targetFillFrames && writePos >= readBase + 4)
                 {
                     _isPriming = false;
                     _fadeInRemaining = _fadeInTotal;
-                    _smooth1Ms = preFillMs;
-                    _smooth2Ms = preFillMs;
+                    double postPrimeMs = Math.Max(0.0, postPrimeFrames * _msPerInputFrame);
+                    _smooth1Ms = postPrimeMs;
+                    _smooth2Ms = postPrimeMs;
                     _smootherInitialized = true;
+                    _integrator = 0.0;
+                    _appliedOffset = 0.0;
                 }
                 else
                 {
