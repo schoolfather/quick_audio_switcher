@@ -7,6 +7,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Core.Services.DualOutput;
 using QuickAudioSwitcher.ViewModels;
 
 namespace QuickAudioSwitcher.Views
@@ -41,6 +42,21 @@ namespace QuickAudioSwitcher.Views
         public void AttachAudioDoctor(IAudioDoctorService? audioDoctor)
         {
             ViewModel.AttachAudioDoctor(audioDoctor);
+        }
+
+        public void AttachDualOutput(IDualOutputEngine? engine)
+        {
+            ViewModel.AttachDualOutput(engine);
+        }
+
+        private void OnDualOutputSwapBtClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.DualOutput.ApplySwapToBluetoothPrimary();
+        }
+
+        private void OnDualOutputRefreshClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.DualOutput.RefreshDevices();
         }
 
         public SettingsWindow(SettingsViewModel viewModel, ILicenseService? licenseService = null)

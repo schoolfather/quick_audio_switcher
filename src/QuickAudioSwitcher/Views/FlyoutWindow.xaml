@@ -1259,6 +1259,94 @@
                                 </Border>
                             </StackPanel>
 
+                            <!-- Dual Output (2 Devices Simultaneously — Pro, hidden in Compact Mode) -->
+                            <Border x:Name="DualOutputFlyoutCard" Style="{StaticResource MacFlyoutCard}" Padding="11,8" Margin="0,4,0,4"
+                                    Visibility="{Binding ShowApplicationsSection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Grid.Column="0" Symbol="Headphones24" FontSize="15" Margin="0,0,8,0"
+                                                       Foreground="{DynamicResource MacAccentBrush}" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="0"
+                                                HorizontalAlignment="Left" HorizontalContentAlignment="Left" Cursor="Hand"
+                                                Click="OnDualOutputHeaderClick">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="{loc:Tr DualOutput_Title}" FontSize="12" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource MacTextPrimaryBrush}"/>
+                                                <Border CornerRadius="6" Padding="5,1" Margin="6,0,0,0" Background="{DynamicResource MacAccentBrush}"
+                                                        Visibility="{Binding IsDualOutputLocked, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <TextBlock Text="PRO" FontSize="8.5" FontWeight="Bold" Foreground="#FFFFFFFF"/>
+                                                </Border>
+                                            </StackPanel>
+                                        </Button>
+                                        <TextBlock Grid.Column="2" Text="{Binding DualOutputStatusText}" FontSize="10" Margin="0,0,6,0"
+                                                   Foreground="{DynamicResource MacTextSecondaryBrush}" VerticalAlignment="Center"/>
+                                        <ui:ToggleSwitch Grid.Column="3" x:Name="ToggleDualOutputFlyout" Style="{DynamicResource MacToggleSwitchStyle}"
+                                                         IsChecked="{Binding IsDualOutputActive, Mode=TwoWay}"
+                                                         AutomationProperties.Name="{loc:Tr DualOutput_Title}"/>
+                                    </Grid>
+
+                                    <StackPanel Margin="0,8,0,0"
+                                                Visibility="{Binding IsDualOutputExpanded, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <TextBlock Text="{loc:Tr DualOutput_SecondaryLabel}" FontSize="10.5"
+                                                   Foreground="{DynamicResource MacTextSecondaryBrush}" Margin="0,0,0,3"/>
+                                        <ComboBox ItemsSource="{Binding DualOutputSecondaryOptions}"
+                                                  DisplayMemberPath="DisplayName"
+                                                  SelectedValuePath="Id"
+                                                  SelectedValue="{Binding DualOutputSecondaryDeviceId, Mode=TwoWay}"
+                                                  FontSize="11.5" Margin="0,0,0,7"
+                                                  AutomationProperties.Name="{loc:Tr DualOutput_SecondaryLabel}"/>
+
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{loc:Tr DualOutput_SecondaryVolume}" FontSize="10.5"
+                                                       Foreground="{DynamicResource MacTextSecondaryBrush}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding DualOutputSecondaryVolumeText}" FontSize="10.5" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource MacTextPrimaryBrush}"/>
+                                        </Grid>
+                                        <Slider Style="{DynamicResource LiquidLensSliderStyle}" Minimum="0" Maximum="100"
+                                                Value="{Binding DualOutputSecondaryVolumePercent, Mode=TwoWay}" Margin="0,0,0,6"
+                                                AutomationProperties.Name="{loc:Tr DualOutput_SecondaryVolume}"/>
+
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{loc:Tr DualOutput_SyncOffset}" FontSize="10.5"
+                                                       Foreground="{DynamicResource MacTextSecondaryBrush}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding DualOutputSyncOffsetText}" FontSize="10.5" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource MacTextPrimaryBrush}"/>
+                                        </Grid>
+                                        <Slider Style="{DynamicResource LiquidLensSliderStyle}" Minimum="0" Maximum="400" SmallChange="5" LargeChange="20"
+                                                Value="{Binding DualOutputSyncOffsetMs, Mode=TwoWay}"
+                                                AutomationProperties.Name="{loc:Tr DualOutput_SyncOffset}"/>
+
+                                        <Border CornerRadius="8" Padding="8,6" Margin="0,7,0,0"
+                                                Background="{DynamicResource LiquidPillBrush}"
+                                                BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1"
+                                                Visibility="{Binding HasDualOutputAdvisorText, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding DualOutputAdvisorText}" FontSize="10.5" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource MacTextSecondaryBrush}"/>
+                                                <ui:Button Content="{loc:Tr DualOutput_SwapBtBtn}" Appearance="Primary"
+                                                           Padding="9,3" FontSize="10.5" CornerRadius="8" Margin="0,5,0,0"
+                                                           HorizontalAlignment="Left" Click="OnDualOutputSwapBtClick"
+                                                           Visibility="{Binding ShowDualOutputBtSwapHint, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
                             <!-- Quick Profile 2-Column macOS Tile Grid (hidden in Compact Mode) -->
                             <StackPanel Visibility="{Binding ShowProfilesInFlyout, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,2">
                                 <TextBlock Text="{loc:Tr Flyout_Profiles}" Style="{StaticResource MacEyebrow}"/>

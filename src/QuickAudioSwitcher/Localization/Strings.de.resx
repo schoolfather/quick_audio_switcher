@@ -958,16 +958,16 @@ Both are on by default. Keep them on?</value></data>
     <value>Akku schwach</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Anruf-Autopilot, Smart Auto-Ducking, Auto-Switch-Regeln &amp; Audioprofile.</value>
+    <value>Multi-Mikrofon-Anruferkennung, Pause/Duck/Stumm, Auto-Switch-Regeln &amp; Profile.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Meeting- &amp; Gaming-Automatisierung</value>
+    <value>Meeting-Modus &amp; Smarte Automatik</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>Game/Voice-Chat-Balance &amp; bevorzugte Gerätepriorität beim Ausfall.</value>
+    <value>Audio auf 2 Kabel- oder Bluetooth-Geräte mit Sync-Offset &amp; Game/Chat-Mix.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Virtueller Chat-Mix &amp; Smart-Priorität</value>
+    <value>Dual Output &amp; Virtueller Chat-Mix</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
     <value>6 DSP-Ebenen, Oszillation, 40-Hz-Gamma &amp; Fokus-Ziel mischen.</value>
@@ -1871,5 +1871,53 @@ Both are on by default. Keep them on?</value></data>
   </data>
   <data name="Settings_ChatMixAppsSection" xml:space="preserve">
     <value>Spiel / Chat-Mix</value>
+  </data>
+  <data name="DualOutput_Title" xml:space="preserve">
+    <value>Dual Output</value>
+  </data>
+  <data name="DualOutput_SettingsHeader" xml:space="preserve">
+    <value>Dual Output — 2 Geräte gleichzeitig</value>
+  </data>
+  <data name="DualOutput_Desc" xml:space="preserve">
+    <value>Spiegelt Audio auf 2 Kabel-, USB- oder Bluetooth-Ausgänge per WASAPI mit adaptivem Taktabgleich.</value>
+  </data>
+  <data name="DualOutput_StatusActive" xml:space="preserve">
+    <value>2 Ausgänge aktiv</value>
+  </data>
+  <data name="DualOutput_StatusOff" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="DualOutput_PrimaryLabel" xml:space="preserve">
+    <value>Primärer Ausgang</value>
+  </data>
+  <data name="DualOutput_SecondaryLabel" xml:space="preserve">
+    <value>Sekundärer Ausgang</value>
+  </data>
+  <data name="DualOutput_SecondaryVolume" xml:space="preserve">
+    <value>Lautstärke (Sekundär)</value>
+  </data>
+  <data name="DualOutput_SyncOffset" xml:space="preserve">
+    <value>Sync-Verzögerung</value>
+  </data>
+  <data name="DualOutput_SyncOffsetDesc" xml:space="preserve">
+    <value>Verzögert den sekundären Ausgang (0–400 ms) zur Synchronisation mit Bluetooth-Kopfhörern.</value>
+  </data>
+  <data name="DualOutput_BtSwapTip" xml:space="preserve">
+    <value>Tipp: Bluetooth-Kopfhörer als primären Ausgang festlegen und Kabel/USB um ~180 ms verzögern.</value>
+  </data>
+  <data name="DualOutput_BtReadyTip" xml:space="preserve">
+    <value>Bluetooth ist primär. Empfohlener Sync-Offset für Kabel/USB: ~{0} ms.</value>
+  </data>
+  <data name="DualOutput_SwapBtBtn" xml:space="preserve">
+    <value>BT als Primär (180 ms)</value>
+  </data>
+  <data name="DualOutput_Refresh" xml:space="preserve">
+    <value>Ausgabegeräte aktualisieren</value>
+  </data>
+  <data name="Pro_FeatureDualOutput" xml:space="preserve">
+    <value>Dual Output (2 Geräte gleichzeitig)</value>
+  </data>
+  <data name="Osd_DualOutputDisconnected" xml:space="preserve">
+    <value>Dual Output gestoppt, da ein Gerät getrennt wurde.</value>
   </data>
 </root>

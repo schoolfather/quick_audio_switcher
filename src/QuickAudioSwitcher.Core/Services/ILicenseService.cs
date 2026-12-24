@@ -21,7 +21,8 @@ namespace QuickAudioSwitcher.Core.Services
         PerAppOutputRouting,
         CallAutoDucking,
         SoundLabCompressor,
-        AutoSwitchRules
+        AutoSwitchRules,
+        DualOutput
     }
 
     /// <summary>

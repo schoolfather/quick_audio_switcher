@@ -12,6 +12,7 @@ using System.Windows.Input;
 using QuickAudioSwitcher.Core;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Core.Services.DualOutput;
 
 namespace QuickAudioSwitcher.ViewModels
 {
@@ -107,6 +108,7 @@ namespace QuickAudioSwitcher.ViewModels
         public DevicesTabViewModel DevicesTab { get; }
         public ProExtrasViewModel ProExtras { get; }
         public MeetingModeSettingsViewModel MeetingMode { get; }
+        public DualOutputSettingsViewModel DualOutput { get; }
         public ProfilesAndRulesTabViewModel ProfilesAndRulesTab { get; }
 
         // Commands
@@ -267,6 +269,7 @@ namespace QuickAudioSwitcher.ViewModels
             DevicesTab = new DevicesTabViewModel(_settings, _deviceService, OnSettingsChangedDebounced);
             ProExtras = new ProExtrasViewModel(_settings, OnSettingsChangedDebounced);
             MeetingMode = new MeetingModeSettingsViewModel(_settings, _profileManager, OnSettingsChangedDebounced);
+            DualOutput = new DualOutputSettingsViewModel(_settings, _deviceService, _licenseService, OnSettingsChangedDebounced, () => RequestPaywall?.Invoke(this, EventArgs.Empty));
             ProfilesAndRulesTab = new ProfilesAndRulesTabViewModel(_settings, _profileManager, _ruleEngine, _deviceService, OnSettingsChangedDebounced, ShowStatus);
             ProfilesAndRulesTab.Profiles.CollectionChanged += (_, _) => MeetingMode.RefreshProfiles();
 
@@ -545,9 +548,15 @@ namespace QuickAudioSwitcher.ViewModels
             SoundLabTab.AttachAudioDoctor(audioDoctor);
         }
 
+        public void AttachDualOutput(IDualOutputEngine? engine)
+        {
+            DualOutput.AttachEngine(engine);
+        }
+
         public void Dispose()
         {
             SoundLabTab.Dispose();
+            DualOutput.Dispose();
             if (_licenseService != null && _licenseChangedHandler != null)
             {
                 _licenseService.LicenseChanged -= _licenseChangedHandler;

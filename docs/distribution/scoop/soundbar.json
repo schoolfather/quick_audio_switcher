@@ -1,12 +1,12 @@
 {
-    "version": "5.5.0",
-    "description": "1-click Windows audio switcher, per-app volume mixer with free routing, and Audio Doctor.",
+    "version": "5.6.0",
+    "description": "1-click Windows audio switcher, per-app mixer with free routing, Audio Doctor, Dual Output & Meeting Mode.",
     "homepage": "https://github.com/schoolfather/quick_audio_switcher",
     "license": "GPL-3.0-only",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/schoolfather/quick_audio_switcher/releases/download/v5.5.0/SoundBar_5.5.0.0_win-x64_portable.zip",
-            "hash": "94ae57b7d71deb4fba8fb39e86ae885799b0ecf99ac76bd54263abd5a1f68b3b"
+            "url": "https://github.com/schoolfather/quick_audio_switcher/releases/download/v5.6.0/SoundBar_5.6.0.0_win-x64_portable.zip",
+            "hash": "3147051fe2dc6573c9816c5d3595279af4f34777f31132233317ca269c6a2589"
         }
     },
     "bin": [

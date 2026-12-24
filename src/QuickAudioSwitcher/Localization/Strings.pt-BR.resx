@@ -958,16 +958,16 @@ Both are on by default. Keep them on?</value></data>
     <value>Bateria fraca</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Piloto de Chamadas, Auto-Ducking inteligente, regras automáticas e perfis de áudio.</value>
+    <value>Detecção multi-mic, Pausar/Reduzir/Mutar, Regras Auto-Switch e Perfis.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Automação para Reuniões e Jogos</value>
+    <value>Modo Reunião e Automação Inteligente</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>Equilíbrio Jogo/Voz e ordem de prioridade de dispositivos preferidos.</value>
+    <value>Áudio em 2 dispositivos com fio ou Bluetooth com Sync Offset e mix Game/Chat.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Chat-Mix Virtual e Prioridade Inteligente</value>
+    <value>Dual Output e Chat-Mix Virtual</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
     <value>Misture 6 camadas DSP, Oscilação, Gamma 40Hz e meta de foco.</value>
@@ -1871,5 +1871,53 @@ Both are on by default. Keep them on?</value></data>
   </data>
   <data name="Settings_ChatMixAppsSection" xml:space="preserve">
     <value>Mix Jogo / Chat</value>
+  </data>
+  <data name="DualOutput_Title" xml:space="preserve">
+    <value>Dual Output</value>
+  </data>
+  <data name="DualOutput_SettingsHeader" xml:space="preserve">
+    <value>Dual Output — 2 Dispositivos Simultâneos</value>
+  </data>
+  <data name="DualOutput_Desc" xml:space="preserve">
+    <value>Espelhe áudio em 2 saídas com fio, USB ou Bluetooth via WASAPI com sincronização adaptativa.</value>
+  </data>
+  <data name="DualOutput_StatusActive" xml:space="preserve">
+    <value>2 saídas ativas</value>
+  </data>
+  <data name="DualOutput_StatusOff" xml:space="preserve">
+    <value>Desligado</value>
+  </data>
+  <data name="DualOutput_PrimaryLabel" xml:space="preserve">
+    <value>Saída principal</value>
+  </data>
+  <data name="DualOutput_SecondaryLabel" xml:space="preserve">
+    <value>Saída secundária</value>
+  </data>
+  <data name="DualOutput_SecondaryVolume" xml:space="preserve">
+    <value>Volume da saída secundária</value>
+  </data>
+  <data name="DualOutput_SyncOffset" xml:space="preserve">
+    <value>Atraso de sincronização</value>
+  </data>
+  <data name="DualOutput_SyncOffsetDesc" xml:space="preserve">
+    <value>Atrasa a saída secundária (0–400 ms) para alinhar caixas de som com fones Bluetooth.</value>
+  </data>
+  <data name="DualOutput_BtSwapTip" xml:space="preserve">
+    <value>Dica: Defina o fone Bluetooth como principal e atrase a saída com fio em ~180 ms para sincronia.</value>
+  </data>
+  <data name="DualOutput_BtReadyTip" xml:space="preserve">
+    <value>Bluetooth definido como principal. Atraso recomendado para saída com fio: ~{0} ms.</value>
+  </data>
+  <data name="DualOutput_SwapBtBtn" xml:space="preserve">
+    <value>Usar BT como principal (180 ms)</value>
+  </data>
+  <data name="DualOutput_Refresh" xml:space="preserve">
+    <value>Atualizar dispositivos de saída</value>
+  </data>
+  <data name="Pro_FeatureDualOutput" xml:space="preserve">
+    <value>Dual Output (2 dispositivos simultâneos)</value>
+  </data>
+  <data name="Osd_DualOutputDisconnected" xml:space="preserve">
+    <value>Dual Output interrompido porque um dispositivo foi desconectado.</value>
   </data>
 </root>

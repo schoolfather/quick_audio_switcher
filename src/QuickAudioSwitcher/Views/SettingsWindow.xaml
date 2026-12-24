@@ -1853,29 +1853,141 @@
                             <TextBlock Text="{loc:Tr Settings_NavAudioRouting}" Style="{StaticResource PageTitle}"/>
                             <TextBlock Text="{loc:Tr Settings_AudioRoutingSubtitle}" Style="{StaticResource PageSubtitle}"/>
 
-                            <!-- Per-App Audio Routing (Pro) -->
+                            <!-- Per-App Audio Routing (Free) -->
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{loc:Tr Settings_PerAppRoutingSection}" Style="{StaticResource MacGroupHeader}" Margin="6,4,0,6"/>
-                                <Border Style="{StaticResource ProBadge}" Margin="8,2,0,4">
-                                    <TextBlock Text="{loc:Tr Settings_ProBadge}" FontSize="10" FontWeight="Bold" Foreground="#FFFFFFFF"/>
-                                </Border>
                             </StackPanel>
                             <Border x:Name="CardPerAppRouting" Style="{StaticResource MacGroupedInsetContainerStyle}">
                                 <Grid Style="{StaticResource MacInsetRow}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <ui:SymbolIcon Grid.Column="0" Symbol="Apps24" Style="{StaticResource MacRowIcon}"/>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                         <TextBlock Text="{loc:Tr Settings_PerAppRoutingInfoTitle}" Style="{StaticResource RowTitle}"/>
                                         <TextBlock Text="{loc:Tr Settings_PerAppRoutingInfoText}" Style="{StaticResource RowText}"/>
                                     </StackPanel>
-                                    <ui:Button Grid.Column="2" Content="{loc:Tr Settings_004}" Appearance="Primary"
-                                               Visibility="{Binding ShowProTeaserBanner, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                               Command="{Binding OpenPaywallCommand}"/>
                                 </Grid>
+                            </Border>
+
+                            <!-- Dual Output — 2 Devices Simultaneously (Pro) -->
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{loc:Tr DualOutput_SettingsHeader}" Style="{StaticResource MacGroupHeader}"/>
+                                <Border Style="{StaticResource ProBadge}" Margin="8,14,0,4">
+                                    <TextBlock Text="{loc:Tr Settings_ProBadge}" FontSize="10" FontWeight="Bold" Foreground="#FFFFFFFF"/>
+                                </Border>
+                            </StackPanel>
+                            <Border x:Name="CardDualOutput" Style="{StaticResource MacGroupedInsetContainerStyle}">
+                                <StackPanel>
+                                    <Grid Style="{StaticResource MacInsetRow}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Grid.Column="0" Symbol="Headphones24" Style="{StaticResource MacRowIcon}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{loc:Tr DualOutput_Title}" Style="{StaticResource RowTitle}"/>
+                                            <TextBlock Text="{loc:Tr DualOutput_Desc}" Style="{StaticResource RowText}"/>
+                                        </StackPanel>
+                                        <ui:Button Grid.Column="2" Appearance="Transparent" BorderThickness="0" Padding="6" CornerRadius="8" Margin="0,0,8,0"
+                                                   ToolTip="{loc:Tr DualOutput_Refresh}" Click="OnDualOutputRefreshClick">
+                                            <ui:Button.Icon>
+                                                <ui:SymbolIcon Symbol="ArrowSync24" FontSize="14"/>
+                                            </ui:Button.Icon>
+                                        </ui:Button>
+                                        <ui:ToggleSwitch Grid.Column="3" x:Name="ChkDualOutput" Style="{StaticResource MacToggleSwitchStyle}"
+                                                         IsChecked="{Binding DualOutput.IsRunning, Mode=TwoWay}"
+                                                         AutomationProperties.Name="{loc:Tr DualOutput_Title}"/>
+                                    </Grid>
+                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                    <Grid Style="{StaticResource MacInsetRow}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Grid.Column="0" Symbol="Speaker224" Style="{StaticResource MacRowIcon}"/>
+                                        <TextBlock Grid.Column="1" Text="{loc:Tr DualOutput_PrimaryLabel}" Style="{StaticResource RowTitle}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <ComboBox Grid.Column="2" MinWidth="240" MaxWidth="320"
+                                                  ItemsSource="{Binding DualOutput.OutputDevices}"
+                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Id"
+                                                  SelectedValue="{Binding DualOutput.PrimaryDeviceId, Mode=TwoWay}"
+                                                  AutomationProperties.Name="{loc:Tr DualOutput_PrimaryLabel}"/>
+                                    </Grid>
+                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                    <Grid Style="{StaticResource MacInsetRow}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Grid.Column="0" Symbol="Headphones24" Style="{StaticResource MacRowIcon}"/>
+                                        <TextBlock Grid.Column="1" Text="{loc:Tr DualOutput_SecondaryLabel}" Style="{StaticResource RowTitle}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <ComboBox Grid.Column="2" MinWidth="240" MaxWidth="320"
+                                                  ItemsSource="{Binding DualOutput.SecondaryDevices}"
+                                                  DisplayMemberPath="DisplayName" SelectedValuePath="Id"
+                                                  SelectedValue="{Binding DualOutput.SecondaryDeviceId, Mode=TwoWay}"
+                                                  AutomationProperties.Name="{loc:Tr DualOutput_SecondaryLabel}"/>
+                                    </Grid>
+                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                    <Grid Style="{StaticResource MacInsetRow}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Grid.Column="0" Symbol="Speaker224" Style="{StaticResource MacRowIcon}"/>
+                                        <TextBlock Grid.Column="1" Text="{loc:Tr DualOutput_SecondaryVolume}" Style="{StaticResource RowTitle}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Slider Style="{StaticResource LiquidLensSliderStyle}" Width="180" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5"
+                                                    Value="{Binding DualOutput.SecondaryVolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    AutomationProperties.Name="{loc:Tr DualOutput_SecondaryVolume}"/>
+                                            <TextBlock Text="{Binding DualOutput.SecondaryVolumeText}" Style="{StaticResource ValueBadge}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border Style="{StaticResource MacInsetDividerStyle}"/>
+
+                                    <Grid Style="{StaticResource MacInsetRow}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Grid.Column="0" Symbol="Clock24" Style="{StaticResource MacRowIcon}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{loc:Tr DualOutput_SyncOffset}" Style="{StaticResource RowTitle}"/>
+                                            <TextBlock Text="{loc:Tr DualOutput_SyncOffsetDesc}" Style="{StaticResource RowText}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Slider Style="{StaticResource LiquidLensSliderStyle}" Width="180" Minimum="0" Maximum="400" SmallChange="5" LargeChange="20"
+                                                    Value="{Binding DualOutput.SyncDelayOffsetMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    AutomationProperties.Name="{loc:Tr DualOutput_SyncOffset}"/>
+                                            <TextBlock Text="{Binding DualOutput.SyncDelayOffsetText}" Style="{StaticResource ValueBadge}"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Border Style="{StaticResource MacInsetDividerStyle}"
+                                            Visibility="{Binding DualOutput.HasAdvisorText, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                    <Grid Style="{StaticResource MacInsetRow}"
+                                          Visibility="{Binding DualOutput.HasAdvisorText, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:SymbolIcon Grid.Column="0" Symbol="BluetoothConnected24" Style="{StaticResource MacRowIcon}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding DualOutput.AdvisorText}" Style="{StaticResource RowText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <ui:Button Grid.Column="2" Content="{loc:Tr DualOutput_SwapBtBtn}" Appearance="Primary"
+                                                   Click="OnDualOutputSwapBtClick"
+                                                   Visibility="{Binding DualOutput.ShowBtSwapHint, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                    </Grid>
+                                </StackPanel>
                             </Border>
 
                             <!-- Hidden Mixer Apps (visible when any apps are hidden from Per-App Mixer) -->

@@ -958,16 +958,16 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
     <value>Pin yếu</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Call Autopilot, Tự giảm nhạc thông minh, Quy tắc tự chuyển &amp; Hồ sơ âm thanh.</value>
+    <value>Nhận diện cuộc gọi đa mic, Tạm dừng/Hạ nhạc/Tắt tiếng, Quy tắc &amp; Profile tự động.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Tự động hóa Họp &amp; Gaming</value>
+    <value>Chế độ họp &amp; Tự động hóa thông minh</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>Cân bằng Game/Voice Chat &amp; thứ tự ưu tiên thiết bị dự phòng tự động.</value>
+    <value>Phát cùng lúc ra 2 loa/tai nghe có dây hoặc Bluetooth kèm cân chỉnh độ trễ &amp; Game/Chat.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Virtual Chat-Mix &amp; Ưu tiên thiết bị</value>
+    <value>Phát song song 2 thiết bị &amp; Chat-Mix</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
     <value>Trộn 6 lớp âm DSP, Dao động nhẹ, Sóng 40Hz Gamma &amp; mục tiêu tập trung.</value>
@@ -1871,5 +1871,53 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
   </data>
   <data name="Settings_ChatMixAppsSection" xml:space="preserve">
     <value>Trộn Game / Chat</value>
+  </data>
+  <data name="DualOutput_Title" xml:space="preserve">
+    <value>Phát 2 thiết bị (Dual Output)</value>
+  </data>
+  <data name="DualOutput_SettingsHeader" xml:space="preserve">
+    <value>Phát song song 2 thiết bị (Dual Output)</value>
+  </data>
+  <data name="DualOutput_Desc" xml:space="preserve">
+    <value>Phát âm thanh cùng lúc ra 2 loa/tai nghe có dây, USB hoặc Bluetooth bằng WASAPI kèm bù trôi đồng hồ tự động.</value>
+  </data>
+  <data name="DualOutput_StatusActive" xml:space="preserve">
+    <value>Đang phát 2 thiết bị</value>
+  </data>
+  <data name="DualOutput_StatusOff" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="DualOutput_PrimaryLabel" xml:space="preserve">
+    <value>Thiết bị chính (Primary)</value>
+  </data>
+  <data name="DualOutput_SecondaryLabel" xml:space="preserve">
+    <value>Thiết bị phụ (Secondary)</value>
+  </data>
+  <data name="DualOutput_SecondaryVolume" xml:space="preserve">
+    <value>Âm lượng thiết bị phụ</value>
+  </data>
+  <data name="DualOutput_SyncOffset" xml:space="preserve">
+    <value>Bù độ trễ (Sync Offset)</value>
+  </data>
+  <data name="DualOutput_SyncOffsetDesc" xml:space="preserve">
+    <value>Làm trễ thiết bị phụ (0–400 ms) để loa dây khớp nhịp với tai nghe Bluetooth.</value>
+  </data>
+  <data name="DualOutput_BtSwapTip" xml:space="preserve">
+    <value>Gợi ý: Đặt tai nghe Bluetooth làm thiết bị chính và bù trễ loa dây khoảng 180 ms để khớp tiếng.</value>
+  </data>
+  <data name="DualOutput_BtReadyTip" xml:space="preserve">
+    <value>Đã đặt Bluetooth làm thiết bị chính. Mức bù trễ khuyên dùng cho loa dây: ~{0} ms.</value>
+  </data>
+  <data name="DualOutput_SwapBtBtn" xml:space="preserve">
+    <value>Đặt BT làm chính (180 ms)</value>
+  </data>
+  <data name="DualOutput_Refresh" xml:space="preserve">
+    <value>Làm mới danh sách thiết bị</value>
+  </data>
+  <data name="Pro_FeatureDualOutput" xml:space="preserve">
+    <value>Phát song song 2 thiết bị (Dual Output)</value>
+  </data>
+  <data name="Osd_DualOutputDisconnected" xml:space="preserve">
+    <value>Đã dừng Dual Output do một thiết bị bị ngắt kết nối.</value>
   </data>
 </root>

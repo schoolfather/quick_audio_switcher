@@ -26,6 +26,7 @@ namespace QuickAudioSwitcher.Tests.Suites
             registry.Add("PairingAdvisor_BluetoothAndWired_And_SameDeviceRejection", Test_PairingAdvisor_And_Validation);
             registry.Add("HotUnplug_DeviceInvalidated_CleanStopUnder500ms", Test_HotUnplug_CleanStopUnder500ms);
             registry.Add("HotPath_ZeroAlloc_ZeroGen2Gc_And_CpuBudget", Test_HotPath_ZeroAlloc_And_CpuBudget);
+            registry.Add("ProGating_And_DefaultSettings", Test_ProGating_And_DefaultSettings);
         }
 
         private static void RunDriftSoakScenario(double driftPpm, double maxAllowedAppliedPpm, int seed)
@@ -503,6 +504,33 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.AreEqual(0L, allocDelta, $"Hot DSP path allocated {allocDelta} bytes (expected 0).");
             Assert.AreEqual(0, gen2Delta, $"Hot DSP path triggered {gen2Delta} Gen2 collections (expected 0).");
             Assert.IsTrue(cpuSingleCorePercent < 1.5, $"Single-core CPU usage {cpuSingleCorePercent:F3}% exceeded 1.5% budget.");
+        }
+
+        private static void Test_ProGating_And_DefaultSettings()
+        {
+            var free = new QuickAudioSwitcher.Core.Services.MockLicenseService(LicenseStatus.Free);
+            var pro = new QuickAudioSwitcher.Core.Services.MockLicenseService(LicenseStatus.ProLifetime);
+
+            Assert.IsFalse(
+                QuickAudioSwitcher.Core.Services.ProFeatureGating.HasAccess(free, QuickAudioSwitcher.Core.Services.ProFeature.DualOutput),
+                "DualOutput must be gated behind Pro for Free users.");
+            Assert.IsTrue(
+                QuickAudioSwitcher.Core.Services.ProFeatureGating.HasAccess(pro, QuickAudioSwitcher.Core.Services.ProFeature.DualOutput),
+                "DualOutput must be accessible for Pro users.");
+
+            var settings = new AppSettings();
+            Assert.IsFalse(settings.DualOutput.AutoStartOnLaunch, "DualOutput AutoStartOnLaunch must default to false.");
+            Assert.AreEqual(100, settings.DualOutput.SecondaryVolumePercent);
+            Assert.AreApproximatelyEqual(0.0, settings.DualOutput.SyncDelayOffsetMs, 0.001);
+
+            settings.DualOutput.SyncDelayOffsetMs = 999.0;
+            Assert.AreApproximatelyEqual(400.0, settings.DualOutput.SyncDelayOffsetMs, 0.001);
+            settings.DualOutput.SyncDelayOffsetMs = -50.0;
+            Assert.AreApproximatelyEqual(0.0, settings.DualOutput.SyncDelayOffsetMs, 0.001);
+            settings.DualOutput.SecondaryVolumePercent = 150;
+            Assert.AreEqual(100, settings.DualOutput.SecondaryVolumePercent);
+            settings.DualOutput.SecondaryVolumePercent = -10;
+            Assert.AreEqual(0, settings.DualOutput.SecondaryVolumePercent);
         }
 
         // -------------------------------------------------------------------------

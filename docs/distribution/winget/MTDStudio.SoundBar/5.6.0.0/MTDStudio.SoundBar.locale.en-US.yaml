@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
 
 PackageIdentifier: MTDStudio.SoundBar
-PackageVersion: 5.5.0.0
+PackageVersion: 5.6.0.0
 PackageLocale: en-US
 Publisher: MTD Studio
 PublisherUrl: https://github.com/schoolfather/quick_audio_switcher
@@ -13,16 +13,19 @@ PackageUrl: https://github.com/schoolfather/quick_audio_switcher
 License: GPL-3.0
 LicenseUrl: https://github.com/schoolfather/quick_audio_switcher/blob/main/LICENSE
 Copyright: Copyright (c) 2026 MTD Studio
-ShortDescription: 1-click Windows audio switcher, per-app volume mixer with free routing, and Audio Doctor.
+ShortDescription: 1-click Windows audio switcher, per-app mixer with free routing, Audio Doctor, Dual Output & Meeting Mode.
 Description: |-
   SoundBar is a lightweight, open-source Windows 10/11 audio control center built on native WASAPI with zero kernel drivers and zero telemetry.
   Switch playback and recording devices in 1 click, control per-app volume with Alt+Scroll, route any app to any output device for free, and run Audio Doctor to automatically fix muffled Bluetooth Hands-Free audio, controller/HDMI hijacks, muted mics, unsafe headphone volume, and desynced default roles.
+  Optional Pro add-on in Microsoft Store adds Dual Output (2 wired/Bluetooth devices simultaneously with adaptive clock-drift sync), Unified Meeting Mode, Virtual Chat-Mix, Focus Soundscape Studio, and 8-Pad Soundboard.
 Moniker: soundbar
 Tags:
 - audio
 - audio-switcher
 - bluetooth
+- dual-audio
 - eartrumpet-alternative
+- meeting-mode
 - microphone
 - mixer
 - per-app-volume
@@ -32,11 +35,9 @@ Tags:
 - volume
 - windows11
 ReleaseNotes: |-
-  - Added Audio Doctor to scan and auto-fix 5 common Windows audio issues (Bluetooth HFP muffled audio, controller/display hijack, muted/low mic, unsafe headphone volume, desynced default roles).
-  - Unlocked Per-App Output Routing as 100% Free.
-  - Converted source code to open-source GNU GPL-3.0 license with TRADEMARKS.md.
-  - Consolidated overlapping Hearing Safety and Bluetooth Stereo Guard settings toggles.
-  - Added self-contained win-x64 Portable ZIP packaging.
-ReleaseNotesUrl: https://github.com/schoolfather/quick_audio_switcher/releases/tag/v5.5.0
+  - Added Dual Output Pro: mirror audio to any 2 wired, USB, or Bluetooth outputs using user-mode WASAPI with adaptive clock-drift sync and 0–400 ms Sync Delay Offset.
+  - Added Unified Meeting Mode Pro: multi-mic call detection, multi-PID browser meeting support, exact SMTC session resume, Ignore-call OSD toast, and 1-card Settings UI.
+  - Includes Audio Doctor (Free), 100% Free Per-App Output Routing, GPL-3.0 open source, and self-contained win-x64 Portable ZIP.
+ReleaseNotesUrl: https://github.com/schoolfather/quick_audio_switcher/releases/tag/v5.6.0
 ManifestType: defaultLocale
 ManifestVersion: 1.6.0

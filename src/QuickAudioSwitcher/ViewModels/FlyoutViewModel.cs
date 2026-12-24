@@ -1706,6 +1706,7 @@ namespace QuickAudioSwitcher.ViewModels
                 if (SetProperty(ref _isLoadingDevices, value))
                 {
                     OnPropertyChanged(nameof(HasNoOutputDevices));
+                RefreshDualOutputOptions();
                     OnPropertyChanged(nameof(HasNoInputDevices));
                 }
             }
@@ -2427,6 +2428,7 @@ namespace QuickAudioSwitcher.ViewModels
                 SyncMasterPlaybackRoutes(renders);
 
                 OnPropertyChanged(nameof(HasNoOutputDevices));
+                RefreshDualOutputOptions();
                 OnPropertyChanged(nameof(HasNoInputDevices));
                 NotifySoundLabChips();
 

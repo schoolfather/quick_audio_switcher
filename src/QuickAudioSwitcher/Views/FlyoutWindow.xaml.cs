@@ -11,6 +11,7 @@ using System.Windows.Threading;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Core.Services.DualOutput;
 using QuickAudioSwitcher.Core.Services.Ui;
 using QuickAudioSwitcher.Services;
 using QuickAudioSwitcher.ViewModels;
@@ -145,6 +146,9 @@ namespace QuickAudioSwitcher.Views
 
         public void AttachAudioDoctor(IAudioDoctorService? audioDoctor) =>
             ViewModel.AttachAudioDoctor(audioDoctor);
+
+        public void AttachDualOutput(IDualOutputEngine? engine) =>
+            ViewModel.AttachDualOutput(engine);
 
         public event Action? TourPreviewBluetoothRequested;
 
@@ -616,6 +620,16 @@ namespace QuickAudioSwitcher.Views
         private void OnAudioDoctorFixAllClick(object sender, RoutedEventArgs e)
         {
             ViewModel.FixAllAudioDoctorIssues();
+        }
+
+        private void OnDualOutputHeaderClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.ToggleDualOutputExpanded();
+        }
+
+        private void OnDualOutputSwapBtClick(object sender, RoutedEventArgs e)
+        {
+            ViewModel.ApplyDualOutputSwapToBluetoothPrimary();
         }
 
         private void OnPinClick(object sender, RoutedEventArgs e)

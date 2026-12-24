@@ -958,16 +958,16 @@ Both are on by default. Keep them on?</value></data>
     <value>Low Battery</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Call Autopilot, Smart Auto-Ducking, Auto-Switch Rules &amp; Audio Profiles.</value>
+    <value>Multi-mic call detection, Pause/Duck/Mute, Auto-Switch Rules &amp; Audio Profiles.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Meeting &amp; Gaming Automation</value>
+    <value>Meeting Mode &amp; Smart Automation</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>Game/Voice Chat balance dial &amp; Preferred Device Priority failover.</value>
+    <value>Play to any 2 wired or Bluetooth devices with Sync Offset &amp; live Game/Chat mix.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Virtual Chat-Mix &amp; Smart Priority</value>
+    <value>Dual Output &amp; Virtual Chat-Mix</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
     <value>Blend 6 DSP layers, Oscillation, 40Hz Gamma &amp; Task Headline.</value>
@@ -1871,5 +1871,53 @@ Both are on by default. Keep them on?</value></data>
   </data>
   <data name="Settings_ChatMixAppsSection" xml:space="preserve">
     <value>Game / Chat Mix</value>
+  </data>
+  <data name="DualOutput_Title" xml:space="preserve">
+    <value>Dual Output</value>
+  </data>
+  <data name="DualOutput_SettingsHeader" xml:space="preserve">
+    <value>Dual Output — 2 Devices Simultaneously</value>
+  </data>
+  <data name="DualOutput_Desc" xml:space="preserve">
+    <value>Mirror audio to any 2 wired, USB, or Bluetooth outputs using user-mode WASAPI with adaptive clock-drift sync.</value>
+  </data>
+  <data name="DualOutput_StatusActive" xml:space="preserve">
+    <value>2 outputs active</value>
+  </data>
+  <data name="DualOutput_StatusOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="DualOutput_PrimaryLabel" xml:space="preserve">
+    <value>Primary output</value>
+  </data>
+  <data name="DualOutput_SecondaryLabel" xml:space="preserve">
+    <value>Secondary output</value>
+  </data>
+  <data name="DualOutput_SecondaryVolume" xml:space="preserve">
+    <value>Secondary volume</value>
+  </data>
+  <data name="DualOutput_SyncOffset" xml:space="preserve">
+    <value>Sync delay offset</value>
+  </data>
+  <data name="DualOutput_SyncOffsetDesc" xml:space="preserve">
+    <value>Delays the Secondary output (0–400 ms) so wired speakers stay aligned with Bluetooth headphones.</value>
+  </data>
+  <data name="DualOutput_BtSwapTip" xml:space="preserve">
+    <value>Tip: Put your Bluetooth headphones as Primary and delay the wired/USB output by ~180 ms for tight audio sync.</value>
+  </data>
+  <data name="DualOutput_BtReadyTip" xml:space="preserve">
+    <value>Bluetooth Primary detected. Recommended Sync Delay Offset for the wired/USB output: ~{0} ms.</value>
+  </data>
+  <data name="DualOutput_SwapBtBtn" xml:space="preserve">
+    <value>Swap BT to Primary (180 ms)</value>
+  </data>
+  <data name="DualOutput_Refresh" xml:space="preserve">
+    <value>Refresh output devices</value>
+  </data>
+  <data name="Pro_FeatureDualOutput" xml:space="preserve">
+    <value>Dual Output (2 devices simultaneously)</value>
+  </data>
+  <data name="Osd_DualOutputDisconnected" xml:space="preserve">
+    <value>Dual Output stopped because a device disconnected.</value>
   </data>
 </root>

@@ -236,9 +236,9 @@ namespace QuickAudioSwitcher.Core.Services.DualOutput
                 thread.Start();
             }
 
-            // Wait briefly for worker to transition out of Starting (max 500 ms).
+            // Wait for worker to transition out of Starting (max 1500 ms for Bluetooth wakeups).
             var spin = new SpinWait();
-            int deadline = Environment.TickCount + 500;
+            int deadline = Environment.TickCount + 1500;
             while (_state == DualOutputState.Starting && unchecked(deadline - Environment.TickCount) > 0)
             {
                 spin.SpinOnce();

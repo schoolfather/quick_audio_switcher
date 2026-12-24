@@ -8,6 +8,7 @@ using QuickAudioSwitcher.Core;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Core.Services.DualOutput;
 using QuickAudioSwitcher.Services;
 using QuickAudioSwitcher.ViewModels;
 using QuickAudioSwitcher.Views;
@@ -95,6 +96,7 @@ namespace QuickAudioSwitcher
         private AmbientSoundscapeService? _ambientSoundscape;
         private HearingSafetyService? _hearingSafety;
         private AudioDoctorService? _audioDoctor;
+        private DualOutputEngine? _dualOutputEngine;
         private SoundboardService? _soundboard;
         private BatteryServiceProxy? _batteryServiceProxy;
         private string? _peakMonitoredRenderId;
@@ -112,6 +114,7 @@ namespace QuickAudioSwitcher
         public IAmbientSoundscapeService? AmbientSoundscape => _ambientSoundscape;
         public IHearingSafetyService? HearingSafety => _hearingSafety;
         public IAudioDoctorService? AudioDoctor => _audioDoctor;
+        public IDualOutputEngine? DualOutput => _dualOutputEngine;
         public IPushToTalkService? PushToTalk => _pttService;
         public ISoundboardService? Soundboard => _soundboard;
 
@@ -575,6 +578,16 @@ namespace QuickAudioSwitcher
 
                 _audioDoctor = new AudioDoctorService(_deviceService, _settingsManager, _hearingSafety);
 
+                _dualOutputEngine = new DualOutputEngine();
+                _dualOutputEngine.Stopped += (_, ev) =>
+                {
+                    if (ev.DeviceInvalidated)
+                    {
+                        Dispatcher.BeginInvoke(() =>
+                            _osdService.ShowInfo(Loc.Get("Osd_DualOutputDisconnected"), Wpf.Ui.Controls.SymbolRegular.PlugDisconnected24));
+                    }
+                };
+
                 _soundboard = new SoundboardService(
                     _settingsManager,
                     _deviceService,
@@ -589,6 +602,7 @@ namespace QuickAudioSwitcher
 
                 _flyout.AttachFocusServices(_ambientSoundscape, _hearingSafety);
                 _flyout.AttachAudioDoctor(_audioDoctor);
+                _flyout.AttachDualOutput(_dualOutputEngine);
                 _flyout.AttachSoundboardService(_soundboard);
 
                 // The app lives hidden in the tray: when none of its windows has been in use for a minute, hand back unused memory.
@@ -1838,6 +1852,7 @@ namespace QuickAudioSwitcher
                         _settingsWindow = new SettingsWindow(_settingsManager, _deviceService, _profileManager, _ruleEngine!, _licenseService, _inputHook?.HotkeyService);
                         _settingsWindow.AttachSoundLabServices(_soundEnhancer, _btStereoGuard, _micSidetone, _publicSafeMode);
                         _settingsWindow.AttachAudioDoctor(_audioDoctor);
+                        _settingsWindow.AttachDualOutput(_dualOutputEngine);
                         _settingsWindow.HideInsteadOfClose = true;
                         _settingsWindow.IsVisibleChanged += (_, _) => UpdateInteractiveWindowOpenFlag();
                         _settingsWindow.ReplayOnboardingRequested += () => ShowOnboarding();
@@ -2054,6 +2069,8 @@ namespace QuickAudioSwitcher
             UpdateFlyoutEndpointPeakMonitoring(false);
             try { _ambientSoundscape?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
             _ambientSoundscape = null;
+            try { _dualOutputEngine?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            _dualOutputEngine = null;
             try { _hearingSafety?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
             _hearingSafety = null;
             try { _soundboard?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }

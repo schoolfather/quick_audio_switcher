@@ -13,10 +13,10 @@ Switch speakers and mics instantly, control per-app volume with `Alt` + Scroll, 
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64)-0078D4)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/)
 [![Languages](https://img.shields.io/badge/languages-EN%20%7C%20VI%20%7C%20DE%20%7C%20PT--BR-0A84FF)](#localization)
-[![Version](https://img.shields.io/badge/version-v5.5.0-27C93F)](https://github.com/schoolfather/quick_audio_switcher/releases/tag/v5.5.0)
+[![Version](https://img.shields.io/badge/version-v5.6.0-27C93F)](https://github.com/schoolfather/quick_audio_switcher/releases/tag/v5.6.0)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-[**Get it from Microsoft Store**](https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=github-readme) · [Portable ZIP](https://github.com/schoolfather/quick_audio_switcher/releases/tag/v5.5.0) · [Guides & Website](https://schoolfather.github.io/quick_audio_switcher/) · [Privacy Policy](PRIVACY_POLICY.md)
+[**Get it from Microsoft Store**](https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=github-readme) · [Portable ZIP](https://github.com/schoolfather/quick_audio_switcher/releases/tag/v5.6.0) · [Guides & Website](https://schoolfather.github.io/quick_audio_switcher/) · [Privacy Policy](PRIVACY_POLICY.md)
 
 </div>
 
@@ -52,7 +52,7 @@ winget install MTDStudio.SoundBar
 
 ### Portable ZIP *(No Install Needed)*
 
-Download `SoundBar_5.5.0.0_win-x64_portable.zip` (and its `.sha256` checksum) from **[GitHub Releases v5.5.0](https://github.com/schoolfather/quick_audio_switcher/releases/tag/v5.5.0)**, extract anywhere, and run `QuickAudioSwitcher.exe`. All Free features work 100% offline.
+Download `SoundBar_5.6.0.0_win-x64_portable.zip` (and its `.sha256` checksum) from **[GitHub Releases v5.6.0](https://github.com/schoolfather/quick_audio_switcher/releases/tag/v5.6.0)**, extract anywhere, and run `QuickAudioSwitcher.exe`. All Free features work 100% offline.
 
 ### Scoop
 
@@ -66,9 +66,19 @@ scoop install https://raw.githubusercontent.com/schoolfather/quick_audio_switche
 
 ---
 
-## What's New in v5.5.0
+## What's New in v5.6.0
 
-- **Audio Doctor (Free)** — 1-click scan & auto-fix right from the Flyout header and **Settings → Sound & Headphones** for 5 notorious Windows audio bugs:
+- **Dual Output (Pro)** — Play audio simultaneously to **any 2 wired, USB, or Bluetooth outputs** using 100% user-mode WASAPI loopback with zero virtual drivers:
+  - Adaptive PI + 64-bit Hermite clock-drift resampler (verified **49+ min continuous live BT 44.1 kHz → Wired 48 kHz + sleep/wake survival** with `0` underruns/overruns, `0.01 ms` fill error, and `~1.0%` 1-core CPU).
+  - Configurable **Sync Delay Offset (`0–400 ms`)**, independent Secondary volume, and automatic **Bluetooth-as-Primary pairing advisor (`180 ms`)**.
+- **Unified Meeting Mode (Pro)** — Replaces fragmented Call Autopilot & Smart Ducking with one unified card:
+  - Scans **all** active capture microphones (fixes secondary USB mic blindness and Win11 `26200+` `ConsentStore` gaps) plus multi-PID browser window titles (supports listen-only Google Meet / Teams / Zoom).
+  - Filters Discord notification pings (`> 1.2s` speech or mic), ignores OBS/NVIDIA Broadcast/Audacity by default, offers 1-click **"Ignore this call"** OSD toast, and resumes **only** the exact media sessions it paused.
+  - Choose one media action (`Pause Music`, `Duck to X%`, or `Mute Media`) plus optional Meeting Profile switch/restore, Auto Mic Lock, and Focus Soundscape pause.
+
+### Also in v5.5.0
+
+- **Audio Doctor (Free)** — 1-click scan & auto-fix right from the Flyout header and **Settings → Sound & Headphones** for 5 notorious Windows audio bugs.
   1. **Bluetooth Hands-Free Muffled Audio** — Switches render back to A2DP stereo, picks a non-BT fallback mic, and enables Bluetooth Stereo Guard.
   2. **Controller / Display Audio Hijack** — Reclaims default output from DualSense/Xbox controllers or NVIDIA/AMD/Intel HDMI audio and enables hijack protection.
   3. **Mic Muted or Too Low** — Unmutes and restores your default microphone to a safe working level.
@@ -89,8 +99,8 @@ Official Microsoft Store builds offer an optional **one-time purchase** (**Sound
 
 | Pro Suite | What It Adds |
 |---|---|
-| **Meeting & Gaming Automation** | Call Autopilot, Smart Auto-Ducking, Auto-Switch Rules & Audio Profiles |
-| **Virtual Chat-Mix & Smart Priority** | Game / Voice Chat balance & preferred device priority fallback |
+| **Meeting Mode & Smart Automation** | Multi-mic call detection (incl. listen-only browser meetings), Pause/Duck/Mute, Auto-Switch Rules & Audio Profiles |
+| **Dual Output & Virtual Chat-Mix** | Mirror audio to any 2 wired/Bluetooth devices with Sync Offset (`0–400 ms`) + live Game/Chat balance & device priority fallback |
 | **Multi-Layer Focus Soundscapes** | Blend 6 DSP ambient layers with Oscillation, 40Hz Gamma focus wave & Task Headline |
 | **Audio Scenes, 8-Pad Soundboard & Desk Visuals** | 1-click workflow scenes, WAV/MP3 sound pads, draggable Mini Now Playing Pill & click-through GPU Edge Visualizer |
 

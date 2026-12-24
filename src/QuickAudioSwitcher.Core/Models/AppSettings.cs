@@ -60,6 +60,7 @@ namespace QuickAudioSwitcher.Core.Models
         public SleepTimerSettings SleepTimer { get; set; } = new();
         public HearingSafetySettings HearingSafety { get; set; } = new();
         public MeetingModeSettings MeetingMode { get; set; } = new();
+        public DualOutputSettings DualOutput { get; set; } = new();
         public List<AudioSceneItem> AudioScenes { get; set; } = CreateDefaultAudioScenes();
         public List<SoundboardPadItem> SoundboardPads { get; set; } = CreateDefaultSoundboardPads();
         private double _soundboardMasterVolume = 0.8;
@@ -1143,5 +1144,30 @@ namespace QuickAudioSwitcher.Core.Models
             "soundrecorder",
             "speechruntime"
         ];
+    }
+
+    /// <summary>Dual Output Pro settings (simultaneous playback to 2 wired/Bluetooth render endpoints).</summary>
+    public class DualOutputSettings
+    {
+        private double _syncDelayOffsetMs;
+        private int _secondaryVolumePercent = 100;
+
+        public string PrimaryDeviceId { get; set; } = "";
+        public string SecondaryDeviceId { get; set; } = "";
+
+        public double SyncDelayOffsetMs
+        {
+            get => _syncDelayOffsetMs;
+            set => _syncDelayOffsetMs = Math.Clamp(double.IsFinite(value) ? value : 0.0, 0.0, 400.0);
+        }
+
+        public int SecondaryVolumePercent
+        {
+            get => _secondaryVolumePercent;
+            set => _secondaryVolumePercent = Math.Clamp(value, 0, 100);
+        }
+
+        /// <summary>Always defaults to false so startup CPU remains 0% unless explicitly opted in.</summary>
+        public bool AutoStartOnLaunch { get; set; } = false;
     }
 }
