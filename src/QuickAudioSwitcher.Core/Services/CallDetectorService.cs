@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 
 namespace QuickAudioSwitcher.Core.Services
@@ -76,20 +77,6 @@ namespace QuickAudioSwitcher.Core.Services
             "genshinimpact", "starrail", "pubg"
         };
 
-        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-        private delegate void WinEventProc(
-            IntPtr hWinEventHook,
-            uint eventType,
-            IntPtr hwnd,
-            int idObject,
-            int idChild,
-            uint dwEventThread,
-            uint dwmsEventTime);
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
-
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool IsWindowVisible(IntPtr hWnd);
@@ -99,23 +86,6 @@ namespace QuickAudioSwitcher.Core.Services
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int GetWindowTextW(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
-
-        [DllImport("user32.dll")]
-        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr SetWinEventHook(
-            uint eventMin,
-            uint eventMax,
-            IntPtr hmodWinEventProc,
-            WinEventProc lpfnWinEventProc,
-            uint idProcess,
-            uint idThread,
-            uint dwFlags);
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool UnhookWinEvent(IntPtr hWinEventHook);
 
         private readonly IMicrophoneWatcher _micWatcher;
         private readonly IAudioSessionService? _audioSessionService;
@@ -131,7 +101,7 @@ namespace QuickAudioSwitcher.Core.Services
         private readonly float _discordSpeechThreshold;
 
         private readonly object _sync = new();
-        private readonly WinEventProc _winEventDelegate;
+        private readonly Win32Native.WinEventDelegate _winEventDelegate;
         private IntPtr _foregroundHook;
         private IntPtr _nameChangeHook;
         private Timer? _wakeTimer;
@@ -688,7 +658,10 @@ namespace QuickAudioSwitcher.Core.Services
                     trimmed = Path.GetFileName(trimmed);
                 }
             }
-            catch { }
+            catch (ArgumentException)
+            {
+                // Window path may contain invalid characters; keep raw trimmed value.
+            }
 
             if (trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 trimmed = trimmed[..^4];
@@ -750,7 +723,7 @@ namespace QuickAudioSwitcher.Core.Services
         {
             if (_foregroundHook == IntPtr.Zero)
             {
-                _foregroundHook = SetWinEventHook(
+                _foregroundHook = Win32Native.SetWinEventHook(
                     EVENT_SYSTEM_FOREGROUND,
                     EVENT_SYSTEM_FOREGROUND,
                     IntPtr.Zero,
@@ -762,7 +735,7 @@ namespace QuickAudioSwitcher.Core.Services
 
             if (_nameChangeHook == IntPtr.Zero)
             {
-                _nameChangeHook = SetWinEventHook(
+                _nameChangeHook = Win32Native.SetWinEventHook(
                     EVENT_OBJECT_NAMECHANGE,
                     EVENT_OBJECT_NAMECHANGE,
                     IntPtr.Zero,
@@ -777,13 +750,15 @@ namespace QuickAudioSwitcher.Core.Services
         {
             if (_foregroundHook != IntPtr.Zero)
             {
-                try { UnhookWinEvent(_foregroundHook); } catch { }
+                try { Win32Native.UnhookWinEvent(_foregroundHook); }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
                 _foregroundHook = IntPtr.Zero;
             }
 
             if (_nameChangeHook != IntPtr.Zero)
             {
-                try { UnhookWinEvent(_nameChangeHook); } catch { }
+                try { Win32Native.UnhookWinEvent(_nameChangeHook); }
+                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
                 _nameChangeHook = IntPtr.Zero;
             }
         }
@@ -807,18 +782,20 @@ namespace QuickAudioSwitcher.Core.Services
 
         private void CancelWakeTimerLocked()
         {
-            try { _wakeTimer?.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
+            try { _wakeTimer?.Change(Timeout.Infinite, Timeout.Infinite); }
+            catch (ObjectDisposedException) { }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
         }
 
         private void DisposeTimersLocked()
         {
             var wake = _wakeTimer;
             _wakeTimer = null;
-            try { wake?.Dispose(); } catch { }
+            ComHelper.SafeDispose(wake);
 
             var winDebounce = _winEventDebounceTimer;
             _winEventDebounceTimer = null;
-            try { winDebounce?.Dispose(); } catch { }
+            ComHelper.SafeDispose(winDebounce);
         }
 
         private void ResetState(bool raiseEvent)
@@ -858,14 +835,14 @@ namespace QuickAudioSwitcher.Core.Services
             var list = new List<VisibleWindowInfo>();
             var pidNameCache = new Dictionary<int, string>();
 
-            EnumWindows((hWnd, _) =>
+            Win32Native.EnumWindows((hWnd, _) =>
             {
                 if (!IsWindowVisible(hWnd)) return true;
 
                 int length = GetWindowTextLengthW(hWnd);
                 if (length <= 0) return true;
 
-                GetWindowThreadProcessId(hWnd, out uint rawPid);
+                Win32Native.GetWindowThreadProcessId(hWnd, out uint rawPid);
                 int pid = unchecked((int)rawPid);
                 if (pid <= 0) return true;
 

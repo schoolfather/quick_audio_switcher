@@ -330,7 +330,7 @@ namespace QuickAudioSwitcher.Core.Services
 
         private void UpdateBatteryCache(string cleanName, object rawLevel)
         {
-            int level = Math.Clamp(Convert.ToInt32(rawLevel), 0, 100);
+            int level = Math.Clamp(Convert.ToInt32(rawLevel, System.Globalization.CultureInfo.InvariantCulture), 0, 100);
             int oldLevel = _batteryCache.GetOrAdd(cleanName, -1);
             _batteryCache[cleanName] = level;
 
@@ -360,6 +360,7 @@ namespace QuickAudioSwitcher.Core.Services
                 _batteryCache.Clear();
                 _deviceIdToName.Clear();
             }
+            GC.SuppressFinalize(this);
         }
     }
 }

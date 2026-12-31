@@ -39,7 +39,7 @@ namespace QuickAudioSwitcher.Services
         /// </summary>
         public static void PlayUiSound(UiSound sound, AppSettings? settings = null)
         {
-            var general = settings?.General ?? App.Settings?.General;
+            var general = settings?.General;
             if (general != null && !general.EnableUiSounds)
             {
                 return;

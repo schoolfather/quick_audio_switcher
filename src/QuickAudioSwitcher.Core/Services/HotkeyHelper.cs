@@ -106,7 +106,7 @@ namespace QuickAudioSwitcher.Core.Services
             // 1. Check against Windows Reserved Shortcuts
             if (ReservedSystemShortcuts.Contains(chordString))
             {
-                conflictMessage = string.Format(CoreText.Get("Hotkey_ConflictReserved", "Hotkey '{0}' conflicts with a Windows reserved shortcut."), chordString);
+                conflictMessage = string.Format(System.Globalization.CultureInfo.CurrentCulture, CoreText.Get("Hotkey_ConflictReserved", "Hotkey '{0}' conflicts with a Windows reserved shortcut."), chordString);
                 return true;
             }
 
@@ -127,7 +127,7 @@ namespace QuickAudioSwitcher.Core.Services
 
                         if (modifiersMatch)
                         {
-                            conflictMessage = string.Format(CoreText.Get("Hotkey_ConflictExisting", "Hotkey '{0}' conflicts with an existing assignment."), chordString);
+                            conflictMessage = string.Format(System.Globalization.CultureInfo.CurrentCulture, CoreText.Get("Hotkey_ConflictExisting", "Hotkey '{0}' conflicts with an existing assignment."), chordString);
                             return true;
                         }
                     }

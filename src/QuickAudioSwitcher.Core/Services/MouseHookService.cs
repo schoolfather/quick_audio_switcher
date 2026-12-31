@@ -17,12 +17,10 @@ public class MouseHookService : IDisposable
     private readonly Channel<MouseWheelEvent> _channel;
     private readonly CancellationTokenSource _cts = new();
 
-    private Thread? _hookThread;
-    private uint _hookThreadId;
+    private readonly Win32MessageLoopThread _messageLoop = new();
     private nint _hookHandle = nint.Zero;
     private Win32Native.HookProc? _hookDelegate;
     private GCHandle _gcHandle;
-    private TaskCompletionSource<bool>? _initTcs;
     private Task? _consumerTask;
 
     private int _altSuppressionArmed; // 0 = unfree, 1 = armed
@@ -56,7 +54,7 @@ public class MouseHookService : IDisposable
     private void OnUnhandledException(object? sender, UnhandledExceptionEventArgs e) => Dispose();
 
     /// <summary>True while the low-level mouse hook is installed.</summary>
-    public bool IsHookActive => _hookThread != null && _hookThread.IsAlive;
+    public bool IsHookActive => _messageLoop.IsRunning;
 
     /// <summary>
     /// Follows the setting: the hook exists only while Alt+scroll is switched on, so a user who turns it off has no
@@ -84,21 +82,10 @@ public class MouseHookService : IDisposable
             if (!_settings.Enabled || !_settings.UseMouseWheel)
                 return false;
 
-            if (_hookThread != null && _hookThread.IsAlive)
+            if (_messageLoop.IsRunning)
                 return true;
 
-            _initTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-            _hookThread = new Thread(HookThreadProc)
-            {
-                Name = "QAS_MouseHookThread",
-                IsBackground = true
-            };
-            _hookThread.SetApartmentState(ApartmentState.STA);
-            _hookThread.Start();
-
-            bool ready = _initTcs.Task.Wait(TimeSpan.FromMilliseconds(500));
-            return ready && _initTcs.Task.Result;
+            return _messageLoop.Start("QAS_MouseHookThread", InstallHookOnLoopThread, CleanupHookOnLoopThread, initTimeoutMs: 500);
         }
     }
 
@@ -106,60 +93,31 @@ public class MouseHookService : IDisposable
     {
         lock (_syncLock)
         {
-            if (_hookThreadId != 0)
-            {
-                Win32Native.PostThreadMessage(_hookThreadId, Win32Native.WM_QUIT, 0, 0);
-                if (_hookThread != null && _hookThread.IsAlive)
-                {
-                    _hookThread.Join(TimeSpan.FromMilliseconds(200));
-                }
-                _hookThread = null;
-                _hookThreadId = 0;
-            }
+            _messageLoop.Stop(joinTimeoutMs: 200);
         }
     }
 
-    private void HookThreadProc()
+    private bool InstallHookOnLoopThread()
     {
-        try
+        _hookDelegate = HookCallback;
+        _gcHandle = GCHandle.Alloc(_hookDelegate, GCHandleType.Normal);
+
+        nint hMod = Win32Native.GetModuleHandle(null);
+        _hookHandle = Win32Native.SetWindowsHookEx(Win32Native.WH_MOUSE_LL, _hookDelegate, hMod, 0);
+        return _hookHandle != nint.Zero;
+    }
+
+    private void CleanupHookOnLoopThread()
+    {
+        if (_hookHandle != nint.Zero)
         {
-            _hookDelegate = HookCallback;
-            _gcHandle = GCHandle.Alloc(_hookDelegate, GCHandleType.Normal);
-
-            nint hMod = Win32Native.GetModuleHandle(null);
-            _hookHandle = Win32Native.SetWindowsHookEx(Win32Native.WH_MOUSE_LL, _hookDelegate, hMod, 0);
-
-            if (_hookHandle == nint.Zero)
-            {
-                _initTcs?.TrySetResult(false);
-                return;
-            }
-
-            _hookThreadId = Win32Native.GetCurrentThreadId();
-            _initTcs?.TrySetResult(true);
-
-            while (Win32Native.GetMessage(out var msg, nint.Zero, 0, 0) > 0)
-            {
-                Win32Native.TranslateMessage(ref msg);
-                Win32Native.DispatchMessage(ref msg);
-            }
+            Win32Native.UnhookWindowsHookEx(_hookHandle);
+            _hookHandle = nint.Zero;
         }
-        catch (Exception ex)
-        {
-            _initTcs?.TrySetException(ex);
-        }
-        finally
-        {
-            if (_hookHandle != nint.Zero)
-            {
-                Win32Native.UnhookWindowsHookEx(_hookHandle);
-                _hookHandle = nint.Zero;
-            }
 
-            if (_gcHandle.IsAllocated)
-            {
-                _gcHandle.Free();
-            }
+        if (_gcHandle.IsAllocated)
+        {
+            _gcHandle.Free();
         }
     }
 
@@ -259,7 +217,7 @@ public class MouseHookService : IDisposable
                         int consumed = wheelSteps * Win32Native.WHEEL_DELTA;
                         Interlocked.Add(ref _accumulator, -consumed);
 
-                        _ = Task.Run(() => AltMouseWheelTriggered?.Invoke(this, wheelSteps));
+                        _ = Task.Run(() => AltMouseWheelTriggered?.Invoke(this, wheelSteps), ct);
                     }
                 }
             }

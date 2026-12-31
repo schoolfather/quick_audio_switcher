@@ -341,14 +341,33 @@ try {
         $ctx.Detail = ($details -join ", ")
     }
 
-    # Step 2: Strict Debug build
-    Invoke-GateStep -StepNumber 2 -TotalSteps $totalSteps -Title "Strict Debug build (TreatWarningsAsErrors)" -Action {
+    # Step 2: Rust DSP tests + release build + Strict Debug build
+    Invoke-GateStep -StepNumber 2 -TotalSteps $totalSteps -Title "Rust DSP + Strict Debug build (TreatWarningsAsErrors)" -Action {
         param($ctx)
+        $rustCrate = Join-Path $root "native\soundbar_dsp"
+        $cargoCmd = Get-Command cargo -ErrorAction SilentlyContinue
+        $cargoExe = if ($cargoCmd) { $cargoCmd.Source } else { Join-Path $env:USERPROFILE ".cargo\bin\cargo.exe" }
+        if (-not (Test-Path -LiteralPath $cargoExe)) {
+            throw "cargo.exe not found on PATH or at '$cargoExe'."
+        }
+        Push-Location $rustCrate
+        try {
+            & $cargoExe test --release
+            if ($LASTEXITCODE -ne 0) {
+                throw "cargo test --release failed with exit code $LASTEXITCODE."
+            }
+            & $cargoExe build --release --target x86_64-pc-windows-msvc
+            if ($LASTEXITCODE -ne 0) {
+                throw "cargo build --release --target x86_64-pc-windows-msvc failed with exit code $LASTEXITCODE."
+            }
+        } finally {
+            Pop-Location
+        }
         & dotnet build $slnPath -c Debug -p:TreatWarningsAsErrors=true -nologo
         if ($LASTEXITCODE -ne 0) {
             throw "Debug build failed with exit code $LASTEXITCODE."
         }
-        $ctx.Detail = "0 warnings, 0 errors"
+        $ctx.Detail = "Rust DSP + Debug: 0 warnings, 0 errors"
     }
 
     # Step 3: Strict Release build
@@ -407,7 +426,7 @@ try {
                 throw "'version' produced non-empty stderr: $($verRes.StdErr.Trim())"
             }
             $verLine = $verRes.StdOut.Trim()
-            if ([string]::IsNullOrWhiteSpace($verLine) -or $verLine -notmatch 'SoundBar Beta') {
+            if ([string]::IsNullOrWhiteSpace($verLine) -or $verLine -notmatch 'SoundBar') {
                 throw "'version' stdout did not contain expected banner. Got: '$verLine'"
             }
             Write-Host "  version     : OK ($verLine)" -ForegroundColor DarkGray

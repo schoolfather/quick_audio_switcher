@@ -4,17 +4,17 @@ using QuickAudioSwitcher.Core.Models;
 namespace QuickAudioSwitcher.Core.Services
 {
     /// <summary>
-    /// Legacy Open Beta cutoff helpers plus SoundBar v5.4.0.0 versioned trial rules:
+    /// Legacy Open Beta cutoff helpers plus SoundBar v6.1.0.0 versioned trial rules:
     /// returning Beta users automatically receive a 14-day Pro Thank-You Trial, while
-    /// brand-new installs receive a 7-day Pro Trial (never locked out by the legacy 3-day cutoff).
+    /// brand-new installs receive a 3-day Pro Trial (never locked out by the legacy cutoff).
     /// </summary>
     public static class FreeProProgram
     {
         public const int OfferDays = 3;
         public const int WelcomeTrialDays = 3;
 
-        /// <summary>v5.4.0.0 trial length for brand-new installs.</summary>
-        public const int NewInstallTrialDays = 7;
+        /// <summary>Trial length for brand-new installs (shortened from 7 to 3 days in v6.1).</summary>
+        public const int NewInstallTrialDays = 3;
 
         /// <summary>v5.4.0.0 Thank-You trial length for returning Beta users.</summary>
         public const int ReturningBetaTrialDays = 14;

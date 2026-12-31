@@ -134,34 +134,41 @@ namespace QuickAudioSwitcher.Core.Services
                 string? savedReturn = pendingReturnId;
                 int stabilizationMs = IsBluetoothAudio(targetDevice) ? 800 : 500;
 
-                void PerformConnectSwitch()
+                async Task PerformConnectSwitchAsync()
                 {
-                    if (_disposed || !IsEnabled) return;
-                    // Verify device is still active after stabilization window
-                    var stillActive = _devices.GetActiveDevices(EDataFlow.eRender)
-                        .FirstOrDefault(d => string.Equals(d.Id, targetDevice.Id, StringComparison.OrdinalIgnoreCase));
-                    if (stillActive == null) return;
-
-                    var current = _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia);
-                    bool alreadyDefault = string.Equals(current?.Id, stillActive.Id, StringComparison.OrdinalIgnoreCase);
-                    bool ok = true;
-
-                    if (!alreadyDefault)
+                    try
                     {
-                        bool linkComms = _settingsManager.CurrentSettings.Devices.KeepCommunicationsLinked;
-                        var result = DeviceSwitch.SetOutputAsync(_devices, stillActive.Id, linkComms).GetAwaiter().GetResult();
-                        ok = result.Success;
-                    }
+                        if (_disposed || !IsEnabled) return;
+                        // Verify device is still active after stabilization window
+                        var stillActive = _devices.GetActiveDevices(EDataFlow.eRender)
+                            .FirstOrDefault(d => string.Equals(d.Id, targetDevice.Id, StringComparison.OrdinalIgnoreCase));
+                        if (stillActive == null) return;
 
-                    if (ok)
-                    {
-                        lock (_lock)
+                        var current = _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia);
+                        bool alreadyDefault = string.Equals(current?.Id, stillActive.Id, StringComparison.OrdinalIgnoreCase);
+                        bool ok = true;
+
+                        if (!alreadyDefault)
                         {
-                            _switchedToId = stillActive.Id;
-                            _returnToId = savedReturn;
-                            _lastKnownDefaultId = stillActive.Id;
+                            bool linkComms = _settingsManager.CurrentSettings.Devices.KeepCommunicationsLinked;
+                            var result = await DeviceSwitch.SetOutputAsync(_devices, stillActive.Id, linkComms).ConfigureAwait(false);
+                            ok = result.Success;
                         }
-                        Switched?.Invoke(this, (stillActive, true));
+
+                        if (ok)
+                        {
+                            lock (_lock)
+                            {
+                                _switchedToId = stillActive.Id;
+                                _returnToId = savedReturn;
+                                _lastKnownDefaultId = stillActive.Id;
+                            }
+                            Switched?.Invoke(this, (stillActive, true));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        DiagnosticLogger.Instance.LogSwallowed(ex);
                     }
                 }
 
@@ -169,28 +176,43 @@ namespace QuickAudioSwitcher.Core.Services
                 {
                     if (_schedule != null)
                     {
-                        _schedule(TimeSpan.FromMilliseconds(stabilizationMs), PerformConnectSwitch);
+                        _schedule(TimeSpan.FromMilliseconds(stabilizationMs), () => _ = PerformConnectSwitchAsync());
                     }
                     else
                     {
-                        _ = Task.Delay(stabilizationMs).ContinueWith(_ => PerformConnectSwitch(), TaskScheduler.Default);
+                        _ = Task.Delay(stabilizationMs).ContinueWith(_ => PerformConnectSwitchAsync(), TaskScheduler.Default).Unwrap();
                     }
                 }
                 else
                 {
-                    PerformConnectSwitch();
+                    _ = PerformConnectSwitchAsync();
                 }
                 return;
             }
 
             if (returnTo != null)
             {
+                var targetReturn = returnTo;
+                _ = PerformReturnSwitchAsync(targetReturn);
+            }
+
+            lock (_lock)
+            {
+                _lastKnownDefaultId = _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)?.Id;
+            }
+        }
+
+        private async Task PerformReturnSwitchAsync(AudioDeviceInfo returnTo)
+        {
+            try
+            {
+                if (_disposed || !IsEnabled) return;
                 var current = _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia);
                 bool ok = true;
                 if (!string.Equals(current?.Id, returnTo.Id, StringComparison.OrdinalIgnoreCase))
                 {
                     bool linkComms = _settingsManager.CurrentSettings.Devices.KeepCommunicationsLinked;
-                    var result = DeviceSwitch.SetOutputAsync(_devices, returnTo.Id, linkComms).GetAwaiter().GetResult();
+                    var result = await DeviceSwitch.SetOutputAsync(_devices, returnTo.Id, linkComms).ConfigureAwait(false);
                     ok = result.Success;
                 }
                 if (ok)
@@ -198,10 +220,9 @@ namespace QuickAudioSwitcher.Core.Services
                     Switched?.Invoke(this, (returnTo, false));
                 }
             }
-
-            lock (_lock)
+            catch (Exception ex)
             {
-                _lastKnownDefaultId = _devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)?.Id;
+                DiagnosticLogger.Instance.LogSwallowed(ex);
             }
         }
 

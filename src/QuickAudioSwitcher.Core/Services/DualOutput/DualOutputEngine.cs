@@ -30,6 +30,14 @@ namespace QuickAudioSwitcher.Core.Services.DualOutput
         private double _syncDelayOffsetMs;
         private volatile float _secondaryVolume = 1.0f;
         private volatile AdaptiveDriftResampler? _activeResampler;
+        private volatile Dsp.SoundBarDspEngine? _dspEngine;
+
+        /// <summary>Optional zero-GC Rust DSP engine applied to the secondary render stream when EQ is enabled.</summary>
+        public Dsp.SoundBarDspEngine? DspEngine
+        {
+            get => _dspEngine;
+            set => _dspEngine = value;
+        }
 
         private CancellationTokenSource? _cts;
         private ManualResetEvent? _cancelEvent;
@@ -305,8 +313,12 @@ namespace QuickAudioSwitcher.Core.Services.DualOutput
 
             bool wasActive = thread != null || _state != DualOutputState.Stopped;
 
-            try { cts?.Cancel(); } catch { }
-            try { cancelEvent?.Set(); } catch { }
+            try { cts?.Cancel(); }
+            catch (ObjectDisposedException) { }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            try { cancelEvent?.Set(); }
+            catch (ObjectDisposedException) { }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
 
             if (thread != null && thread.IsAlive && Thread.CurrentThread != thread)
             {
@@ -318,8 +330,8 @@ namespace QuickAudioSwitcher.Core.Services.DualOutput
             _secondaryDeviceId = null;
             _state = DualOutputState.Stopped;
 
-            try { cancelEvent?.Dispose(); } catch { }
-            try { cts?.Dispose(); } catch { }
+            ComHelper.SafeDispose(cancelEvent);
+            ComHelper.SafeDispose(cts);
 
             return wasActive ? new DualOutputStoppedEventArgs(reason) : null;
         }
@@ -385,8 +397,8 @@ namespace QuickAudioSwitcher.Core.Services.DualOutput
                         var oldEvt = _cancelEvent;
                         _cts = null;
                         _cancelEvent = null;
-                        try { oldEvt?.Dispose(); } catch { }
-                        try { oldCts?.Dispose(); } catch { }
+                        ComHelper.SafeDispose(oldEvt);
+                        ComHelper.SafeDispose(oldCts);
 
                         _primaryDeviceId = null;
                         _secondaryDeviceId = null;
@@ -800,6 +812,11 @@ namespace QuickAudioSwitcher.Core.Services.DualOutput
                             int framesToWrite = (int)secAvail;
                             int samplesToWrite = framesToWrite * secFmt.nChannels;
                             resampler.PullOutput(renderScratch.AsSpan(0, samplesToWrite), framesToWrite);
+                            var dsp = _dspEngine;
+                            if (dsp != null && dsp.EqEnabled)
+                            {
+                                dsp.ProcessOutputInterleaved(renderScratch, framesToWrite);
+                            }
                             ConvertFromFloatToNative(
                                 renderScratch,
                                 framesToWrite,
@@ -821,15 +838,18 @@ namespace QuickAudioSwitcher.Core.Services.DualOutput
             {
                 if (secondaryStarted && secondaryClient != null)
                 {
-                    try { secondaryClient.Stop(); } catch { }
+                    try { secondaryClient.Stop(); }
+                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
                 }
                 if (loopbackStarted && loopbackClient != null)
                 {
-                    try { loopbackClient.Stop(); } catch { }
+                    try { loopbackClient.Stop(); }
+                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
                 }
                 if (silentStarted && silentClient != null)
                 {
-                    try { silentClient.Stop(); } catch { }
+                    try { silentClient.Stop(); }
+                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
                 }
 
                 if (secondaryFmtPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(secondaryFmtPtr);
@@ -846,7 +866,7 @@ namespace QuickAudioSwitcher.Core.Services.DualOutput
                 ComHelper.SafeRelease(ref primaryDevice);
                 ComHelper.SafeRelease(ref enumerator);
 
-                try { renderEvent?.Dispose(); } catch { }
+                ComHelper.SafeDispose(renderEvent);
             }
         }
 

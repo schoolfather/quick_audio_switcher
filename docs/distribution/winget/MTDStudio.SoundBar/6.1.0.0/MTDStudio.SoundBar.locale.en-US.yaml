@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+
+PackageIdentifier: MTDStudio.SoundBar
+PackageVersion: 6.1.0.0
+PackageLocale: en-US
+Publisher: MTD Studio
+PublisherUrl: https://github.com/schoolfather/quick_audio_switcher
+PublisherSupportUrl: https://github.com/schoolfather/quick_audio_switcher/issues
+PrivacyUrl: https://github.com/schoolfather/quick_audio_switcher/blob/main/PRIVACY_POLICY.md
+Author: MTD Studio
+PackageName: SoundBar
+PackageUrl: https://github.com/schoolfather/quick_audio_switcher
+License: GPL-3.0
+LicenseUrl: https://github.com/schoolfather/quick_audio_switcher/blob/main/LICENSE
+Copyright: Copyright (c) 2026 MTD Studio
+ShortDescription: 1-click Windows audio switcher, Gamer Hub with Rust DSP 10-band EQ & RNNoise AI mic, auto game profiles, controller drift check, and mouse polling rate meter.
+Description: |-
+  SoundBar is a lightweight, open-source Windows 10/11 audio control center and Gamer Hub built on native WASAPI and a pure-Rust zero-GC DSP engine (soundbar_dsp.dll) with zero kernel drivers and zero telemetry.
+  Switch playback and recording devices in 1 click, control per-app volume and routing for free, configure 10-band EQ with FPS Footstep Boost and custom presets, run RNNoise 48 kHz AI mic noise suppression, and auto-switch devices, EQ, and mouse settings per game.
+  Includes Audio Doctor, free L/R stereo balance, live XInput controller drift check, mouse polling rate (Hz) meter with 6/11 preset, and a 2-step Dark Cyan onboarding with 4-language support (en, vi, de, pt-BR).
+  Optional Pro add-on in Microsoft Store adds Dual Output (2 wired/Bluetooth devices simultaneously with adaptive clock-drift sync), Unified Meeting Mode, Virtual Chat-Mix, Focus Soundscape Studio, and Zero-Server Cloud Sync.
+Moniker: soundbar
+Tags:
+- audio
+- audio-switcher
+- bluetooth
+- controller-drift
+- dual-audio
+- eartrumpet-alternative
+- equalizer
+- gaming
+- meeting-mode
+- microphone
+- mixer
+- mouse-polling-rate
+- per-app-volume
+- rnnoise
+- routing
+- sound
+- tray
+- volume
+- windows11
+ReleaseNotes: |-
+  - Completed SoundBar v6.1 Gamer Hub (960x640): full Profile & Auto-Switch Rule editors (Create/Edit/Activate/Delete), Custom EQ preset save/apply/delete, interactive Smart Meeting Mode & Focus Soundscape controls, full Settings tab (language dropdown en/vi/de/pt-BR/system, hotkeys, Hijack Guard, diagnostic bundle), and cleaned-up Mouse tab.
+  - Added 2-step Dark Cyan Onboarding with instant 4-language selector, prominent Start with Windows toggle, favorite device selection, 3-day full-feature Pro trial (14 days for returning beta users), and refreshed Dark Cyan Pro Paywall.
+  - Improved stability: async MSIX startup check off the UI thread, Roslyn & COM disposal hardening, dynamic version readout, and pruned legacy v5 strings (1,320-key parity across 4 languages).
+  - Core v6 platform: pure-Rust zero-GC DSP (soundbar_dsp.dll: 10-band EQ + RNNoise 48 kHz AI mic), Per-Game Auto-Profiles, XInput controller drift check, mouse polling rate (Hz) meter, free L/R balance, Bluetooth HFP/A2DP fix, Dual Output, and EcoQoS low-RAM trimming.
+ReleaseNotesUrl: https://github.com/schoolfather/quick_audio_switcher/releases/tag/v6.1.0
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

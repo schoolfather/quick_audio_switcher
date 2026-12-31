@@ -60,7 +60,7 @@ namespace QuickAudioSwitcher.Core.Services
             if (ex != null)
             {
                 sb.AppendLine();
-                sb.Append($"Exception: {ex.GetType().FullName}: {ex.Message}");
+                sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"Exception: {ex.GetType().FullName}: {ex.Message}");
                 if (!string.IsNullOrEmpty(ex.StackTrace))
                 {
                     sb.AppendLine();
@@ -69,7 +69,7 @@ namespace QuickAudioSwitcher.Core.Services
                 if (ex.InnerException != null)
                 {
                     sb.AppendLine();
-                    sb.Append($"Inner: {ex.InnerException.GetType().FullName}: {ex.InnerException.Message}");
+                    sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"Inner: {ex.InnerException.GetType().FullName}: {ex.InnerException.Message}");
                 }
             }
             WriteEntry("ERROR", sb.ToString());

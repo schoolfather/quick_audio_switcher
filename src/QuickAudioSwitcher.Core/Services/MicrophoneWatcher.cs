@@ -95,7 +95,7 @@ public class MicrophoneWatcher : IMicrophoneWatcher
         var prev = Interlocked.CompareExchange(ref _deviceEnumerator, created, null);
         if (prev != null)
         {
-            try { Marshal.ReleaseComObject(created); } catch { }
+            ComHelper.SafeRelease(created);
             return prev;
         }
         return created;
@@ -155,8 +155,7 @@ public class MicrophoneWatcher : IMicrophoneWatcher
             _deviceService.DevicesChanged -= OnDevicesChanged;
         }
 
-        try { cts?.Cancel(); } catch { }
-        try { cts?.Dispose(); } catch { }
+        ComHelper.SafeCancelAndDispose(cts);
 
         StopRegistryWatcher();
         ReleaseWasapiSessionSubscriptions();
@@ -324,21 +323,23 @@ public class MicrophoneWatcher : IMicrophoneWatcher
         _registryWaitHandle = null;
         if (waitHandle != null)
         {
-            try { waitHandle.Unregister(null); } catch { }
+            try { waitHandle.Unregister(null); }
+            catch (ObjectDisposedException) { }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
         }
 
         var key = _consentRegKey;
         _consentRegKey = null;
         if (key != null)
         {
-            try { key.Dispose(); } catch { }
+            ComHelper.SafeDispose(key);
         }
 
         var evt = _registryChangeEvent;
         _registryChangeEvent = null;
         if (evt != null)
         {
-            try { evt.Dispose(); } catch { }
+            ComHelper.SafeDispose(evt);
         }
     }
 
@@ -381,16 +382,7 @@ public class MicrophoneWatcher : IMicrophoneWatcher
         _cachedSessionManagers.Clear();
     }
 
-    private static void SafeReleaseComObject(object? obj)
-    {
-        if (obj == null) return;
-        try
-        {
-            if (Marshal.IsComObject(obj))
-                Marshal.ReleaseComObject(obj);
-        }
-        catch { }
-    }
+    private static void SafeReleaseComObject(object? obj) => ComHelper.SafeRelease(obj);
 
     /// <summary>
     /// Preserved for 100% backward compatibility with existing tests and SLA (&lt; 3000 ms for 1000 cycles).
@@ -584,7 +576,10 @@ public class MicrophoneWatcher : IMicrophoneWatcher
                     {
                         captureDev.GetId(out captureId);
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        DiagnosticLogger.Instance.LogSwallowed(ex);
+                    }
                     if (string.IsNullOrEmpty(captureId))
                         continue;
 

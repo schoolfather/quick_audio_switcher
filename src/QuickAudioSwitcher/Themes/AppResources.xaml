@@ -101,7 +101,7 @@
         <Setter Property="IsMoveToPointEnabled" Value="True"/>
         <Setter Property="Minimum" Value="0"/>
         <Setter Property="Maximum" Value="100"/>
-        <Setter Property="Height" Value="24"/>
+        <Setter Property="Height" Value="22"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Focusable" Value="True"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -109,28 +109,35 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
                     <Grid VerticalAlignment="Center" Height="{TemplateBinding Height}" Background="Transparent" Cursor="Hand">
+                        <!-- Sleek macOS Sequoia/Tahoe 6px capsule track centered inside 22px hit target -->
                         <Border x:Name="TrackBackground"
-                                Height="22"
-                                CornerRadius="11"
-                                Background="{DynamicResource LiquidPillBrush}"
+                                Height="6"
+                                CornerRadius="3"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource MacPillTrackBrush}"
                                 BorderBrush="{DynamicResource LiquidCardRimBrush}"
-                                BorderThickness="1"
+                                BorderThickness="0.75"
                                 SnapsToDevicePixels="True"/>
-                        <Track x:Name="PART_Track" Height="22">
+                        <Track x:Name="PART_Track" Height="22" VerticalAlignment="Center">
                             <Track.DecreaseRepeatButton>
-                                <RepeatButton Style="{x:Null}" Command="{x:Static Slider.DecreaseLarge}" Focusable="False">
+                                <RepeatButton Style="{x:Null}" Command="{x:Static Slider.DecreaseLarge}" Focusable="False" VerticalAlignment="Stretch">
                                     <RepeatButton.Template>
                                         <ControlTemplate TargetType="RepeatButton">
-                                            <Border Background="{DynamicResource LiquidAccentGradientBrush}"
-                                                    CornerRadius="11,0,0,11"
-                                                    Margin="1,1,0,1"
-                                                    SnapsToDevicePixels="True"/>
+                                            <Grid Background="Transparent" VerticalAlignment="Stretch">
+                                                <!-- Extend -8px (exact half-thumb width) under thumb center so no vertical seam ever appears -->
+                                                <Border Height="6"
+                                                        VerticalAlignment="Center"
+                                                        Background="{DynamicResource MacAccentBrush}"
+                                                        CornerRadius="3,0,0,3"
+                                                        Margin="0,0,-8,0"
+                                                        SnapsToDevicePixels="True"/>
+                                            </Grid>
                                         </ControlTemplate>
                                     </RepeatButton.Template>
                                 </RepeatButton>
                             </Track.DecreaseRepeatButton>
                             <Track.IncreaseRepeatButton>
-                                <RepeatButton Style="{x:Null}" Command="{x:Static Slider.IncreaseLarge}" Focusable="False">
+                                <RepeatButton Style="{x:Null}" Command="{x:Static Slider.IncreaseLarge}" Focusable="False" VerticalAlignment="Stretch">
                                     <RepeatButton.Template>
                                         <ControlTemplate TargetType="RepeatButton">
                                             <Border Background="Transparent"/>
@@ -139,34 +146,31 @@
                                 </RepeatButton>
                             </Track.IncreaseRepeatButton>
                             <Track.Thumb>
-                                <Thumb x:Name="PART_Thumb" Style="{x:Null}" Width="22" Height="22" Focusable="False">
+                                <Thumb x:Name="PART_Thumb" Style="{x:Null}" Width="16" Height="16" VerticalAlignment="Center" Focusable="False">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Grid Width="22" Height="22" Background="Transparent">
-                                                <!-- Crisp lightweight glow ring shown on hover/drag (zero uncached DropShadowEffect) -->
+                                            <Grid Width="16" Height="16" Background="Transparent" ClipToBounds="False">
+                                                <!-- Lightweight glow halo on hover/drag (zero uncached DropShadowEffect) -->
                                                 <Border x:Name="ThumbGlowRing"
                                                         Width="22" Height="22"
                                                         CornerRadius="11"
-                                                        Margin="-2"
-                                                        BorderBrush="{DynamicResource MacAccentBrush}"
-                                                        BorderThickness="2"
+                                                        Margin="-3"
+                                                        Background="{DynamicResource MacAccentBrush}"
                                                         Opacity="0"
                                                         IsHitTestVisible="False"/>
                                                 <Border x:Name="ThumbLens"
-                                                        Width="22" Height="22"
-                                                        CornerRadius="11"
-                                                        Background="#F8FFFFFF"
-                                                        BorderBrush="{DynamicResource LiquidThumbBorderBrush}"
-                                                        BorderThickness="1"
+                                                        Width="16" Height="16"
+                                                        CornerRadius="8"
+                                                        Background="#FFFFFFFF"
+                                                        BorderBrush="#29000000"
+                                                        BorderThickness="0.75"
                                                         RenderTransformOrigin="0.5,0.5"
                                                         SnapsToDevicePixels="True">
                                                     <Border.RenderTransform>
                                                         <ScaleTransform x:Name="ThumbScale" ScaleX="1" ScaleY="1"/>
                                                     </Border.RenderTransform>
-                                                    <Border Margin="1.5"
-                                                            CornerRadius="9.5"
-                                                            BorderBrush="{DynamicResource LiquidThumbInnerRimBrush}"
-                                                            BorderThickness="0.75"
+                                                    <Border Margin="1"
+                                                            CornerRadius="7"
                                                             Background="{DynamicResource LiquidSheenBrush}"
                                                             IsHitTestVisible="False"/>
                                                 </Border>
@@ -174,18 +178,18 @@
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="ThumbLens" Property="BorderBrush" Value="{DynamicResource MacAccentBrush}"/>
-                                                    <Setter TargetName="ThumbGlowRing" Property="Opacity" Value="0.28"/>
+                                                    <Setter TargetName="ThumbGlowRing" Property="Opacity" Value="0.22"/>
                                                     <Trigger.EnterActions>
                                                         <BeginStoryboard>
                                                             <Storyboard>
-                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleX" To="1.08" Duration="0:0:0.14">
+                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleX" To="1.12" Duration="0:0:0.14">
                                                                     <DoubleAnimation.EasingFunction>
-                                                                        <BackEase Amplitude="0.3" EasingMode="EaseOut"/>
+                                                                        <BackEase Amplitude="0.28" EasingMode="EaseOut"/>
                                                                     </DoubleAnimation.EasingFunction>
                                                                 </DoubleAnimation>
-                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleY" To="1.08" Duration="0:0:0.14">
+                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleY" To="1.12" Duration="0:0:0.14">
                                                                     <DoubleAnimation.EasingFunction>
-                                                                        <BackEase Amplitude="0.3" EasingMode="EaseOut"/>
+                                                                        <BackEase Amplitude="0.28" EasingMode="EaseOut"/>
                                                                     </DoubleAnimation.EasingFunction>
                                                                 </DoubleAnimation>
                                                             </Storyboard>
@@ -210,17 +214,17 @@
                                                 </Trigger>
                                                 <Trigger Property="IsDragging" Value="True">
                                                     <Setter TargetName="ThumbLens" Property="BorderBrush" Value="{DynamicResource MacAccentBrush}"/>
-                                                    <Setter TargetName="ThumbLens" Property="BorderThickness" Value="1.5"/>
-                                                    <Setter TargetName="ThumbGlowRing" Property="Opacity" Value="0.48"/>
+                                                    <Setter TargetName="ThumbLens" Property="BorderThickness" Value="1.25"/>
+                                                    <Setter TargetName="ThumbGlowRing" Property="Opacity" Value="0.38"/>
                                                     <Trigger.EnterActions>
                                                         <BeginStoryboard>
                                                             <Storyboard>
-                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleX" To="1.12" Duration="0:0:0.1">
+                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleX" To="1.18" Duration="0:0:0.1">
                                                                     <DoubleAnimation.EasingFunction>
                                                                         <CubicEase EasingMode="EaseOut"/>
                                                                     </DoubleAnimation.EasingFunction>
                                                                 </DoubleAnimation>
-                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleY" To="1.12" Duration="0:0:0.1">
+                                                                <DoubleAnimation Storyboard.TargetName="ThumbScale" Storyboard.TargetProperty="ScaleY" To="1.18" Duration="0:0:0.1">
                                                                     <DoubleAnimation.EasingFunction>
                                                                         <CubicEase EasingMode="EaseOut"/>
                                                                     </DoubleAnimation.EasingFunction>
@@ -242,7 +246,7 @@
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="TrackBackground" Property="BorderBrush" Value="{DynamicResource MacAccentBrush}"/>
-                            <Setter TargetName="TrackBackground" Property="BorderThickness" Value="1.5"/>
+                            <Setter TargetName="TrackBackground" Property="BorderThickness" Value="1.25"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45"/>
@@ -550,40 +554,46 @@
         <Setter Property="Padding" Value="12,10"/>
     </Style>
 
-    <!-- macOS Sequoia Full-Height Pill Slider Style -->
+    <!-- macOS Sequoia Slim-Track Pill Slider Style -->
     <Style x:Key="MacPillSliderStyle" TargetType="Slider">
         <Setter Property="IsMoveToPointEnabled" Value="True"/>
         <Setter Property="Minimum" Value="0"/>
         <Setter Property="Maximum" Value="100"/>
-        <Setter Property="Height" Value="24"/>
+        <Setter Property="Height" Value="22"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
                     <Grid VerticalAlignment="Center" Height="{TemplateBinding Height}" Background="Transparent" Cursor="Hand">
-                        <!-- Rounded Pill Track -->
+                        <!-- Slim 6px capsule track centered inside 22px hit target -->
                         <Border x:Name="TrackBackground"
-                                Height="20"
-                                CornerRadius="10"
+                                Height="6"
+                                CornerRadius="3"
+                                VerticalAlignment="Center"
                                 Background="{DynamicResource MacPillTrackBrush}"
                                 BorderBrush="{DynamicResource MacCardBorderBrush}"
-                                BorderThickness="1"
+                                BorderThickness="0.75"
                                 SnapsToDevicePixels="True"/>
-                        <Track x:Name="PART_Track" Height="20">
+                        <Track x:Name="PART_Track" Height="22" VerticalAlignment="Center">
                             <Track.DecreaseRepeatButton>
-                                <RepeatButton Style="{x:Null}" Command="{x:Static Slider.DecreaseLarge}" Focusable="False">
+                                <RepeatButton Style="{x:Null}" Command="{x:Static Slider.DecreaseLarge}" Focusable="False" VerticalAlignment="Stretch">
                                     <RepeatButton.Template>
                                         <ControlTemplate TargetType="RepeatButton">
-                                            <Border Background="{DynamicResource MacPillFillBrush}"
-                                                    CornerRadius="10,0,0,10"
-                                                    Margin="1,1,0,1"/>
+                                            <Grid Background="Transparent" VerticalAlignment="Stretch">
+                                                <Border Height="6"
+                                                        VerticalAlignment="Center"
+                                                        Background="{DynamicResource MacPillFillBrush}"
+                                                        CornerRadius="3,0,0,3"
+                                                        Margin="0,0,-8,0"
+                                                        SnapsToDevicePixels="True"/>
+                                            </Grid>
                                         </ControlTemplate>
                                     </RepeatButton.Template>
                                 </RepeatButton>
                             </Track.DecreaseRepeatButton>
                             <Track.IncreaseRepeatButton>
-                                <RepeatButton Style="{x:Null}" Command="{x:Static Slider.IncreaseLarge}" Focusable="False">
+                                <RepeatButton Style="{x:Null}" Command="{x:Static Slider.IncreaseLarge}" Focusable="False" VerticalAlignment="Stretch">
                                     <RepeatButton.Template>
                                         <ControlTemplate TargetType="RepeatButton">
                                             <Border Background="Transparent"/>
@@ -592,15 +602,16 @@
                                 </RepeatButton>
                             </Track.IncreaseRepeatButton>
                             <Track.Thumb>
-                                <Thumb Style="{x:Null}" Width="20" Height="20" Focusable="False">
+                                <Thumb Style="{x:Null}" Width="16" Height="16" VerticalAlignment="Center" Focusable="False">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
                                             <Border x:Name="ThumbCircle"
-                                                    Width="20" Height="20"
-                                                    CornerRadius="10"
+                                                    Width="16" Height="16"
+                                                    CornerRadius="8"
                                                     Background="#FFFFFFFF"
-                                                    BorderBrush="#33000000"
-                                                    BorderThickness="1"/>
+                                                    BorderBrush="#29000000"
+                                                    BorderThickness="0.75"
+                                                    SnapsToDevicePixels="True"/>
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>

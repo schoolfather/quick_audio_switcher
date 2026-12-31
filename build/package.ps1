@@ -82,6 +82,26 @@ if ($Mode -ne "Portable") {
     $makeappx = Find-SdkTool "makeappx.exe"
 }
 
+# --- 0. Build native Rust DSP engine ---
+$rustCrate = Join-Path $root "native\soundbar_dsp"
+$rustReleaseDir = Join-Path $rustCrate "target\x86_64-pc-windows-msvc\release"
+$rustDll = Join-Path $rustReleaseDir "soundbar_dsp.dll"
+$rustPdb = Join-Path $rustReleaseDir "soundbar_dsp.pdb"
+$cargoCmd = Get-Command cargo -ErrorAction SilentlyContinue
+$cargoExe = if ($cargoCmd) { $cargoCmd.Source } else { Join-Path $env:USERPROFILE ".cargo\bin\cargo.exe" }
+if (-not (Test-Path -LiteralPath $cargoExe)) {
+    throw "cargo.exe not found on PATH or at '$cargoExe'. Install Rust toolchain first."
+}
+Write-Host "==> cargo build (native/soundbar_dsp, release x86_64-pc-windows-msvc)" -ForegroundColor Cyan
+Push-Location $rustCrate
+try {
+    & $cargoExe build --release --target x86_64-pc-windows-msvc
+    if ($LASTEXITCODE -ne 0) { throw "cargo build failed for soundbar_dsp" }
+} finally {
+    Pop-Location
+}
+if (-not (Test-Path -LiteralPath $rustDll)) { throw "soundbar_dsp.dll missing at '$rustDll'" }
+
 # --- 1. Publish ---
 if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
 New-Item -ItemType Directory -Force $layout | Out-Null
@@ -96,6 +116,13 @@ dotnet publish $appProj -c $Configuration -r win-x64 --self-contained true `
     -p:Platform=x64 -p:PublishReadyToRun=true @debugArgs `
     -o $layout -nologo
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
+
+# Ensure native Rust DSP binary (and PDB in Store mode so it packs into .appxsym) are staged in layout
+Copy-Item -LiteralPath $rustDll -Destination (Join-Path $layout "soundbar_dsp.dll") -Force
+if ($Mode -eq "Store" -and (Test-Path -LiteralPath $rustPdb)) {
+    Copy-Item -LiteralPath $rustPdb -Destination (Join-Path $layout "soundbar_dsp.pdb") -Force
+}
+if (-not (Test-Path (Join-Path $layout "soundbar_dsp.dll"))) { throw "soundbar_dsp.dll missing from layout" }
 
 # Sanity check: the package must carry its own runtime
 if (-not (Test-Path (Join-Path $layout "coreclr.dll")))   { throw "coreclr.dll missing - publish is not self-contained" }
@@ -151,8 +178,16 @@ $removedFilePrefixes = @(
     "System.Windows.Forms.Design.Editors",
     "Microsoft.VisualBasic.Forms",
     "Microsoft.VisualBasic",
+    "Microsoft.VisualBasic.Core",
     "System.Design",
     "System.Drawing.Design",
+    "System.Net.Http",
+    "System.Net.Http.Json",
+    "System.Net.Quic",
+    "msquic",
+    "System.Data.Common",
+    "System.DirectoryServices",
+    "Microsoft.CSharp",
     "createdump",
     "mscordbi",
     "mscordaccore",

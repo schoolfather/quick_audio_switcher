@@ -27,6 +27,14 @@ namespace QuickAudioSwitcher.Core.Services
         private CancellationTokenSource? _cts;
         private Thread? _workerThread;
         private bool _disposed;
+        private volatile Dsp.SoundBarDspEngine? _dspEngine;
+
+        /// <summary>Optional zero-GC Rust DSP engine for 48 kHz RNNoise AI mic noise suppression.</summary>
+        public Dsp.SoundBarDspEngine? DspEngine
+        {
+            get => _dspEngine;
+            set => _dspEngine = value;
+        }
 
         public event EventHandler<bool>? EnabledChanged;
 
@@ -308,6 +316,8 @@ namespace QuickAudioSwitcher.Core.Services
                 float[] resampleBuffer = new float[4096];
                 float prevIn = 0f;
                 float prevOut = 0f;
+                float[] rnnoiseFrame = new float[Interop.SoundBarDspNative.DenoiseFrameSize];
+                int rnnoiseFill = 0;
 
                 while (!ct.IsCancellationRequested)
                 {
@@ -360,6 +370,24 @@ namespace QuickAudioSwitcher.Core.Services
                             float gain = _volumePercent / 100f;
                             // Map 0..80% noise gate slider to 0..0.12 RMS threshold
                             float gateThreshold = (_noiseGatePercent / 100f) * 0.15f;
+                            var dsp = _dspEngine;
+                            if (dsp != null && dsp.AiMicDenoiseEnabled && capRate == 48000)
+                            {
+                                int offset = 0;
+                                while (offset < monoSpan.Length)
+                                {
+                                    int take = Math.Min(rnnoiseFrame.Length - rnnoiseFill, monoSpan.Length - offset);
+                                    monoSpan.Slice(offset, take).CopyTo(rnnoiseFrame.AsSpan(rnnoiseFill, take));
+                                    rnnoiseFill += take;
+                                    if (rnnoiseFill == rnnoiseFrame.Length)
+                                    {
+                                        dsp.ProcessMicFrame48k(rnnoiseFrame, gateThreshold);
+                                        rnnoiseFrame.AsSpan(0, take).CopyTo(monoSpan.Slice(offset, take));
+                                        rnnoiseFill = 0;
+                                    }
+                                    offset += take;
+                                }
+                            }
                             ApplyNoiseGateAndHighPass(monoSpan, gain, gateThreshold, ref prevIn, ref prevOut);
 
                             ReadOnlySpan<float> renderSource = monoSpan;

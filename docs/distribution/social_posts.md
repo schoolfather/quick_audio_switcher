@@ -1,4 +1,4 @@
-# Social & Community Launch Posts — SoundBar v5.5.0
+# Social & Community Launch Posts — SoundBar v5.6.0
 
 English post templates with **unique Microsoft Store Partner Center campaign IDs (`?cid=`)** so every channel's installs can be tracked cleanly.
 
@@ -13,7 +13,7 @@ English post templates with **unique Microsoft Store Partner Center campaign IDs
 | TikTok | `https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=tiktok` |
 | GitHub Repo | `https://github.com/schoolfather/quick_audio_switcher` |
 
-> **Before posting:** Confirm the `v5.5.0` Microsoft Store update is live AND the `v5.5.0` GitHub Release (with Portable ZIP + SHA256) is published. Attach a short clip from `artifacts/promo-videos/` (16:9 for Reddit/desktop, 9:16 for Shorts/TikTok).
+> **Before posting:** Confirm the `v5.6.0` Microsoft Store update is live AND the `v5.6.0` GitHub Release (with Portable ZIP + SHA256) is published. Attach a short clip from `artifacts/promo-videos/` (16:9 for Reddit/desktop, 9:16 for Shorts/TikTok).
 
 ---
 
@@ -29,11 +29,11 @@ English post templates with **unique Microsoft Store Partner Center campaign IDs
 ```markdown
 Hey r/Windows11,
 
-I've been building a native tray audio utility called **SoundBar** (formerly Quick Audio Switcher) and with **v5.5.0** I just open-sourced the whole codebase under **GPL-3.0** and unlocked **per-app output routing for free**.
+I've been building a native tray audio utility called **SoundBar** (formerly Quick Audio Switcher) and with **v5.6.0** the whole codebase is open-source under **GPL-3.0** with **per-app output routing 100% free**.
 
 It runs purely on Windows Core Audio APIs (WASAPI) — no virtual audio drivers, no telemetry, and no background bloat.
 
-**What v5.5.0 does:**
+**What v5.6.0 does:**
 - **1-click device switching** from a compact tray flyout or hotkey (pin favorites, hide unused HDMI devices, swap to previous device).
 - **Per-app volume & free output routing** — sliders, `Alt + Scroll` over any window, Soft Focus (15%), and dropdown/drag-and-drop routing to any speaker or headset.
 - **Audio Doctor (1-click fixes)** — scans and auto-fixes the 5 most annoying Windows audio quirks:
@@ -42,6 +42,7 @@ It runs purely on Windows Core Audio APIs (WASAPI) — no virtual audio drivers,
   3. Default mic silently muted or stuck at low volume
   4. Headphone volume blasting above 85% with no safety cap
   5. `eMultimedia` and `eCommunications` default devices getting out of sync
+- **Optional Pro extras (one-time Store add-on, 7-day trial, zero drivers):** **Dual Output** (mirror audio to 2 wired/USB/Bluetooth devices simultaneously with `0–400 ms` sync offset) and **Unified Meeting Mode** (multi-mic + browser call detection with exact media resume).
 
 **Install:**
 - Microsoft Store: https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=reddit-windows11
@@ -67,11 +68,12 @@ Happy to answer questions or hear what other Windows 11 audio annoyances Audio D
 ```markdown
 Every time you plug in a DualSense or Xbox controller over USB, Windows loves making it your default playback device and muting your game.
 
-I just pushed **v5.5.0** of **SoundBar** (now open-source GPL-3.0, zero kernel drivers):
+I just pushed **v5.6.0** of **SoundBar** (open-source GPL-3.0, zero kernel drivers):
 - **Audio Doctor** detects controller & HDMI display audio hijacks, switches you right back to your real headset/speakers, and turns on hijack protection automatically.
 - **Per-App Output Routing is now 100% free** — send Discord to your headset, game audio to speakers, or whatever split you want without installing virtual cables.
 - **`Alt + Mouse Wheel`** adjusts the volume of whichever app/game window your cursor is over.
 - **Hearing Safety Cap** + **Push-to-Talk / Cough Mute** hold key built in.
+- **Optional Pro add-on (zero drivers):** **Dual Output** to mirror audio to 2 headsets/speakers at once (`0–400 ms` sync offset) and **Unified Meeting Mode** (auto-pause/duck calls with exact media resume).
 
 Free on Microsoft Store or grab the Portable ZIP from GitHub (no install required):
 - Microsoft Store: https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=reddit-pcgaming
@@ -96,12 +98,13 @@ If you've ever joined a call on Windows with AirPods, Sony WH-1000XM, or Bose he
 
 I wrote a quick manual guide here: https://schoolfather.github.io/quick_audio_switcher/guides/bluetooth-headset-muffled-mic.html
 
-And I built **Audio Doctor** inside **SoundBar v5.5.0** (free, open-source GPL-3.0, zero virtual drivers) to fix it automatically in one click:
+And I built **Audio Doctor** inside **SoundBar v5.6.0** (free, open-source GPL-3.0, zero virtual drivers) to fix it automatically in one click:
 - Detects when your active output or mic is stuck on Hands-Free / AG Audio
 - Switches playback back to stereo **A2DP**
 - Moves your default mic to your best non-Bluetooth fallback mic
 - Enables Bluetooth Stereo Guard so it stops happening mid-session
 - Also adds a **Hearing Safety Cap** so Bluetooth volume spikes don't blast your ears
+- Need audio on **2 outputs at once** (e.g., Bluetooth + wired)? The optional Pro add-on also includes driver-free **Dual Output** with `0–400 ms` sync delay offset & Bluetooth-as-Primary pairing advisor, plus **Unified Meeting Mode**.
 
 Try it free:
 - Microsoft Store: https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=reddit-headsets
@@ -121,7 +124,7 @@ Use the 9:16 renders in `artifacts/promo-videos/` (`*_9x16.mp4`). Paste the link
 - **Description:**
   ```text
   Why do AirPods and Sony headphones sound underwater on Windows calls? Hands-Free mode (HFP) cuts audio quality in half.
-  SoundBar v5.5.0 Audio Doctor fixes it in 1 click — free & open-source (GPL-3.0), zero drivers.
+  SoundBar v5.6.0 Audio Doctor fixes it in 1 click — free & open-source (GPL-3.0), zero drivers.
 
   Get it free on Microsoft Store: https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=youtube-shorts
   WinGet: winget install 9PC7TTDCCN2V --source msstore
@@ -133,7 +136,7 @@ Use the 9:16 renders in `artifacts/promo-videos/` (`*_9x16.mp4`). Paste the link
 - **Description:**
   ```text
   Plugged in your PS5 DualSense or Xbox controller and all your PC sound disappeared?
-  SoundBar v5.5.0 reclaims your speakers/headset in 1 click and blocks future hijacks — free & open-source (GPL-3.0).
+  SoundBar v5.6.0 reclaims your speakers/headset in 1 click and blocks future hijacks — free & open-source (GPL-3.0).
 
   Get it free on Microsoft Store: https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=youtube-shorts
   Source & Portable ZIP: https://github.com/schoolfather/quick_audio_switcher
@@ -144,7 +147,7 @@ Use the 9:16 renders in `artifacts/promo-videos/` (`*_9x16.mp4`). Paste the link
 - **Description:**
   ```text
   Stop opening Windows Volume Mixer just to turn down one loud tab or game.
-  Hover over any window + Alt + Scroll, plus 100% Free Per-App Output Routing in SoundBar v5.5.0 (open-source GPL-3.0).
+  Hover over any window + Alt + Scroll, plus 100% Free Per-App Output Routing in SoundBar v5.6.0 (open-source GPL-3.0).
 
   Get it free on Microsoft Store: https://apps.microsoft.com/detail/9PC7TTDCCN2V?cid=youtube-shorts
   Source & Portable ZIP: https://github.com/schoolfather/quick_audio_switcher

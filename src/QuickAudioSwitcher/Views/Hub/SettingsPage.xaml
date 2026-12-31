@@ -1,0 +1,158 @@
+<UserControl x:Class="QuickAudioSwitcher.Views.Hub.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:QuickAudioSwitcher.Views.Controls"
+             xmlns:loc="clr-namespace:QuickAudioSwitcher.Localization">
+    <UserControl.Resources>
+        <DataTemplate x:Key="LanguageItemTemplate">
+            <TextBlock>
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Text" Value="{Binding}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding}" Value="en">
+                                <Setter Property="Text" Value="{loc:Tr Lang_English}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding}" Value="vi">
+                                <Setter Property="Text" Value="{loc:Tr Lang_Vietnamese}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding}" Value="de">
+                                <Setter Property="Text" Value="{loc:Tr Lang_German}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding}" Value="pt-BR">
+                                <Setter Property="Text" Value="{loc:Tr Lang_PortugueseBr}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding}" Value="system">
+                                <Setter Property="Text" Value="{loc:Tr Lang_System}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,4,8">
+            <TextBlock Text="{loc:Tr Hub_NavSettings}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}" Margin="0,0,0,10"/>
+
+            <!-- General, Language & Appearance -->
+            <Border Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
+                <StackPanel>
+                    <CheckBox Content="{loc:Tr Settings_012}" IsChecked="{Binding Settings.GeneralTab.StartWithWindows}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12" Margin="0,0,0,8"/>
+                    <CheckBox Content="{loc:Tr Settings_014}" IsChecked="{Binding Settings.GeneralTab.StartMinimized}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12" Margin="0,0,0,8"/>
+                    <CheckBox Content="{loc:Tr Settings_028}" IsChecked="{Binding Settings.GeneralTab.OsdEnabled}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12" Margin="0,0,0,8"/>
+                    <Grid Margin="0,0,0,8">
+                        <TextBlock Text="{loc:Tr Settings_024}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <ComboBox ItemsSource="{Binding Settings.GeneralTab.AvailableLanguages}"
+                                  SelectedItem="{Binding Settings.GeneralTab.Language, Mode=TwoWay}"
+                                  ItemTemplate="{StaticResource LanguageItemTemplate}"
+                                  Width="190" HorizontalAlignment="Right"
+                                  FontSize="12"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="42"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{loc:Tr Hub_OsdOpacity}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Slider Grid.Column="1" Minimum="40" Maximum="100" Value="{Binding OsdOpacityPercent}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding OsdOpacityPercent, StringFormat='{}{0}%'}" FontSize="12" Foreground="{DynamicResource SbAccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid>
+                        <TextBlock Text="{loc:Tr Hub_CustomAccent}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <TextBox Text="{Binding CustomAccentHex, UpdateSourceTrigger=LostFocus}" Width="110" HorizontalAlignment="Right" Background="{DynamicResource SbInsetBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="6,3" FontSize="12"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Essential Global Hotkeys -->
+            <Expander Header="{loc:Tr Settings_072}" Foreground="{DynamicResource SbTextPrimaryBrush}" Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="10,8" Margin="0,0,0,10">
+                <StackPanel Margin="0,8,0,0">
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock Text="{loc:Tr Settings_074}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <controls:HotKeyRecorderControl Width="210" HorizontalAlignment="Right"
+                                                        Hotkey="{Binding Settings.HotkeysTab.FlyoutRecorder.CurrentBinding, Mode=TwoWay}"
+                                                        ConflictMessage="{Binding Settings.HotkeysTab.FlyoutRecorder.ConflictWarning}"
+                                                        ClearCommand="{Binding Settings.HotkeysTab.FlyoutRecorder.ClearCommand}"
+                                                        HotkeyStatus="{Binding Settings.HotkeysTab.FlyoutRecorder.Status}"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock Text="{loc:Tr Settings_076}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <controls:HotKeyRecorderControl Width="210" HorizontalAlignment="Right"
+                                                        Hotkey="{Binding Settings.HotkeysTab.CyclePlaybackRecorder.CurrentBinding, Mode=TwoWay}"
+                                                        ConflictMessage="{Binding Settings.HotkeysTab.CyclePlaybackRecorder.ConflictWarning}"
+                                                        ClearCommand="{Binding Settings.HotkeysTab.CyclePlaybackRecorder.ClearCommand}"
+                                                        HotkeyStatus="{Binding Settings.HotkeysTab.CyclePlaybackRecorder.Status}"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock Text="{loc:Tr Settings_078}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <controls:HotKeyRecorderControl Width="210" HorizontalAlignment="Right"
+                                                        Hotkey="{Binding Settings.HotkeysTab.CycleCaptureRecorder.CurrentBinding, Mode=TwoWay}"
+                                                        ConflictMessage="{Binding Settings.HotkeysTab.CycleCaptureRecorder.ConflictWarning}"
+                                                        ClearCommand="{Binding Settings.HotkeysTab.CycleCaptureRecorder.ClearCommand}"
+                                                        HotkeyStatus="{Binding Settings.HotkeysTab.CycleCaptureRecorder.Status}"/>
+                    </Grid>
+                    <Grid>
+                        <TextBlock Text="{loc:Tr Settings_080}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <controls:HotKeyRecorderControl Width="210" HorizontalAlignment="Right"
+                                                        Hotkey="{Binding Settings.HotkeysTab.MicMuteRecorder.CurrentBinding, Mode=TwoWay}"
+                                                        ConflictMessage="{Binding Settings.HotkeysTab.MicMuteRecorder.ConflictWarning}"
+                                                        ClearCommand="{Binding Settings.HotkeysTab.MicMuteRecorder.ClearCommand}"
+                                                        HotkeyStatus="{Binding Settings.HotkeysTab.MicMuteRecorder.Status}"/>
+                    </Grid>
+                </StackPanel>
+            </Expander>
+
+            <!-- Devices & Hijack Guard -->
+            <Expander Header="{loc:Tr Settings_090}" Foreground="{DynamicResource SbTextPrimaryBrush}" Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="10,8" Margin="0,0,0,10">
+                <StackPanel Margin="0,8,0,0">
+                    <CheckBox Content="{loc:Tr Settings_093}" IsChecked="{Binding Settings.DevicesTab.GlobalPreventAutoHijack}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12" Margin="0,0,0,6"/>
+                    <CheckBox Content="{loc:Tr Settings_095}" IsChecked="{Binding Settings.DevicesTab.EnableBluetoothHfpMitigation}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12" Margin="0,0,0,6"/>
+                    <CheckBox Content="{loc:Tr Settings_097}" IsChecked="{Binding Settings.DevicesTab.ShowHiddenDevices}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12" Margin="0,0,0,8"/>
+                    <ItemsControl ItemsSource="{Binding Settings.DevicesTab.RenderDevices}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource SbInsetBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="160"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding HardwareName}" FontSize="11.5" Foreground="{DynamicResource SbTextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBox Grid.Column="1" Text="{Binding CustomAlias, UpdateSourceTrigger=LostFocus}" ToolTip="{loc:Tr Settings_099}" Background="{DynamicResource SbCardBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="6,2" FontSize="11.5" Margin="0,0,8,0"/>
+                                        <CheckBox Grid.Column="2" Content="{loc:Tr Settings_101}" IsChecked="{Binding IsHidden}" Foreground="{DynamicResource SbTextSecondaryBrush}" FontSize="11" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Expander>
+
+            <!-- Zero-Server Cloud Sync -->
+            <Border Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock Text="{loc:Tr Hub_CloudSyncTitle}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}" Margin="0,0,0,6"/>
+                    <WrapPanel Margin="0,0,0,4">
+                        <Button Content="{loc:Tr Hub_SyncPush}" Command="{Binding PushCloudSyncCommand}" Background="{DynamicResource SbAccentSubtleBrush}" Foreground="{DynamicResource SbAccentBrush}" BorderBrush="{DynamicResource SbAccentBorderBrush}" BorderThickness="1" Padding="10,5" FontSize="12" Margin="0,0,8,0" Cursor="Hand"/>
+                        <Button Content="{loc:Tr Hub_SyncPull}" Command="{Binding PullCloudSyncCommand}" Background="{DynamicResource SbInsetBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="10,5" FontSize="12" Cursor="Hand"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding CloudSyncStatusText}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Backup, Diagnostics & Store Rating -->
+            <Border Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12">
+                <WrapPanel>
+                    <Button Content="{loc:Tr Hub_ExportJson}" Command="{Binding Settings.ExportSettingsCommand}" Background="{DynamicResource SbInsetBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="10,5" FontSize="12" Margin="0,0,8,4" Cursor="Hand"/>
+                    <Button Content="{loc:Tr Hub_ImportJson}" Command="{Binding Settings.ImportSettingsCommand}" Background="{DynamicResource SbInsetBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="10,5" FontSize="12" Margin="0,0,8,4" Cursor="Hand"/>
+                    <Button Content="{loc:Tr Diag_CreateBundle}" Command="{Binding Settings.CreateDiagnosticBundleCommand}" Background="{DynamicResource SbInsetBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="10,5" FontSize="12" Margin="0,0,8,4" Cursor="Hand"/>
+                    <Button Content="{loc:Tr Flyout_RateOnStore}" Command="{Binding Settings.RateOnStoreCommand}" Background="{DynamicResource SbAccentBrush}" Foreground="{DynamicResource SbTextOnAccentBrush}" BorderThickness="0" Padding="12,5" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" Cursor="Hand"/>
+                </WrapPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

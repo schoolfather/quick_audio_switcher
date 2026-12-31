@@ -8,6 +8,7 @@ using QuickAudioSwitcher.Core.Services;
 using QuickAudioSwitcher.Localization;
 using QuickAudioSwitcher.Services;
 using QuickAudioSwitcher.Tests.Harness;
+using QuickAudioSwitcher.Views;
 
 namespace QuickAudioSwitcher.Tests.Suites
 {
@@ -29,6 +30,8 @@ namespace QuickAudioSwitcher.Tests.Suites
             registry.Add("Test_DefaultLanguageResolution_EnUsDefaultAndViVnSelectable", Test_DefaultLanguageResolution_EnUsDefaultAndViVnSelectable);
             registry.Add("Test_RetentionTriggers_StartupAt1stSwitch_RatingAt5thSwitch_Once", Test_RetentionTriggers_StartupAt1stSwitch_RatingAt5thSwitch_Once);
             registry.Add("Test_StrictRatingReviewConditions_Prompt3", Test_StrictRatingReviewConditions_Prompt3);
+            registry.Add("Test_StoreWindowInterop_AllowsOnlyInteractiveOwnerWindows", Test_StoreWindowInterop_AllowsOnlyInteractiveOwnerWindows);
+            registry.Add("Test_SessionCleanExit_PreservesReviewEligibilityAcrossRestart", Test_SessionCleanExit_PreservesReviewEligibilityAcrossRestart);
             registry.Add("Test_SoftProPaywall_ChatMix_3FreeUsesAndUnlimitedWhenPro", Test_SoftProPaywall_ChatMix_3FreeUsesAndUnlimitedWhenPro);
             registry.Add("Test_VersionBumpedTo3430", Test_VersionBumpedTo3430);
         }
@@ -377,6 +380,55 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.IsFalse(
                 StoreReviewService.ShouldRequestReview(MakeEligibleSettings(), isFullscreen: false, isNotchExpanded: true, utcNow: now),
                 "Must block review when isNotchExpanded == true");
+        }
+
+        private static void Test_StoreWindowInterop_AllowsOnlyInteractiveOwnerWindows()
+        {
+            Assert.IsTrue(StoreWindowInterop.IsEligibleStoreOwnerType(typeof(FlyoutWindow)));
+            Assert.IsTrue(StoreWindowInterop.IsEligibleStoreOwnerType(typeof(SettingsWindow)));
+            Assert.IsTrue(StoreWindowInterop.IsEligibleStoreOwnerType(typeof(PaywallWindow)));
+            Assert.IsTrue(StoreWindowInterop.IsEligibleStoreOwnerType(typeof(OnboardingWindow)));
+            Assert.IsTrue(StoreWindowInterop.IsEligibleStoreOwnerType(typeof(SupportStudioWindow)));
+
+            Assert.IsFalse(StoreWindowInterop.IsEligibleStoreOwnerType(null));
+            Assert.IsFalse(StoreWindowInterop.IsEligibleStoreOwnerType(typeof(OsdOverlayWindow)));
+            Assert.IsFalse(StoreWindowInterop.IsEligibleStoreOwnerType(typeof(BluetoothConnectPopupWindow)));
+            Assert.IsFalse(StoreWindowInterop.IsEligibleStoreOwnerType(typeof(StartupSplashWindow)));
+            Assert.IsFalse(StoreWindowInterop.IsEligibleStoreOwnerType(typeof(NoticeDialog)));
+        }
+
+        private static void Test_SessionCleanExit_PreservesReviewEligibilityAcrossRestart()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "qas_clean_exit_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                var now = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
+                var mgr = new SettingsManager(tempDir);
+                mgr.CurrentSettings.General.DeviceSwitchCount = 3;
+                mgr.CurrentSettings.General.DistinctUsageDays = ["2026-12-26"];
+                mgr.CurrentSettings.General.LastReviewPromptUtc = null;
+                mgr.CurrentSettings.General.SessionCleanExit = true;
+                mgr.SaveSettings(mgr.CurrentSettings);
+
+                var reloaded = new SettingsManager(tempDir).CurrentSettings;
+                reloaded.General.LastSessionCrashed = !reloaded.General.SessionCleanExit;
+                Assert.IsFalse(reloaded.General.LastSessionCrashed, "Clean shutdown/logoff must not flag LastSessionCrashed");
+                Assert.IsTrue(
+                    StoreReviewService.ShouldRequestReview(reloaded, isFullscreen: false, isNotchExpanded: false, utcNow: now),
+                    "Eligible user must remain review-eligible after clean Windows restart/logoff");
+
+                reloaded.General.SessionCleanExit = false;
+                reloaded.General.LastSessionCrashed = !reloaded.General.SessionCleanExit;
+                Assert.IsTrue(reloaded.General.LastSessionCrashed, "Unclean exit must flag LastSessionCrashed");
+                Assert.IsFalse(
+                    StoreReviewService.ShouldRequestReview(reloaded, isFullscreen: false, isNotchExpanded: false, utcNow: now),
+                    "Review prompt must stay suppressed immediately after an unclean crash");
+            }
+            finally
+            {
+                try { Directory.Delete(tempDir, true); } catch { }
+            }
         }
 
         private static void Test_SoftProPaywall_ChatMix_3FreeUsesAndUnlimitedWhenPro()

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -11,6 +12,11 @@ namespace QuickAudioSwitcher.Core.Services
 {
     public class SettingsManager
     {
+        private static readonly JsonSerializerOptions SchemaVersionJsonOptions = new()
+        {
+            Converters = { new FlexibleSchemaVersionConverter() }
+        };
+
         private static readonly object _fileLock = new();
         private static SettingsManager? _instance;
         public static SettingsManager Instance => _instance ??= new SettingsManager();
@@ -208,10 +214,7 @@ namespace QuickAudioSwitcher.Core.Services
                 {
                     if (prop.Name == nameof(AppSettings.SchemaVersion))
                     {
-                        var val = JsonSerializer.Deserialize<int>(node.ToJsonString(), new JsonSerializerOptions
-                        {
-                            Converters = { new FlexibleSchemaVersionConverter() }
-                        });
+                        var val = JsonSerializer.Deserialize<int>(node.ToJsonString(), SchemaVersionJsonOptions);
                         result.SchemaVersion = val;
                         recoveredAny = true;
                     }
@@ -248,7 +251,7 @@ namespace QuickAudioSwitcher.Core.Services
         {
             try
             {
-                string stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+                string stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
                 string corruptPath = Path.Combine(_configDirectory, $"settings.corrupt-{stamp}.json");
                 File.Move(path, corruptPath, overwrite: true);
                 DiagnosticLogger.Instance.LogWarning($"[SettingsManager] Renamed unparseable settings file to {Path.GetFileName(corruptPath)}");

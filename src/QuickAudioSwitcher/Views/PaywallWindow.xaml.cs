@@ -50,15 +50,7 @@ namespace QuickAudioSwitcher.Views
         private void ApplyBackdrop()
         {
             if (!IsLoaded) return;
-
-            bool enableBlur = !WindowBackdropHelper.ShouldReduceTransparency();
-            WindowBackdropHelper.ApplyGlassBackdrop(
-                this,
-                enableBlur,
-                cornerRadiusDip: 20.0,
-                abgrTintColor: WindowBackdropHelper.GetLiquidGlassAcrylicTint(
-                    ThemeManager.IsDarkTheme,
-                    ThemeManager.IsTintedLiquidGlass));
+            WindowBackdropHelper.ApplyStandardRoundedCorners(this);
         }
 
         private void OnDragWindow(object sender, MouseButtonEventArgs e)

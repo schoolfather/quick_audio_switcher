@@ -224,19 +224,6 @@ Chi tiết xem tại file log:
   <data name="Lang_English" xml:space="preserve"><value>English</value></data>
   <data name="Lang_System" xml:space="preserve"><value>Theo Windows</value></data>
   <data name="Lang_Vietnamese" xml:space="preserve"><value>Tiếng Việt</value></data>
-  <data name="MicPill_ClickThroughActive" xml:space="preserve"><value>Chế độ click-through đang bật (Game Mode)</value></data>
-  <data name="MicPill_Collapse" xml:space="preserve"><value>Thu gọn</value></data>
-  <data name="MicPill_DisableClickThrough" xml:space="preserve"><value>Tắt chế độ Click-Through (Mở khóa kéo thả)</value></data>
-  <data name="MicPill_EnableClickThrough" xml:space="preserve"><value>Bật chế độ Click-Through (Game Mode)</value></data>
-  <data name="MicPill_Expand" xml:space="preserve"><value>Phóng ra</value></data>
-  <data name="MicPill_Hide" xml:space="preserve"><value>Ẩn Widget này</value></data>
-  <data name="MicPill_Live" xml:space="preserve"><value>Mic đang bật</value></data>
-  <data name="MicPill_Muted" xml:space="preserve"><value>Mic đã tắt</value></data>
-  <data name="MicPill_OpenSettings" xml:space="preserve"><value>Mở Cài đặt âm thanh...</value></data>
-  <data name="MicPill_ResetPosition" xml:space="preserve"><value>Đặt lại vị trí (Góc dưới phải)</value></data>
-  <data name="MicPill_ZoomIn" xml:space="preserve"><value>Phóng to (+)</value></data>
-  <data name="MicPill_ZoomOut" xml:space="preserve"><value>Thu nhỏ (-)</value></data>
-  <data name="MicPill_ZoomReset" xml:space="preserve"><value>Kích thước mặc định (100%)</value></data>
   <data name="Obs_ConnectionError" xml:space="preserve"><value>Không thể kết nối tới OBS WebSocket</value></data>
   <data name="Obs_Create" xml:space="preserve"><value>Tạo cảnh</value></data>
   <data name="Obs_Created" xml:space="preserve"><value>Đã tạo cảnh OBS "{0}"</value></data>
@@ -714,11 +701,6 @@ Bạn có muốn lưu các thay đổi này trước khi đóng không?</value><
   <data name="Sleep_PaletteTitle" xml:space="preserve"><value>Hẹn giờ ngủ: {0} phút</value></data>
   <data name="Sleep_Started" xml:space="preserve"><value>Hẹn giờ ngủ: tắt âm thanh sau {0} phút</value></data>
   <data name="Splash_Tagline" xml:space="preserve"><value>Điều khiển âm thanh thông minh cho Windows</value></data>
-  <data name="StreamerHud_Collapse" xml:space="preserve"><value>Thu gọn</value></data>
-  <data name="StreamerHud_Expand" xml:space="preserve"><value>Phóng ra</value></data>
-  <data name="StreamerHud_LockClickThrough" xml:space="preserve"><value>Khóa chế độ click-through</value></data>
-  <data name="StreamerHud_ResetPosition" xml:space="preserve"><value>Đặt lại vị trí (Góc dưới phải)</value></data>
-  <data name="StreamerHud_UnlockClickThrough" xml:space="preserve"><value>Mở khóa click-through (Giữ Ctrl để bấm)</value></data>
   <data name="Support_Disclaimer" xml:space="preserve"><value>Mỗi lượt đánh giá trên Microsoft Store đều giúp nhà phát triển độc lập. Bản Pro mở khóa toàn bộ tính năng nâng cao qua giao dịch một lần trên Microsoft Store.</value></data>
   <data name="Support_RateBtn" xml:space="preserve"><value>Đánh giá trên Microsoft Store</value></data>
   <data name="Support_Subtitle" xml:space="preserve"><value>SoundBar Beta được phát triển độc lập bởi MTD Studio. Sự ủng hộ của bạn là động lực để app ngày càng hoàn thiện hơn!</value></data>
@@ -958,28 +940,28 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
     <value>Pin yếu</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Nhận diện cuộc gọi đa mic, Tạm dừng/Hạ nhạc/Tắt tiếng, Quy tắc &amp; Profile tự động.</value>
+    <value>Tự đổi tai nghe, mic, EQ và tốc độ chuột khi mở game — thoát game tự trả lại nguyên trạng.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Chế độ họp &amp; Tự động hóa thông minh</value>
+    <value>Profile &amp; Luật tự động theo Game</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>Phát cùng lúc ra 2 loa/tai nghe có dây hoặc Bluetooth kèm cân chỉnh độ trễ &amp; Game/Chat.</value>
+    <value>Tăng tiếng bước chân FPS, lưu preset EQ riêng, đồng bộ Equalizer APO và lọc ồn mic AI 48 kHz.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Phát song song 2 thiết bị &amp; Chat-Mix</value>
+    <value>EQ 10 băng tần Rust &amp; Lọc ồn Mic AI</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
-    <value>Trộn 6 lớp âm DSP, Dao động nhẹ, Sóng 40Hz Gamma &amp; mục tiêu tập trung.</value>
+    <value>Tự phát hiện cuộc gọi Zoom, Teams, Meet, Discord — tạm dừng hoặc giảm nhạc nền xuống 10%.</value>
   </data>
   <data name="Paywall_Pillar3Title" xml:space="preserve">
-    <value>Âm thanh tập trung đa lớp</value>
+    <value>Smart Meeting Mode &amp; Tự giảm nhạc nền</value>
   </data>
   <data name="Paywall_Pillar4Desc" xml:space="preserve">
-    <value>Bối cảnh 1 chạm, pad WAV/MP3 độ trễ thấp, Mini Pill &amp; Edge Visualizer.</value>
+    <value>Đồng bộ profile, EQ và màu nhấn qua OneDrive, kèm phát âm thanh đồng thời ra 2 thiết bị.</value>
   </data>
   <data name="Paywall_Pillar4Title" xml:space="preserve">
-    <value>Audio Scenes, Soundboard 8 ô &amp; Hiệu ứng bàn</value>
+    <value>Đồng bộ đám mây &amp; Dual Output 2 thiết bị</value>
   </data>
   <data name="Settings_AboutSection" xml:space="preserve">
     <value>Giới thiệu SoundBar Beta</value>
@@ -1441,10 +1423,10 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
     <value>Đã tắt Focus — khôi phục âm lượng</value>
   </data>
   <data name="Onboarding_WelcomeBadge" xml:space="preserve">
-    <value>Miễn phí + Dùng thử Pro 7 ngày</value>
+    <value>Miễn phí + Dùng thử Pro 3 ngày</value>
   </data>
   <data name="Onboarding_WelcomeSubtitle" xml:space="preserve">
-    <value>Chọn ngôn ngữ và chất liệu kính Liquid Glass — mọi thay đổi áp dụng ngay lập tức.</value>
+    <value>Chọn ngôn ngữ và tự khởi động cùng Windows — xong trong 10 giây.</value>
   </data>
   <data name="Onboarding_WelcomeLangLabel" xml:space="preserve">
     <value>Ngôn ngữ</value>
@@ -1920,4 +1902,117 @@ Cả hai đang bật sẵn. Giữ bật chứ?</value></data>
   <data name="Osd_DualOutputDisconnected" xml:space="preserve">
     <value>Đã dừng Dual Output do một thiết bị bị ngắt kết nối.</value>
   </data>
+  <data name="Hub_Tagline" xml:space="preserve"><value>Mở game là thiết bị tự cấu hình</value></data>
+  <data name="Hub_NavHome" xml:space="preserve"><value>Trang chủ</value></data>
+  <data name="Hub_NavProfiles" xml:space="preserve"><value>Profile game</value></data>
+  <data name="Hub_NavHeadset" xml:space="preserve"><value>Tai nghe</value></data>
+  <data name="Hub_NavController" xml:space="preserve"><value>Tay cầm</value></data>
+  <data name="Hub_NavMouse" xml:space="preserve"><value>Chuột</value></data>
+  <data name="Hub_NavSettings" xml:space="preserve"><value>Cài đặt</value></data>
+  <data name="Hub_Minimize" xml:space="preserve"><value>Thu nhỏ</value></data>
+  <data name="Hub_Maximize" xml:space="preserve"><value>Phóng to</value></data>
+  <data name="Hub_CloseToTray" xml:space="preserve"><value>Đóng về khay hệ thống</value></data>
+  <data name="Hub_BackgroundLabel" xml:space="preserve"><value>Chạy nền</value></data>
+  <data name="Hub_ProBadge" xml:space="preserve"><value>Bản quyền Pro</value></data>
+  <data name="Hub_FreeBadge" xml:space="preserve"><value>Miễn phí</value></data>
+  <data name="Hub_HeroRunning" xml:space="preserve"><value>ĐANG CHẠY GAME · ĐÃ TỰ CẤU HÌNH</value></data>
+  <data name="Hub_HeroEmptyBadge" xml:space="preserve"><value>KHÔNG CÓ GAME NÀO ĐANG CHẠY</value></data>
+  <data name="Hub_HeroEmptyTitle" xml:space="preserve"><value>Chưa phát hiện game đang mở</value></data>
+  <data name="Hub_HeroEmptyDesc" xml:space="preserve"><value>Đang dùng cấu hình Mặc định ngoài màn hình nền. Mở bất kỳ game nào có profile để tự động chuyển tai nghe, bật EQ, lọc ồn mic và chỉnh chuột.</value></data>
+  <data name="Hub_HeroToggleOn" xml:space="preserve"><value>Profile đang bật</value></data>
+  <data name="Hub_HeroToggleOff" xml:space="preserve"><value>Đã tạm tắt</value></data>
+  <data name="Hub_ManageProfiles" xml:space="preserve"><value>Quản lý profile</value></data>
+  <data name="Hub_EditProfile" xml:space="preserve"><value>Chỉnh sửa profile</value></data>
+  <data name="Hub_HeadsetTitle" xml:space="preserve"><value>Tai nghe</value></data>
+  <data name="Hub_OutputDevice" xml:space="preserve"><value>Thiết bị đầu ra</value></data>
+  <data name="Hub_MicDevice" xml:space="preserve"><value>Micro</value></data>
+  <data name="Hub_SwitchShort" xml:space="preserve"><value>Đổi</value></data>
+  <data name="Hub_MicOn" xml:space="preserve"><value>Đang bật</value></data>
+  <data name="Hub_MicMuted" xml:space="preserve"><value>Đã tắt</value></data>
+  <data name="Hub_BatteryFmt" xml:space="preserve"><value>Pin: {0}%</value></data>
+  <data name="Hub_ChatMixLabel" xml:space="preserve"><value>Cân bằng Game / Thoại</value></data>
+  <data name="Hub_GameLabel" xml:space="preserve"><value>Game</value></data>
+  <data name="Hub_VoiceLabel" xml:space="preserve"><value>Thoại</value></data>
+  <data name="Hub_ControllerTitle" xml:space="preserve"><value>Tay cầm</value></data>
+  <data name="Hub_ControllerDisconnected" xml:space="preserve"><value>Chưa kết nối tay cầm</value></data>
+  <data name="Hub_ControllerDisconnectedHint" xml:space="preserve"><value>Cắm cáp USB hoặc bật Bluetooth tay cầm Xbox / DualSense để xem vị trí cần analog và kiểm tra drift.</value></data>
+  <data name="Hub_CheckDrift" xml:space="preserve"><value>Kiểm tra drift</value></data>
+  <data name="Hub_CheckingDrift" xml:space="preserve"><value>Đang đo...</value></data>
+  <data name="Hub_LeftStick" xml:space="preserve"><value>Trái</value></data>
+  <data name="Hub_RightStick" xml:space="preserve"><value>Phải</value></data>
+  <data name="Hub_DriftHint" xml:space="preserve"><value>Nhấn Kiểm tra drift rồi thả tay trong 1,5 giây.</value></data>
+  <data name="Hub_DriftResultFmt" xml:space="preserve"><value>Độ lệch tâm: Trái {0}% · Phải {1}% ({2})</value></data>
+  <data name="Hub_DriftGood" xml:space="preserve"><value>Tốt</value></data>
+  <data name="Hub_DriftWarn" xml:space="preserve"><value>Nên tăng vùng chết</value></data>
+  <data name="Hub_MouseTitle" xml:space="preserve"><value>Chuột</value></data>
+  <data name="Hub_PollingRate" xml:space="preserve"><value>Tần số phản hồi (Polling Rate)</value></data>
+  <data name="Hub_PointerSpeed" xml:space="preserve"><value>Tốc độ con trỏ Windows</value></data>
+  <data name="Hub_Speed1To1" xml:space="preserve"><value> (Chuẩn 1:1)</value></data>
+  <data name="Hub_MouseAccel" xml:space="preserve"><value>Gia tốc chuột (EPP)</value></data>
+  <data name="Hub_AccelOff" xml:space="preserve"><value>Đã tắt</value></data>
+  <data name="Hub_AccelOn" xml:space="preserve"><value>Đang bật</value></data>
+  <data name="Hub_Remeasure" xml:space="preserve"><value>Đo lại</value></data>
+  <data name="Hub_MouseMeasureHint" xml:space="preserve"><value>Di chuột trong cửa sổ để đo tần số Hz thực tế.</value></data>
+  <data name="Hub_WarnFixBtn" xml:space="preserve"><value>Sửa ngay</value></data>
+  <data name="Hub_WarnBtFixed" xml:space="preserve"><value>Đã sửa xong — Tai nghe Bluetooth đã về Stereo A2DP HD.</value></data>
+  <data name="Hub_WarnNoIssues" xml:space="preserve"><value>Tất cả thiết bị âm thanh và ngoại vi đều hoạt động tốt.</value></data>
+  <data name="Hub_DspEqTitle" xml:space="preserve"><value>Bộ cân bằng 10 dải &amp; Macro (Rust DSP)</value></data>
+  <data name="Hub_AiMicTitle" xml:space="preserve"><value>Lọc ồn Mic AI (RNNoise)</value></data>
+  <data name="Hub_AiMicHint" xml:space="preserve"><value>Nhúng sẵn lõi Rust nnnoiseless — không cần tải model ngoài.</value></data>
+  <data name="Hub_LrBalance" xml:space="preserve"><value>Cân bằng Trái / Phải</value></data>
+  <data name="Hub_BtConnect" xml:space="preserve"><value>Kết nối BT</value></data>
+  <data name="Hub_BtDisconnect" xml:space="preserve"><value>Ngắt BT</value></data>
+  <data name="Hub_BtStereoSwitch" xml:space="preserve"><value>Đổi HFP / Stereo HD</value></data>
+  <data name="Hub_CloudSyncTitle" xml:space="preserve"><value>Đồng bộ đám mây 0đ (OneDrive / Thư mục)</value></data>
+  <data name="Hub_SyncPush" xml:space="preserve"><value>Đẩy lên mây</value></data>
+  <data name="Hub_SyncPull" xml:space="preserve"><value>Tải về máy</value></data>
+  <data name="Hub_CustomAccent" xml:space="preserve"><value>Màu nhấn tùy chỉnh (Hex)</value></data>
+  <data name="Hub_GamepadChords" xml:space="preserve"><value>Phím tắt tay cầm xuyên game (Pro)</value></data>
+  <data name="Hub_MeetingSection" xml:space="preserve"><value>Chế độ họp thông minh (hạ nhạc 10%)</value></data>
+  <data name="Hub_FocusSection" xml:space="preserve"><value>Âm thanh tập trung</value></data>
+  <data name="Hub_OpenHub" xml:space="preserve"><value>Mở bảng điều khiển</value></data>
+  <data name="Hub_OsdOpacity" xml:space="preserve"><value>Độ mờ OSD</value></data>
+  <data name="Hub_BridgeStatus" xml:space="preserve"><value>Cầu nối âm thanh thông minh</value></data>
+  <data name="Hub_MacroFootstep" xml:space="preserve"><value>Tăng bước chân</value></data>
+  <data name="Hub_MacroClarity" xml:space="preserve"><value>Độ trong rõ</value></data>
+  <data name="Hub_MacroBass" xml:space="preserve"><value>Tăng âm trầm</value></data>
+  <data name="Hub_MacroDynamic" xml:space="preserve"><value>Tăng độ động</value></data>
+  <data name="Hub_EqPresetFlat" xml:space="preserve"><value>Phẳng</value></data>
+  <data name="Hub_EqPresetFootsteps" xml:space="preserve"><value>Tăng bước chân</value></data>
+  <data name="Hub_EqPresetMusic" xml:space="preserve"><value>Nhạc Hi-Fi</value></data>
+  <data name="Hub_EqPresetVoice" xml:space="preserve"><value>Họp thoại rõ</value></data>
+  <data name="Hub_EqPresetBass" xml:space="preserve"><value>Tăng bass</value></data>
+  <data name="Hub_EqPresetCinema" xml:space="preserve"><value>Xem phim đêm</value></data>
+  <data name="Hub_SyncApo" xml:space="preserve"><value>Đồng bộ Equalizer APO (0 ms)</value></data>
+  <data name="Hub_SidetoneTest" xml:space="preserve"><value>Nghe thử giọng (Sidetone)</value></data>
+  <data name="Hub_ExportJson" xml:space="preserve"><value>Xuất JSON</value></data>
+  <data name="Hub_ImportJson" xml:space="preserve"><value>Nhập JSON</value></data>
+  <data name="Focus_Subtitle" xml:space="preserve"><value>Âm thanh tập trung nhanh (mưa, quán cà phê, brown noise) và hẹn giờ.</value></data>
+  <data name="SettingsTab_Automation" xml:space="preserve"><value>Profile game &amp; Tự động hóa</value></data>
+  <data name="FlyoutV6_Back" xml:space="preserve"><value>Quay lại</value></data>
+  <data name="FlyoutV6_DevicesTitle" xml:space="preserve"><value>Thiết bị âm thanh</value></data>
+  <data name="FlyoutV6_DevicesSubtitle" xml:space="preserve"><value>Bấm để chuyển thiết bị mặc định ngay</value></data>
+  <data name="FlyoutV6_EqTitle" xml:space="preserve"><value>EQ &amp; Profile game</value></data>
+  <data name="FlyoutV6_EqSubtitle" xml:space="preserve"><value>Rust DSP 10-band · RNNoise 48 kHz</value></data>
+  <data name="FlyoutV6_EqPresetsHeader" xml:space="preserve"><value>Preset EQ (soundbar_dsp.dll)</value></data>
+  <data name="FlyoutV6_AiMicTitle" xml:space="preserve"><value>Lọc ồn Mic AI (RNNoise)</value></data>
+  <data name="FlyoutV6_AiMicDesc" xml:space="preserve"><value>Lọc tiếng quạt &amp; phím cơ · 48 kHz</value></data>
+  <data name="FlyoutV6_FocusTitle" xml:space="preserve"><value>Focus Soundscape</value></data>
+  <data name="FlyoutV6_FocusSubtitle" xml:space="preserve"><value>Âm thanh tập trung không cần Internet</value></data>
+  <data name="FlyoutV6_QuickMic" xml:space="preserve"><value>Mic</value></data>
+  <data name="FlyoutV6_QuickEq" xml:space="preserve"><value>EQ</value></data>
+  <data name="FlyoutV6_QuickFocus" xml:space="preserve"><value>Focus</value></data>
+  <data name="FlyoutV6_QuickHub" xml:space="preserve"><value>Hub</value></data>
+  <data name="FlyoutV6_RouteTooltip" xml:space="preserve"><value>Đổi loa riêng cho ứng dụng</value></data>
+  <data name="FlyoutV6_RoutePickerTitle" xml:space="preserve"><value>Chuyển loa riêng</value></data>
+  <data name="FlyoutV6_BtReconnect" xml:space="preserve"><value>Kết nối lại</value></data>
+  <data name="FlyoutV6_GameLabel" xml:space="preserve"><value>Game</value></data>
+  <data name="FlyoutV6_ChatLabel" xml:space="preserve"><value>Chat</value></data>
+  <data name="FlyoutV6_NoActiveOutput" xml:space="preserve"><value>Chưa có thiết bị phát</value></data>
+  <data name="FlyoutV6_InUse" xml:space="preserve"><value>Đang dùng</value></data>
+  <data name="FlyoutV6_SwitchDeviceTooltip" xml:space="preserve"><value>Chọn thiết bị phát &amp; thu</value></data>
+  <data name="FlyoutV6_OpenHubTooltip" xml:space="preserve"><value>Mở SoundBar Hub (960×640)</value></data>
+  <data name="FlyoutV6_ApplicationsCount" xml:space="preserve"><value>Ứng dụng ({0})</value></data>
+  <data name="FlyoutV6_ResetAllShort" xml:space="preserve"><value>Reset 100%</value></data>
+  <data name="FlyoutV6_RestoreFocus" xml:space="preserve"><value>Khôi phục</value></data>
 </root>

@@ -66,7 +66,7 @@ namespace QuickAudioSwitcher.Tests.Snapshots
                 ["flyout-apps"] = CreateFlyoutApps,
                 ["flyout-focus"] = CreateFlyoutFocus,
                 ["bt-popup"] = CreateBtPopup,
-                ["mini-pill"] = CreateMiniPill,
+                // v6.0: Soundboard and Mini Now Playing Pill removed.
                 ["settings"] = () => CreateSettings(SettingsTab.General),
                 ["settings-hotkeys"] = () => CreateSettings(SettingsTab.Hotkeys),
                 ["settings-audio"] = () => CreateSettings(SettingsTab.AudioRouting),
@@ -232,9 +232,7 @@ namespace QuickAudioSwitcher.Tests.Snapshots
                 license, null, settings);
             var soundscape = new AmbientSoundscapeService(settingsMgr, enableAudioOutput: false);
             var hearing = new HearingSafetyService(devices, settingsMgr, license);
-            var soundboard = new SoundboardService(settingsMgr, devices, soundscapeService: soundscape, licenseService: license, playClipHandler: (_, _) => { }, stopAllHandler: () => { });
             vm.AttachFocusServices(soundscape, hearing);
-            vm.AttachSoundboardService(soundboard);
             vm.Refresh();
             vm.ActiveTabIndex = 2;
             return new FlyoutWindow(vm, license, settings);
@@ -245,17 +243,6 @@ namespace QuickAudioSwitcher.Tests.Snapshots
             var settings = new AppSettings();
             var win = new BluetoothConnectPopupWindow(settings);
             win.ShowPreview();
-            return win;
-        }
-
-        private static Window CreateMiniPill()
-        {
-            var settings = new AppSettings();
-            settings.DeskVisuals.EnableMiniNowPlayingPill = true;
-            var np = new MockNowPlayingService();
-            np.Set(new NowPlayingInfo("Midnight City", "M83", "Spotify", true, true, true));
-            var win = new MiniNowPlayingPillWindow(settings, np);
-            win.SetEnabled(true);
             return win;
         }
 

@@ -8,7 +8,7 @@ using QuickAudioSwitcher.Core.Models;
 
 namespace QuickAudioSwitcher.Core.Services
 {
-    public sealed class ProfileManager : IProfileManager
+    public sealed class ProfileManager : IProfileManager, IDisposable
     {
         private readonly List<AudioProfile> _profiles = [];
         private readonly object _lock = new();
@@ -18,6 +18,7 @@ namespace QuickAudioSwitcher.Core.Services
         private readonly IAudioRoutingService? _routingService;
         private readonly ILicenseService? _licenseService;
         private readonly System.Threading.SemaphoreSlim _activationSemaphore = new(1, 1);
+        private bool _disposed;
         private long _activationSequence = 0;
         private long _lastCommittedSequence = 0;
 
@@ -469,6 +470,14 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 Debug.WriteLine($"[ProfileManager] Failed to persist profiles: {ex.Message}");
             }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            ComHelper.SafeDispose(_activationSemaphore);
+            GC.SuppressFinalize(this);
         }
     }
 }

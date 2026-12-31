@@ -7,6 +7,7 @@ using System.Threading;
 using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Services;
 using QuickAudioSwitcher.Localization;
 using QuickAudioSwitcher.Tests.Harness;
 using QuickAudioSwitcher.Tests.Mocks;

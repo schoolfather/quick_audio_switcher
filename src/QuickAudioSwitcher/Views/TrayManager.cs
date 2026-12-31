@@ -17,6 +17,7 @@ using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
 using QuickAudioSwitcher.Localization;
 using QuickAudioSwitcher.Services;
+using QuickAudioSwitcher.ViewModels;
 
 namespace QuickAudioSwitcher.Views
 {
@@ -572,7 +573,7 @@ namespace QuickAudioSwitcher.Views
                 TrayWheelInputMonitor.RECT foundRect = default;
 
                 // 1. Scan top-level windows owned by this process (Hardcodet WindowMessageSink is a hidden top-level HWND).
-                EnumWindows((hwnd, _) =>
+                Win32Native.EnumWindows((hwnd, _) =>
                 {
                     Win32Native.GetWindowThreadProcessId(hwnd, out uint pid);
                     if (pid == currentPid &&
@@ -621,22 +622,12 @@ namespace QuickAudioSwitcher.Views
         {
             var (ok, rect) = TryGetTrayIconRect();
             if (!ok) return false;
-            if (!GetCursorPos(out var pt)) return false;
+            if (!Win32Native.GetCursorPos(out var pt)) return false;
             return TrayWheelInputMonitor.IsPointInTrayRect(pt.X, pt.Y, rect);
         }
 
-        private delegate bool EnumWindowsProc(nint hWnd, nint lParam);
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, nint lParam);
-
         [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern nint FindWindowEx(nint hWndParent, nint hWndChildAfter, string? lpszClass, string? lpszWindow);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetCursorPos(out Win32Native.POINT lpPoint);
 
         public void UpdateDynamicTrayIcon(bool forceRedraw = false)
         {
@@ -825,15 +816,7 @@ namespace QuickAudioSwitcher.Views
             _hwndSource?.RemoveHook(WndProc);
             _hwndSource?.Dispose();
             _trayIcon.Dispose();
-        }
-
-        private class RelayCommand : ICommand
-        {
-            private readonly Action<object?> _execute;
-            public RelayCommand(Action<object?> execute) => _execute = execute;
-            public bool CanExecute(object? parameter) => true;
-            public void Execute(object? parameter) => _execute(parameter);
-            public event EventHandler? CanExecuteChanged { add { } remove { } }
+            GC.SuppressFinalize(this);
         }
     }
 }

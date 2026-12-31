@@ -18,91 +18,87 @@
         <Style x:Key="PillarTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource MacTextPrimaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SbTextPrimaryBrush}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style x:Key="PillarDesc" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource MacTextSecondaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SbTextSecondaryBrush}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Margin" Value="0,2,0,0"/>
         </Style>
         <Style x:Key="PillarIconBadge" TargetType="Border">
             <Setter Property="Width" Value="32"/>
             <Setter Property="Height" Value="32"/>
-            <Setter Property="CornerRadius" Value="9"/>
-            <Setter Property="Background" Value="{DynamicResource LiquidPillBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource LiquidCardRimBrush}"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="{DynamicResource SbAccentSubtleBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SbAccentBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Margin" Value="0,1,12,0"/>
             <Setter Property="VerticalAlignment" Value="Top"/>
         </Style>
         <Style x:Key="PillarDivider" TargetType="Border">
             <Setter Property="Height" Value="1"/>
-            <Setter Property="Background" Value="{DynamicResource MacDividerBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SbCardBorderBrush}"/>
             <Setter Property="Margin" Value="44,9,0,9"/>
         </Style>
     </Window.Resources>
 
-    <!-- macOS 26 Tahoe Liquid Glass Paywall Shell -->
-    <Border x:Name="WindowShell" Margin="0" CornerRadius="20" BorderThickness="1.25"
-            Background="{DynamicResource LiquidShellBrush}"
-            BorderBrush="{DynamicResource LiquidRimBrush}"
+    <!-- v6.1 Dark Cyan SoundBar Pro Paywall Shell -->
+    <Border x:Name="WindowShell" Margin="0" CornerRadius="10" BorderThickness="1"
+            Background="{DynamicResource SbWindowBgBrush}"
+            BorderBrush="{DynamicResource SbCardBorderBrush}"
             SnapsToDevicePixels="True"
             MouseLeftButtonDown="OnDragWindow">
         <Grid>
-            <!-- Non-hit-testable top-edge Liquid Glass curved sheen -->
-            <Border CornerRadius="19" Background="{DynamicResource LiquidSheenBrush}" IsHitTestVisible="False"/>
-
             <!-- Close button -->
             <ui:Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0"
                        Appearance="Transparent" BorderThickness="0" Padding="8"
                        Click="OnCloseClicked" ToolTip="{loc:Tr Paywall_001}" AutomationProperties.Name="{loc:Tr Paywall_001}">
                 <ui:Button.Icon>
-                    <ui:SymbolIcon Symbol="Dismiss24" FontSize="15" Foreground="{DynamicResource MacTextSecondaryBrush}"/>
+                    <ui:SymbolIcon Symbol="Dismiss24" FontSize="15" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
                 </ui:Button.Icon>
             </ui:Button>
 
             <StackPanel Margin="26,22,26,20">
                 <!-- Hero -->
-                <Border Width="48" Height="48" CornerRadius="14" HorizontalAlignment="Center"
-                        Background="{DynamicResource LiquidAccentGradientBrush}"
-                        BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
-                    <ui:SymbolIcon Symbol="Premium24" Filled="True" FontSize="24" Foreground="#FFFFFF"/>
+                <Border Width="48" Height="48" CornerRadius="12" HorizontalAlignment="Center"
+                        Background="{DynamicResource SbAccentBrush}">
+                    <ui:SymbolIcon Symbol="Premium24" Filled="True" FontSize="24" Foreground="{DynamicResource SbTextOnAccentBrush}"/>
                 </Border>
                 <TextBlock Text="{loc:Tr Paywall_002}" FontSize="19" FontWeight="SemiBold" TextAlignment="Center"
                            TextWrapping="Wrap" Margin="0,11,0,3"
-                           Foreground="{DynamicResource MacTextPrimaryBrush}"/>
+                           Foreground="{DynamicResource SbTextPrimaryBrush}"/>
                 <TextBlock Text="{loc:Tr Paywall_003}" FontSize="12.5" TextAlignment="Center"
                            TextWrapping="Wrap"
-                           Foreground="{DynamicResource MacTextSecondaryBrush}"/>
+                           Foreground="{DynamicResource SbTextSecondaryBrush}"/>
 
-                <!-- Active Trial Status Pill (7d new install / 14d returning Beta Thank-You Trial) -->
+                <!-- Active Trial Status Pill (3d new install / 14d returning Beta Thank-You Trial) -->
                 <Border x:Name="TrialStatusBanner" Visibility="Collapsed" HorizontalAlignment="Center"
-                        CornerRadius="10" Padding="12,5" Margin="0,10,0,0"
-                        Background="{DynamicResource LiquidPillBrush}"
-                        BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
+                        CornerRadius="8" Padding="12,5" Margin="0,10,0,0"
+                        Background="{DynamicResource SbAccentSubtleBrush}"
+                        BorderBrush="{DynamicResource SbAccentBorderBrush}" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <ui:SymbolIcon Symbol="Clock20" FontSize="13" Margin="0,0,6,0"
-                                       Foreground="{DynamicResource MacAccentBrush}"/>
+                                       Foreground="{DynamicResource SbAccentBrush}"/>
                         <TextBlock x:Name="TxtTrialStatus" FontSize="11.5" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource MacTextPrimaryBrush}"/>
+                                   Foreground="{DynamicResource SbTextPrimaryBrush}"/>
                     </StackPanel>
                 </Border>
 
-                <!-- 4 Core Pro Pillars (scannable in 5 seconds) -->
-                <Border CornerRadius="16" Padding="14,12" Margin="0,14,0,0"
-                        Background="{DynamicResource LiquidCardBrush}"
-                        BorderBrush="{DynamicResource LiquidCardRimBrush}" BorderThickness="1">
+                <!-- 4 Core v6.1 Pro Pillars -->
+                <Border CornerRadius="10" Padding="14,12" Margin="0,14,0,0"
+                        Background="{DynamicResource SbCardBgBrush}"
+                        BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1">
                     <StackPanel>
-                        <!-- Pillar 1: Meeting & Gaming Automation -->
+                        <!-- Pillar 1: Per-Game Auto-Profiles & Rules -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Style="{StaticResource PillarIconBadge}">
-                                <ui:SymbolIcon Symbol="Sparkle24" FontSize="16" Foreground="{DynamicResource MacAccentBrush}"
+                                <ui:SymbolIcon Symbol="Games24" FontSize="16" Foreground="{DynamicResource SbAccentBrush}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -113,14 +109,14 @@
 
                         <Border Style="{StaticResource PillarDivider}"/>
 
-                        <!-- Pillar 2: Virtual Chat-Mix & Smart Priority -->
+                        <!-- Pillar 2: Rust 10-Band EQ & AI Mic RNNoise -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Style="{StaticResource PillarIconBadge}">
-                                <ui:SymbolIcon Symbol="Games24" FontSize="16" Foreground="{DynamicResource MacAccentBrush}"
+                                <ui:SymbolIcon Symbol="Options24" FontSize="16" Foreground="{DynamicResource SbAccentBrush}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -131,14 +127,14 @@
 
                         <Border Style="{StaticResource PillarDivider}"/>
 
-                        <!-- Pillar 3: Multi-Layer Focus Soundscapes -->
+                        <!-- Pillar 3: Smart Meeting Mode & Auto-Ducking -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Style="{StaticResource PillarIconBadge}">
-                                <ui:SymbolIcon Symbol="SoundWaveCircle24" FontSize="16" Foreground="{DynamicResource MacAccentBrush}"
+                                <ui:SymbolIcon Symbol="Headphones24" FontSize="16" Foreground="{DynamicResource SbAccentBrush}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -149,14 +145,14 @@
 
                         <Border Style="{StaticResource PillarDivider}"/>
 
-                        <!-- Pillar 4: Audio Scenes, 8-Pad Soundboard & Desk Visuals -->
+                        <!-- Pillar 4: Zero-Server Cloud Sync & Dual Output -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Style="{StaticResource PillarIconBadge}">
-                                <ui:SymbolIcon Symbol="Grid24" FontSize="16" Foreground="{DynamicResource MacAccentBrush}"
+                                <ui:SymbolIcon Symbol="Speaker224" FontSize="16" Foreground="{DynamicResource SbAccentBrush}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -168,13 +164,13 @@
                 </Border>
 
                 <TextBlock Text="{loc:Tr Paywall_FreeNote}" FontSize="11.5"
-                           Foreground="{DynamicResource MacTextTertiaryBrush}"
+                           Foreground="{DynamicResource SbTextSecondaryBrush}"
                            TextAlignment="Center" TextWrapping="Wrap" Margin="6,10,6,0"/>
 
                 <!-- Price Card -->
-                <Border CornerRadius="16" Padding="15,11" Margin="0,12,0,0"
-                        Background="{DynamicResource LiquidCardBrush}"
-                        BorderBrush="{DynamicResource LiquidAccentGradientBrush}" BorderThickness="1.25">
+                <Border CornerRadius="10" Padding="15,11" Margin="0,12,0,0"
+                        Background="{DynamicResource SbCardBgBrush}"
+                        BorderBrush="{DynamicResource SbAccentBorderBrush}" BorderThickness="1.25">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -183,43 +179,44 @@
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
                             <WrapPanel Orientation="Horizontal">
                                 <TextBlock Text="{loc:Tr Paywall_011}" Style="{StaticResource PillarTitle}" FontSize="14"/>
-                                <Border CornerRadius="6" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center"
-                                        Background="{DynamicResource LiquidAccentGradientBrush}">
-                                    <TextBlock Text="{loc:Tr Paywall_012}" FontSize="10.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                <Border CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center"
+                                        Background="{DynamicResource SbAccentBrush}">
+                                    <TextBlock Text="{loc:Tr Paywall_012}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SbTextOnAccentBrush}"/>
                                 </Border>
                             </WrapPanel>
                             <TextBlock Text="{loc:Tr Paywall_013}" FontSize="11.5"
-                                       Foreground="{DynamicResource MacTextSecondaryBrush}" Margin="0,2,0,0"/>
+                                       Foreground="{DynamicResource SbTextSecondaryBrush}" Margin="0,2,0,0"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <TextBlock x:Name="TxtPrice" Text="{loc:Tr Paywall_PriceLoading}" FontSize="13.5" FontWeight="SemiBold" HorizontalAlignment="Right"
-                                       Foreground="{DynamicResource MacTextSecondaryBrush}"/>
+                                       Foreground="{DynamicResource SbTextSecondaryBrush}"/>
                             <TextBlock Text="{loc:Tr Paywall_014}" FontSize="11"
-                                       Foreground="{DynamicResource MacTextSecondaryBrush}" HorizontalAlignment="Right"/>
+                                       Foreground="{DynamicResource SbTextSecondaryBrush}" HorizontalAlignment="Right"/>
                         </StackPanel>
                     </Grid>
                 </Border>
 
                 <!-- Actions -->
                 <ui:Button Appearance="Primary" HorizontalAlignment="Stretch" Height="42" Margin="0,14,0,0"
-                           CornerRadius="12" Foreground="#FFFFFFFF" Click="OnPurchaseClicked">
-                    <ui:Button.Icon><ui:SymbolIcon Symbol="Premium24" FontSize="16" Foreground="#FFFFFFFF"/></ui:Button.Icon>
-                    <TextBlock x:Name="TxtBuyButton" Text="{loc:Tr Pro_UnlockButton}" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFFFF"/>
+                           CornerRadius="8" Background="{DynamicResource SbAccentBrush}" Foreground="{DynamicResource SbTextOnAccentBrush}"
+                           Click="OnPurchaseClicked">
+                    <ui:Button.Icon><ui:SymbolIcon Symbol="Premium24" FontSize="16" Foreground="{DynamicResource SbTextOnAccentBrush}"/></ui:Button.Icon>
+                    <TextBlock x:Name="TxtBuyButton" Text="{loc:Tr Pro_UnlockButton}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource SbTextOnAccentBrush}"/>
                 </ui:Button>
                 <ui:Button x:Name="BtnStartTrial" Appearance="Secondary" HorizontalAlignment="Stretch" Height="36" Margin="0,8,0,0"
-                           CornerRadius="12" Click="OnStartTrialClicked">
+                           CornerRadius="8" Click="OnStartTrialClicked">
                     <TextBlock x:Name="TxtTrialButton" Text="{loc:Tr Paywall_015}" FontSize="13.5"/>
                 </ui:Button>
 
                 <Grid Margin="0,10,0,0">
                     <ui:HyperlinkButton Content="{loc:Tr Paywall_017}" Padding="4"
-                                        Foreground="{DynamicResource MacAccentBrush}"
+                                        Foreground="{DynamicResource SbAccentBrush}"
                                         Click="OnRestorePurchasesClicked"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <ui:SymbolIcon Symbol="LockClosed24" FontSize="12" Margin="0,0,5,0"
-                                       Foreground="{DynamicResource MacTextTertiaryBrush}"/>
+                                       Foreground="{DynamicResource SbTextSecondaryBrush}"/>
                         <TextBlock Text="{loc:Tr Paywall_018}" FontSize="11.5"
-                                   Foreground="{DynamicResource MacTextTertiaryBrush}"/>
+                                   Foreground="{DynamicResource SbTextSecondaryBrush}"/>
                     </StackPanel>
                 </Grid>
             </StackPanel>

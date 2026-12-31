@@ -161,7 +161,7 @@ namespace QuickAudioSwitcher.Core.Services
                         var errResp = IpcResponse.Fail("Payload exceeds maximum allowable message size of 4096 bytes.");
                         string errJson = JsonSerializer.Serialize(errResp, JsonOptions);
                         await writer.WriteLineAsync(errJson.AsMemory(), token).ConfigureAwait(false);
-                        await writer.FlushAsync().ConfigureAwait(false);
+                        await writer.FlushAsync(token).ConfigureAwait(false);
                         return;
                     }
 
@@ -179,7 +179,7 @@ namespace QuickAudioSwitcher.Core.Services
                         var errResp = IpcResponse.Fail($"Invalid JSON IPC payload: {ex.Message}");
                         string errJson = JsonSerializer.Serialize(errResp, JsonOptions);
                         await writer.WriteLineAsync(errJson.AsMemory(), token).ConfigureAwait(false);
-                        await writer.FlushAsync().ConfigureAwait(false);
+                        await writer.FlushAsync(token).ConfigureAwait(false);
                         return;
                     }
 
@@ -211,7 +211,7 @@ namespace QuickAudioSwitcher.Core.Services
 
                     string responseLine = JsonSerializer.Serialize(response, JsonOptions);
                     await writer.WriteLineAsync(responseLine.AsMemory(), token).ConfigureAwait(false);
-                    await writer.FlushAsync().ConfigureAwait(false);
+                    await writer.FlushAsync(token).ConfigureAwait(false);
 
                     try
                     {
@@ -261,6 +261,7 @@ namespace QuickAudioSwitcher.Core.Services
             }
 
             Stop();
+            GC.SuppressFinalize(this);
         }
     }
 }

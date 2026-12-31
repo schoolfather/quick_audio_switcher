@@ -2,57 +2,57 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
     <!--
-        QAS design tokens. Spacing follows a 4px grid; type ramp follows Windows 11
-        (Caption 12, Body 14, BodyStrong 14 SemiBold, Subtitle 20, Title 28).
-        Colors are NOT defined here: always use WPF-UI theme brushes so Light/Dark work.
+        SoundBar v6.0 Dark Compact Tool Design Tokens.
+        Solid near-black surfaces (#0B0E12 / #0E1217 / #131820), soft 10px corners,
+        single Cyan accent (#22D3EE), Segoe UI Variable. Zero RGB/neon/macOS imitation.
     -->
-    <Thickness x:Key="Space.Card">16,12,16,12</Thickness>
-    <Thickness x:Key="Space.CardCompact">12,8,12,8</Thickness>
-    <Thickness x:Key="Space.Page">32,24,32,24</Thickness>
-    <Thickness x:Key="Space.SectionTitle">4,20,0,8</Thickness>
-    <Thickness x:Key="Space.Stack">0,0,0,4</Thickness>
+    <FontFamily x:Key="SbFontFamily">Segoe UI Variable Display, Segoe UI Variable Text, Segoe UI, sans-serif</FontFamily>
 
-    <CornerRadius x:Key="Radius.Card">8</CornerRadius>
-    <CornerRadius x:Key="Radius.Surface">12</CornerRadius>
+    <Thickness x:Key="Space.Card">14,12,14,12</Thickness>
+    <Thickness x:Key="Space.CardCompact">12,8,12,8</Thickness>
+    <Thickness x:Key="Space.Page">16,16,16,16</Thickness>
+    <Thickness x:Key="Space.SectionTitle">0,14,0,6</Thickness>
+    <Thickness x:Key="Space.Stack">0,0,0,8</Thickness>
+
+    <CornerRadius x:Key="Radius.Card">10</CornerRadius>
+    <CornerRadius x:Key="Radius.Surface">10</CornerRadius>
+    <CornerRadius x:Key="Radius.Control">8</CornerRadius>
     <CornerRadius x:Key="Radius.Pill">999</CornerRadius>
 
     <sys:Double x:Key="Type.Caption">12</sys:Double>
-    <sys:Double x:Key="Type.Body">14</sys:Double>
-    <sys:Double x:Key="Type.Subtitle">20</sys:Double>
-    <sys:Double x:Key="Type.Title">28</sys:Double>
+    <sys:Double x:Key="Type.Body">13</sys:Double>
+    <sys:Double x:Key="Type.Subtitle">16</sys:Double>
+    <sys:Double x:Key="Type.Title">22</sys:Double>
 
-    <!-- Section header above a group of cards (Windows Settings style) -->
     <Style x:Key="QasSectionTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontSize" Value="13"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Margin" Value="{StaticResource Space.SectionTitle}"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SbTextPrimaryBrush}"/>
     </Style>
 
-    <!-- Small uppercase label used inside the flyout -->
     <Style x:Key="QasEyebrow" TargetType="TextBlock">
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Margin" Value="4,12,0,6"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <Setter Property="Margin" Value="0,8,0,4"/>
+        <Setter Property="Foreground" Value="{DynamicResource SbTextSecondaryBrush}"/>
     </Style>
 
     <Style x:Key="QasBody" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontSize" Value="13"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SbTextPrimaryBrush}"/>
     </Style>
 
     <Style x:Key="QasCaption" TargetType="TextBlock">
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource SbTextSecondaryBrush}"/>
     </Style>
 
-    <!-- Flat card surface (device rows, app rows, setting rows) -->
     <Style x:Key="QasCard" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource SbCardBgBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource SbCardBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}"/>
         <Setter Property="Padding" Value="{StaticResource Space.CardCompact}"/>

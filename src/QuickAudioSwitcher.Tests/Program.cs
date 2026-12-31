@@ -221,6 +221,8 @@ namespace QuickAudioSwitcher.Tests
                 new V4Milestone1Tests(),
                 new V4Milestone2Tests(),
                 new SoundBarV5Tests(),
+                new SoundBarV6GamerHubTests(),
+                new SoundBarV6FlyoutTests(),
                 new AudioDoctorAndRebalanceTests(),
                 new MeetingModeTests(),
                 new DualOutputPrototypeTests()

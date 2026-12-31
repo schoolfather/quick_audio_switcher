@@ -26,6 +26,13 @@ namespace QuickAudioSwitcher.ViewModels
         private bool _isPinned;
         private bool _isFocused;
         private bool _isRecentlyActive;
+        private bool _isRoutePopupOpen;
+
+        public bool IsRoutePopupOpen
+        {
+            get => _isRoutePopupOpen;
+            set => SetProperty(ref _isRoutePopupOpen, value);
+        }
 
         public string GroupKey { get; set; } = "";
         public string ProcessName { get; set; } = "";

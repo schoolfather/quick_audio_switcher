@@ -176,7 +176,7 @@ namespace QuickAudioSwitcher.Services
                 }
 
                 // 3. Draw Volume Number (Bottom / Right overlay, shifted if amber conflict dot is present)
-                string volText = isMasterMuted ? "✕" : volumePercent.ToString();
+                string volText = isMasterMuted ? "✕" : volumePercent.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 float fontSize = (volText.Length >= 3 ? 6.5f : 7.5f) * scale;
                 using var font = new Font("Segoe UI", fontSize, FontStyle.Bold, GraphicsUnit.Point);
                 using var textBrush = new SolidBrush(isMasterMuted ? palette.TextMuted : palette.Text);

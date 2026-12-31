@@ -40,3 +40,6 @@ docs/specs/05_store_and_deployment.md
 
 ## Local agent/MCP config (holds API keys; never commit)
 .agents/mcp_config.json
+
+## Rust native DSP build artifacts
+native/*/target/

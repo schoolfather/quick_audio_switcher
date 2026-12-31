@@ -24,8 +24,7 @@ public class GlobalHotkeyService : IGlobalHotkeyService
     public const int HOTKEY_CYCLE_FOREGROUND_OUTPUT_ID = 1016;
     public const int HOTKEY_FOCUS_ACTIVE_APP_ID = 1017;
     public const int HOTKEY_PROFILE_BASE_ID = 0x4000;
-    public const int HOTKEY_SCENE_BASE_ID = 0x5000;
-    public const int HOTKEY_SOUNDBOARD_BASE_ID = 0x6000;
+    public const int HOTKEY_DEVICE_BASE_ID = 0x5000;
     private const int HOTKEY_TEST_ID = 0x7FFE;
 
     private const uint WM_APP_REBIND = 0x8001;
@@ -47,15 +46,12 @@ public class GlobalHotkeyService : IGlobalHotkeyService
     private readonly ConcurrentDictionary<string, bool> _registeredHotkeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, HotkeyStatus> _hotkeyDetails = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<int, string> _profileHotkeyIds = new();
-    private readonly ConcurrentDictionary<int, string> _sceneHotkeyIds = new();
-    private readonly ConcurrentDictionary<int, string> _soundboardHotkeyIds = new();
+    private readonly ConcurrentDictionary<int, string> _deviceHotkeyIds = new();
     private readonly ConcurrentQueue<(Action Work, Action? OnCancelled)> _pumpWorkQueue = new();
     private readonly ManualResetEventSlim _initSignal = new(false);
 
     private HotkeysSettings _settings;
     private IReadOnlyList<AudioProfile> _profiles = Array.Empty<AudioProfile>();
-    private IReadOnlyList<AudioSceneItem> _scenes = Array.Empty<AudioSceneItem>();
-    private IReadOnlyList<SoundboardPadItem> _soundboardPads = Array.Empty<SoundboardPadItem>();
     private Thread? _messageThread;
     private nint _messageHwnd = nint.Zero;
     private Win32Native.WndProcDelegate? _wndProcDelegate;
@@ -99,8 +95,7 @@ public class GlobalHotkeyService : IGlobalHotkeyService
     public event EventHandler? FocusActiveAppShortcutTriggered;
     public event EventHandler<IReadOnlyList<HotkeyStatus>>? HotkeysRebound;
     public event EventHandler<string>? ProfileHotkeyTriggered;
-    public event EventHandler<string>? SceneHotkeyTriggered;
-    public event EventHandler<string>? SoundboardPadHotkeyTriggered;
+    public event EventHandler<string>? DeviceHotkeyTriggered;
 
     public IReadOnlyDictionary<string, bool> RegisteredHotkeys => _registeredHotkeys;
     public IReadOnlyDictionary<string, HotkeyStatus> HotkeyDetails => _hotkeyDetails;
@@ -268,21 +263,13 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         if (_isRecordingSuspended || _settings.GlobalHotkeysSuspended)
             return;
 
-        if (id >= HOTKEY_SOUNDBOARD_BASE_ID && _soundboardHotkeyIds.TryGetValue(id, out var padId))
+        if (id >= HOTKEY_DEVICE_BASE_ID && id < HOTKEY_TEST_ID && _deviceHotkeyIds.TryGetValue(id, out var deviceId))
         {
-            if (!_isProEntitled) return;
-            Task.Run(() => SoundboardPadHotkeyTriggered?.Invoke(this, padId));
+            Task.Run(() => DeviceHotkeyTriggered?.Invoke(this, deviceId));
             return;
         }
 
-        if (id >= HOTKEY_SCENE_BASE_ID && id < HOTKEY_SOUNDBOARD_BASE_ID && _sceneHotkeyIds.TryGetValue(id, out var sceneId))
-        {
-            if (!_isProEntitled) return;
-            Task.Run(() => SceneHotkeyTriggered?.Invoke(this, sceneId));
-            return;
-        }
-
-        if (id >= HOTKEY_PROFILE_BASE_ID && id < HOTKEY_SCENE_BASE_ID && _profileHotkeyIds.TryGetValue(id, out var profileId))
+        if (id >= HOTKEY_PROFILE_BASE_ID && id < HOTKEY_DEVICE_BASE_ID && _profileHotkeyIds.TryGetValue(id, out var profileId))
         {
             Task.Run(() => ProfileHotkeyTriggered?.Invoke(this, profileId));
             return;
@@ -350,8 +337,7 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         _hotkeyDetails.Clear();
         _registeredHotkeys.Clear();
         _profileHotkeyIds.Clear();
-        _sceneHotkeyIds.Clear();
-        _soundboardHotkeyIds.Clear();
+        _deviceHotkeyIds.Clear();
 
         if (_settings.GlobalHotkeysSuspended)
         {
@@ -381,7 +367,7 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         {
             if (profile?.Hotkey == null || string.IsNullOrWhiteSpace(profile.Hotkey.Key)) continue;
             int id = nextProfileId++;
-            if (id >= HOTKEY_SCENE_BASE_ID) break;
+            if (id >= HOTKEY_DEVICE_BASE_ID) break;
             string name = $"Profile:{profile.Id}";
             if (RegisterSingleHotkey(name, id, profile.Hotkey))
             {
@@ -389,33 +375,19 @@ public class GlobalHotkeyService : IGlobalHotkeyService
             }
         }
 
-        if (_isProEntitled)
+        // Per-device direct hotkeys (Free, ID range 0x5000+)
+        if (_settings.PerDeviceHotkeys != null)
         {
-            // AudioScene hotkeys (ID range 0x5000+)
-            int nextSceneId = HOTKEY_SCENE_BASE_ID;
-            foreach (var scene in _scenes)
+            int nextDeviceId = HOTKEY_DEVICE_BASE_ID;
+            foreach (var kvp in _settings.PerDeviceHotkeys)
             {
-                if (scene?.Hotkey == null || string.IsNullOrWhiteSpace(scene.Hotkey.Key)) continue;
-                int id = nextSceneId++;
-                if (id >= HOTKEY_SOUNDBOARD_BASE_ID) break;
-                string name = $"Scene:{scene.Id}";
-                if (RegisterSingleHotkey(name, id, scene.Hotkey))
-                {
-                    _sceneHotkeyIds[id] = scene.Id;
-                }
-            }
-
-            // Soundboard pad hotkeys (ID range 0x6000+)
-            int nextPadId = HOTKEY_SOUNDBOARD_BASE_ID;
-            foreach (var pad in _soundboardPads)
-            {
-                if (pad?.Hotkey == null || string.IsNullOrWhiteSpace(pad.Hotkey.Key)) continue;
-                int id = nextPadId++;
+                if (string.IsNullOrWhiteSpace(kvp.Key) || kvp.Value == null || string.IsNullOrWhiteSpace(kvp.Value.Key)) continue;
+                int id = nextDeviceId++;
                 if (id >= HOTKEY_TEST_ID) break;
-                string name = $"Soundboard:{pad.Id}";
-                if (RegisterSingleHotkey(name, id, pad.Hotkey))
+                string name = $"Device:{kvp.Key}";
+                if (RegisterSingleHotkey(name, id, kvp.Value))
                 {
-                    _soundboardHotkeyIds[id] = pad.Id;
+                    _deviceHotkeyIds[id] = kvp.Key;
                 }
             }
         }
@@ -495,17 +467,11 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         }
         _profileHotkeyIds.Clear();
 
-        foreach (int sceneHotkeyId in _sceneHotkeyIds.Keys)
+        foreach (int deviceHotkeyId in _deviceHotkeyIds.Keys)
         {
-            Win32Native.UnregisterHotKey(_messageHwnd, sceneHotkeyId);
+            Win32Native.UnregisterHotKey(_messageHwnd, deviceHotkeyId);
         }
-        _sceneHotkeyIds.Clear();
-
-        foreach (int padHotkeyId in _soundboardHotkeyIds.Keys)
-        {
-            Win32Native.UnregisterHotKey(_messageHwnd, padHotkeyId);
-        }
-        _soundboardHotkeyIds.Clear();
+        _deviceHotkeyIds.Clear();
 
         foreach (var key in _registeredHotkeys.Keys)
         {
@@ -513,15 +479,9 @@ public class GlobalHotkeyService : IGlobalHotkeyService
         }
     }
 
-    public void Rebind(HotkeysSettings settings) => Rebind(settings, null, null, null);
+    public void Rebind(HotkeysSettings settings) => Rebind(settings, null);
 
-    public void Rebind(HotkeysSettings settings, IReadOnlyList<AudioProfile>? profiles) => Rebind(settings, profiles, null, null);
-
-    public void Rebind(
-        HotkeysSettings settings,
-        IReadOnlyList<AudioProfile>? profiles,
-        IReadOnlyList<AudioSceneItem>? scenes,
-        IReadOnlyList<SoundboardPadItem>? soundboardPads)
+    public void Rebind(HotkeysSettings settings, IReadOnlyList<AudioProfile>? profiles)
     {
         nint hwndToNotify = nint.Zero;
         bool isExternal;
@@ -533,14 +493,6 @@ public class GlobalHotkeyService : IGlobalHotkeyService
             if (profiles != null)
             {
                 _profiles = profiles.ToList();
-            }
-            if (scenes != null)
-            {
-                _scenes = scenes.ToList();
-            }
-            if (soundboardPads != null)
-            {
-                _soundboardPads = soundboardPads.ToList();
             }
             PopulateInitialStatuses();
             hwndToNotify = _messageHwnd;

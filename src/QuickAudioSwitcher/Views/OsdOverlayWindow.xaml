@@ -13,50 +13,45 @@
         ShowActivated="False"
         Focusable="False">
 
-    <!-- macOS 26 Tahoe Liquid Glass full-capsule floating pill OSD -->
+        <!-- Soft 10px Dark Cyan Gamer Pill OSD (anti-cheat-safe non-activating overlay) -->
     <Border x:Name="RootBorder"
-            Margin="12"
-            CornerRadius="28"
-            Background="{DynamicResource LiquidShellBrush}"
-            BorderBrush="{DynamicResource LiquidRimBrush}"
-            BorderThickness="1.25"
+            Margin="10"
+            CornerRadius="10"
+            Background="#F00E1217"
+            BorderBrush="#FF212936"
+            BorderThickness="1"
             ClipToBounds="True"
             Opacity="0">
         <Border.RenderTransform>
             <TranslateTransform x:Name="SlideTransform" Y="0"/>
         </Border.RenderTransform>
         <Border.Effect>
-            <DropShadowEffect BlurRadius="22" ShadowDepth="4" Direction="270" Color="#000000" Opacity="0.28"/>
+            <DropShadowEffect BlurRadius="14" ShadowDepth="2" Direction="270" Color="#000000" Opacity="0.35"/>
         </Border.Effect>
 
         <Grid>
-            <!-- Subtle non-hit-testable top-edge Liquid Glass sheen -->
-            <Border CornerRadius="27"
-                    Background="{DynamicResource LiquidSheenBrush}"
-                    IsHitTestVisible="False"/>
-
-            <Grid Margin="14,10,16,10">
+            <Grid Margin="12,10,14,10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Glowing accent circular Liquid Glass icon badge -->
+                <!-- Compact 10px rounded icon badge -->
                 <Border x:Name="IconBadge"
                         Grid.Column="0"
-                        Width="36" Height="36"
-                        CornerRadius="18"
+                        Width="34" Height="34"
+                        CornerRadius="10"
                         Margin="0,0,12,0"
                         VerticalAlignment="Center"
-                        Background="{DynamicResource LiquidPillBrush}"
-                        BorderBrush="{DynamicResource LiquidCardRimBrush}"
+                        Background="#FF131820"
+                        BorderBrush="#FF212936"
                         BorderThickness="1">
                     <Border.Effect>
-                        <DropShadowEffect x:Name="IconBadgeGlow" BlurRadius="10" ShadowDepth="0" Color="#0A84FF" Opacity="0.35"/>
+                        <DropShadowEffect x:Name="IconBadgeGlow" BlurRadius="0" ShadowDepth="0" Color="#22D3EE" Opacity="0"/>
                     </Border.Effect>
                     <ui:SymbolIcon x:Name="OsdIcon"
                                    Symbol="Speaker224"
-                                   FontSize="18"
+                                   FontSize="17"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource MacTextPrimaryBrush}"/>
@@ -94,28 +89,27 @@
                                MaxWidth="185"
                                Foreground="{DynamicResource MacTextPrimaryBrush}"/>
 
-                    <!-- Rounded Liquid Glass pill progress bar -->
+                    <!-- Clean 10px Cyan progress bar -->
                     <Border x:Name="ProgressTrack"
                             Grid.Row="1" Grid.ColumnSpan="2"
-                            CornerRadius="4"
-                            Height="7"
+                            CornerRadius="3"
+                            Height="5"
                             Margin="0,7,0,1"
                             ClipToBounds="True"
-                            Background="{DynamicResource LiquidPillBrush}"
-                            BorderBrush="{DynamicResource LiquidCardRimBrush}"
-                            BorderThickness="0.75">
+                            Background="#FF1F2733"
+                            BorderThickness="0">
                         <ProgressBar x:Name="VolumeProgress"
-                                     Height="7" MinHeight="7"
+                                     Height="5" MinHeight="5"
                                      Minimum="0" Maximum="100" Value="65"
                                      Background="Transparent"
                                      BorderThickness="0"
-                                     Foreground="{DynamicResource LiquidAccentGradientBrush}">
+                                     Foreground="{DynamicResource MacAccentBrush}">
                             <ProgressBar.Template>
                                 <ControlTemplate TargetType="ProgressBar">
                                     <Grid x:Name="PART_Track" SnapsToDevicePixels="True">
                                         <Border x:Name="PART_Indicator"
                                                 HorizontalAlignment="Left"
-                                                CornerRadius="3.5"
+                                                CornerRadius="3"
                                                 Background="{TemplateBinding Foreground}"/>
                                     </Grid>
                                 </ControlTemplate>

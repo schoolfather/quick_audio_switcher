@@ -19,20 +19,13 @@ namespace QuickAudioSwitcher.ViewModels
         private EventHandler<int>? _hearingVolumeClampedHandler;
         private int _selectedTimerMinutes = 25;
 
-        public event Action<bool>? MiniNowPlayingPillToggled;
-        public event Action<bool>? EdgeVisualizerToggled;
-
         public ICommand? StartOrStopFocusTimerCommand { get; private set; }
         public ICommand? SetTimerPresetCommand { get; private set; }
 
         public bool HasSoundscapeStudioAccess =>
             _licenseService == null || _licenseService.HasFeatureAccess(ProFeature.SoundscapeStudio);
 
-        public bool HasDeskVisualsAccess =>
-            _licenseService == null || _licenseService.HasFeatureAccess(ProFeature.DeskVisuals);
-
         public bool ShowProLockOnStudioLayers => !HasSoundscapeStudioAccess;
-        public bool ShowProLockOnDeskVisuals => !HasDeskVisualsAccess;
 
         public bool IsSoundscapeEnabled
         {
@@ -199,8 +192,8 @@ namespace QuickAudioSwitcher.ViewModels
                     : TimeSpan.FromMinutes(_selectedTimerMinutes);
                 if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
                 string formatted = remaining.TotalHours >= 1
-                    ? remaining.ToString(@"h\:mm\:ss")
-                    : remaining.ToString(@"mm\:ss");
+                    ? remaining.ToString(@"h\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture)
+                    : remaining.ToString(@"mm\:ss", System.Globalization.CultureInfo.InvariantCulture);
                 return IsFocusTimerRunning
                     ? Loc.Format("Focus_TimerRemaining", formatted)
                     : formatted;
@@ -225,57 +218,6 @@ namespace QuickAudioSwitcher.ViewModels
                 UiMotionHelper.PlayUiSound(UiSound.On, _settings);
             }
             NotifyTimerProperties();
-        }
-
-        // ── Desk Visuals Pro Toggles (Mini Player & Edge Visualizer) ──────────
-        public bool IsMiniNowPlayingPillEnabled
-        {
-            get => _settings?.DeskVisuals?.EnableMiniNowPlayingPill == true;
-            set
-            {
-                if (_disposed) return;
-                if (value && !EnsureFlyoutProFeature(ProFeature.DeskVisuals, "Focus_MiniPlayerToggle"))
-                {
-                    OnPropertyChanged();
-                    return;
-                }
-
-                if (_settings?.DeskVisuals != null)
-                {
-                    if (_settings.DeskVisuals.EnableMiniNowPlayingPill == value) return;
-                    _settings.DeskVisuals.EnableMiniNowPlayingPill = value;
-                    SaveSettingsSafe();
-                }
-
-                UiMotionHelper.PlayUiSound(value ? UiSound.On : UiSound.Off, _settings);
-                OnPropertyChanged();
-                MiniNowPlayingPillToggled?.Invoke(value);
-            }
-        }
-
-        public bool IsEdgeVisualizerEnabled
-        {
-            get => _settings?.DeskVisuals?.EnableEdgeVisualizer == true;
-            set
-            {
-                if (_disposed) return;
-                if (value && !EnsureFlyoutProFeature(ProFeature.DeskVisuals, "Focus_EdgeVisualizerToggle"))
-                {
-                    OnPropertyChanged();
-                    return;
-                }
-
-                if (_settings?.DeskVisuals != null)
-                {
-                    if (_settings.DeskVisuals.EnableEdgeVisualizer == value) return;
-                    _settings.DeskVisuals.EnableEdgeVisualizer = value;
-                    SaveSettingsSafe();
-                }
-
-                UiMotionHelper.PlayUiSound(value ? UiSound.On : UiSound.Off, _settings);
-                OnPropertyChanged();
-                EdgeVisualizerToggled?.Invoke(value);
-            }
         }
 
         // ── Hearing Safety Max Volume Cap Badge ───────────────────────────────
@@ -455,12 +397,6 @@ namespace QuickAudioSwitcher.ViewModels
             {
                 _selectedTimerMinutes = _settings.SleepTimer.DurationMinutes;
             }
-
-            InitializeScenesCommands();
-
-            var app = Application.Current as App;
-            AttachFocusServices(app?.AmbientSoundscape, app?.HearingSafety);
-            AttachSoundboardService(app?.Soundboard);
         }
 
         partial void RefreshFocusAndScenes()
@@ -468,31 +404,23 @@ namespace QuickAudioSwitcher.ViewModels
             NotifySoundscapeProperties();
             NotifyTimerProperties();
             NotifyHearingCapProperties();
-            OnPropertyChanged(nameof(IsMiniNowPlayingPillEnabled));
-            OnPropertyChanged(nameof(IsEdgeVisualizerEnabled));
-            RefreshScenesAndSoundboard();
         }
 
         partial void NotifyFocusAndScenesLocalizationChanged()
         {
             NotifyTimerProperties();
             NotifyHearingCapProperties();
-            NotifyScenesLocalizationChanged();
         }
 
         partial void NotifyFocusAndScenesLicenseChanged()
         {
             OnPropertyChanged(nameof(HasSoundscapeStudioAccess));
-            OnPropertyChanged(nameof(HasDeskVisualsAccess));
             OnPropertyChanged(nameof(ShowProLockOnStudioLayers));
-            OnPropertyChanged(nameof(ShowProLockOnDeskVisuals));
-            NotifyScenesLicenseChanged();
         }
 
-        partial void DisposeFocusAndScenes()
+        partial void DisposeFocusServices()
         {
             DetachFocusHandlers();
-            DetachSoundboardHandlers();
         }
     }
 }

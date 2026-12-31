@@ -188,7 +188,7 @@ namespace QuickAudioSwitcher.Tests.Suites
                 Assert.IsFalse(svc.IsReturningBetaTrial, "Fresh install must not be flagged as returning Beta trial");
                 Assert.IsTrue(svc.IsPro, "Active 7-day trial must grant Pro");
                 Assert.AreEqual(LicenseStatus.TrialActive, svc.CurrentStatus, "Status must be TrialActive during 7-day trial");
-                Assert.AreEqual(FreeProProgram.NewInstallTrialDays, svc.DaysRemainingInTrial, "Fresh install must receive 7 days");
+                Assert.AreEqual(FreeProProgram.NewInstallTrialDays, svc.DaysRemainingInTrial, "Fresh install must receive 3 days");
                 Assert.AreEqual(FreeProProgram.NewInstallTrialDays, svc.TrialDaysRemaining, "TrialDaysRemaining must match");
                 Assert.IsTrue(svc.HasFeatureAccess(ProFeature.SoundscapeStudio));
                 Assert.AreEqual(ILicenseService.MaxFreeUsesPerFeature, svc.GetRemainingFreeUses(ProFeature.PerAppMixer));
@@ -226,7 +226,7 @@ namespace QuickAudioSwitcher.Tests.Suites
                 Assert.IsFalse(expiredSvc.IsTrialActive, "Trial started 15 days ago must no longer be active");
                 Assert.IsTrue(expiredSvc.IsTrialExpired, "Trial started 15 days ago must be expired after 14 days");
                 Assert.IsFalse(expiredSvc.IsPro, "Expired v5.4.0.0 trial must not grant Pro");
-                Assert.IsFalse(expiredSvc.HasFeatureAccess(ProFeature.AudioScenesAndSoundboard));
+                Assert.IsFalse(expiredSvc.HasFeatureAccess(ProFeature.RustEqAndAiMic));
                 Assert.AreEqual(0, expiredSvc.DaysRemainingInTrial, "Expired trial must have 0 days remaining");
             }
             finally { try { Directory.Delete(expiredDir, true); } catch { } }

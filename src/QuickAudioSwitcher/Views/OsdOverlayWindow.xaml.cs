@@ -215,7 +215,7 @@ namespace QuickAudioSwitcher.Views
                 uint tint = WindowBackdropHelper.GetLiquidGlassAcrylicTint(
                     ThemeManager.IsDarkTheme,
                     ThemeManager.IsTintedLiquidGlass);
-                double cornerRadius = Math.Min(28.0, h * 0.5);
+                double cornerRadius = 10.0;
                 applied = WindowBackdropHelper.ApplyGlassBackdropForRect(
                     this,
                     new Rect(12, 12, w, h),
@@ -372,11 +372,12 @@ namespace QuickAudioSwitcher.Views
                 ApplyDwmBackdrop();
                 SetUndo(undo);
 
-                if (alreadyShown)
+            double targetOpacity = Math.Clamp((_settings?.Osd.OpacityPercent ?? 94) / 100.0, 0.45, 1.0);
+            if (alreadyShown)
                 {
-                    // Zero-flicker rapid volume update: keep full opacity and extend display timer
+                    // Zero-flicker rapid volume update: keep configured opacity and extend display timer
                     RootBorder.BeginAnimation(OpacityProperty, null);
-                    RootBorder.Opacity = 1.0;
+                    RootBorder.Opacity = targetOpacity;
                     SlideTransform.BeginAnimation(TranslateTransform.YProperty, null);
                     SlideTransform.Y = 0.0;
                 }
@@ -385,7 +386,7 @@ namespace QuickAudioSwitcher.Views
                     double startY = IsBottomAnchored() ? 10.0 : -10.0;
                     UiMotionHelper.AnimateFade(
                         RootBorder,
-                        toOpacity: 1.0,
+                        toOpacity: targetOpacity,
                         durationMs: 145,
                         fromOpacity: RootBorder.Opacity < 0.1 ? 0.0 : RootBorder.Opacity,
                         general: _settings?.General);
@@ -458,10 +459,10 @@ namespace QuickAudioSwitcher.Views
 
         private void ApplyTone(string toneKey)
         {
-            var accentFallback = new SolidColorBrush(Color.FromRgb(0x0A, 0x84, 0xFF));
+            var accentFallback = new SolidColorBrush(Color.FromRgb(0x22, 0xD3, 0xEE));
             var toneBrush = ResolveBrush(toneKey, accentFallback);
             VolumeProgress.Foreground = toneKey == Accent
-                ? ResolveBrush("LiquidAccentGradientBrush", toneBrush)
+                ? ResolveBrush("MacAccentBrush", toneBrush)
                 : toneBrush;
             OsdIcon.Foreground = toneKey == Accent
                 ? ResolveBrush("MacTextPrimaryBrush", toneBrush)
@@ -476,7 +477,7 @@ namespace QuickAudioSwitcher.Views
                     Critical => Color.FromRgb(0xFF, 0x45, 0x3A),
                     Warning => Color.FromRgb(0xFF, 0x9F, 0x0A),
                     Success => Color.FromRgb(0x30, 0xD1, 0x58),
-                    _ => Color.FromRgb(0x0A, 0x84, 0xFF)
+                    _ => Color.FromRgb(0x22, 0xD3, 0xEE)
                 };
             }
         }

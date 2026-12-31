@@ -224,19 +224,6 @@ Details are in the log file:
   <data name="Lang_English" xml:space="preserve"><value>English</value></data>
   <data name="Lang_System" xml:space="preserve"><value>Wie Windows</value></data>
   <data name="Lang_Vietnamese" xml:space="preserve"><value>Tiếng Việt</value></data>
-  <data name="MicPill_ClickThroughActive" xml:space="preserve"><value>Click-through is on (game mode)</value></data>
-  <data name="MicPill_Collapse" xml:space="preserve"><value>Collapse (compact)</value></data>
-  <data name="MicPill_DisableClickThrough" xml:space="preserve"><value>Disable click-through (allow dragging)</value></data>
-  <data name="MicPill_EnableClickThrough" xml:space="preserve"><value>Enable click-through (game mode)</value></data>
-  <data name="MicPill_Expand" xml:space="preserve"><value>Expand</value></data>
-  <data name="MicPill_Hide" xml:space="preserve"><value>Hide this widget</value></data>
-  <data name="MicPill_Live" xml:space="preserve"><value>Mic on</value></data>
-  <data name="MicPill_Muted" xml:space="preserve"><value>Mic muted</value></data>
-  <data name="MicPill_OpenSettings" xml:space="preserve"><value>Open audio settings...</value></data>
-  <data name="MicPill_ResetPosition" xml:space="preserve"><value>Reset position (bottom right)</value></data>
-  <data name="MicPill_ZoomIn" xml:space="preserve"><value>Zoom in (+)</value></data>
-  <data name="MicPill_ZoomOut" xml:space="preserve"><value>Zoom out (-)</value></data>
-  <data name="MicPill_ZoomReset" xml:space="preserve"><value>Reset size (100%)</value></data>
   <data name="Obs_ConnectionError" xml:space="preserve"><value>Cannot connect to OBS WebSocket</value></data>
   <data name="Obs_Create" xml:space="preserve"><value>Create Scene</value></data>
   <data name="Obs_Created" xml:space="preserve"><value>Created OBS scene "{0}"</value></data>
@@ -714,11 +701,6 @@ Save them before closing?</value></data>
   <data name="Sleep_PaletteTitle" xml:space="preserve"><value>Sleep timer: {0} minutes</value></data>
   <data name="Sleep_Started" xml:space="preserve"><value>Sleep timer: audio stops in {0} min</value></data>
   <data name="Splash_Tagline" xml:space="preserve"><value>Smart Audio Control for Windows</value></data>
-  <data name="StreamerHud_Collapse" xml:space="preserve"><value>Collapse HUD</value></data>
-  <data name="StreamerHud_Expand" xml:space="preserve"><value>Expand HUD</value></data>
-  <data name="StreamerHud_LockClickThrough" xml:space="preserve"><value>Lock click-through mode</value></data>
-  <data name="StreamerHud_ResetPosition" xml:space="preserve"><value>Reset position (bottom right)</value></data>
-  <data name="StreamerHud_UnlockClickThrough" xml:space="preserve"><value>Unlock click-through (Hold Ctrl to click)</value></data>
   <data name="Support_Disclaimer" xml:space="preserve"><value>Every rating on Microsoft Store helps indie development. Pro unlocks all advanced features with a one-time Microsoft Store purchase.</value></data>
   <data name="Support_RateBtn" xml:space="preserve"><value>Rate on Microsoft Store</value></data>
   <data name="Support_Subtitle" xml:space="preserve"><value>SoundBar Beta is crafted by an indie developer. Your support keeps new features and updates coming!</value></data>
@@ -958,28 +940,28 @@ Both are on by default. Keep them on?</value></data>
     <value>Akku schwach</value>
   </data>
   <data name="Paywall_Pillar1Desc" xml:space="preserve">
-    <value>Multi-Mikrofon-Anruferkennung, Pause/Duck/Stumm, Auto-Switch-Regeln &amp; Profile.</value>
+    <value>Wechselt Headset, Mikrofon, EQ und Mausgeschwindigkeit beim Spielstart automatisch.</value>
   </data>
   <data name="Paywall_Pillar1Title" xml:space="preserve">
-    <value>Meeting-Modus &amp; Smarte Automatik</value>
+    <value>Automatische Spiel-Profile &amp; Regeln</value>
   </data>
   <data name="Paywall_Pillar2Desc" xml:space="preserve">
-    <value>Audio auf 2 Kabel- oder Bluetooth-Geräte mit Sync-Offset &amp; Game/Chat-Mix.</value>
+    <value>FPS-Schrittverstärkung, eigene EQ-Presets, Equalizer-APO-Sync und 48-kHz-KI-Rauschunterdrückung.</value>
   </data>
   <data name="Paywall_Pillar2Title" xml:space="preserve">
-    <value>Dual Output &amp; Virtueller Chat-Mix</value>
+    <value>Rust 10-Band-EQ &amp; KI-Mikrofon-Rauschunterdrückung</value>
   </data>
   <data name="Paywall_Pillar3Desc" xml:space="preserve">
-    <value>6 DSP-Ebenen, Oszillation, 40-Hz-Gamma &amp; Fokus-Ziel mischen.</value>
+    <value>Erkennt Anrufe in Zoom, Teams, Meet &amp; Discord und senkt oder pausiert Hintergrundaudio automatisch.</value>
   </data>
   <data name="Paywall_Pillar3Title" xml:space="preserve">
-    <value>Multi-Layer-Fokus-Klangwelten</value>
+    <value>Smart Meeting Mode &amp; Auto-Ducking</value>
   </data>
   <data name="Paywall_Pillar4Desc" xml:space="preserve">
-    <value>1-Klick-Szenen, WAV/MP3-Pads, Mini-Pille &amp; Edge-Visualizer.</value>
+    <value>Synchronisiert Profile, EQ &amp; Akzentfarbe über OneDrive sowie gleichzeitige Dual-Output-Wiedergabe.</value>
   </data>
   <data name="Paywall_Pillar4Title" xml:space="preserve">
-    <value>Audio-Szenen, 8-Pad-Soundboard &amp; Desk-Visuals</value>
+    <value>Zero-Server Cloud-Sync &amp; Dual Output</value>
   </data>
   <data name="Settings_AboutSection" xml:space="preserve">
     <value>About SoundBar Beta</value>
@@ -1441,10 +1423,10 @@ Both are on by default. Keep them on?</value></data>
     <value>Focus off — volumes restored</value>
   </data>
   <data name="Onboarding_WelcomeBadge" xml:space="preserve">
-    <value>Kostenlos + 7 Tage Pro-Test</value>
+    <value>Gratis + 3 Tage Pro-Test</value>
   </data>
   <data name="Onboarding_WelcomeSubtitle" xml:space="preserve">
-    <value>Wähle deine Sprache und den Liquid-Glass-Stil — alles wird sofort übernommen.</value>
+    <value>Sprache und Autostart wählen — in 10 Sekunden bereit.</value>
   </data>
   <data name="Onboarding_WelcomeLangLabel" xml:space="preserve">
     <value>Sprache</value>
@@ -1920,4 +1902,117 @@ Both are on by default. Keep them on?</value></data>
   <data name="Osd_DualOutputDisconnected" xml:space="preserve">
     <value>Dual Output gestoppt, da ein Gerät getrennt wurde.</value>
   </data>
+  <data name="Hub_Tagline" xml:space="preserve"><value>Spiel starten – Geräte konfigurieren sich selbst</value></data>
+  <data name="Hub_NavHome" xml:space="preserve"><value>Startseite</value></data>
+  <data name="Hub_NavProfiles" xml:space="preserve"><value>Spielprofile</value></data>
+  <data name="Hub_NavHeadset" xml:space="preserve"><value>Headset</value></data>
+  <data name="Hub_NavController" xml:space="preserve"><value>Controller</value></data>
+  <data name="Hub_NavMouse" xml:space="preserve"><value>Maus</value></data>
+  <data name="Hub_NavSettings" xml:space="preserve"><value>Einstellungen</value></data>
+  <data name="Hub_Minimize" xml:space="preserve"><value>Minimieren</value></data>
+  <data name="Hub_Maximize" xml:space="preserve"><value>Maximieren</value></data>
+  <data name="Hub_CloseToTray" xml:space="preserve"><value>In Tray minimieren</value></data>
+  <data name="Hub_BackgroundLabel" xml:space="preserve"><value>Hintergrund</value></data>
+  <data name="Hub_ProBadge" xml:space="preserve"><value>Pro</value></data>
+  <data name="Hub_FreeBadge" xml:space="preserve"><value>Kostenlos</value></data>
+  <data name="Hub_HeroRunning" xml:space="preserve"><value>SPIEL LÄUFT · AUTO-KONFIGURIERT</value></data>
+  <data name="Hub_HeroEmptyBadge" xml:space="preserve"><value>KEIN SPIEL AKTIV</value></data>
+  <data name="Hub_HeroEmptyTitle" xml:space="preserve"><value>Kein aktives Spiel erkannt</value></data>
+  <data name="Hub_HeroEmptyDesc" xml:space="preserve"><value>Standardprofil aktiv. Starte ein Spiel mit Profil für automatisches Headset-, EQ-, KI-Mikrofon- und Maus-Setup.</value></data>
+  <data name="Hub_HeroToggleOn" xml:space="preserve"><value>Profil aktiv</value></data>
+  <data name="Hub_HeroToggleOff" xml:space="preserve"><value>Pausiert</value></data>
+  <data name="Hub_ManageProfiles" xml:space="preserve"><value>Profile verwalten</value></data>
+  <data name="Hub_EditProfile" xml:space="preserve"><value>Profil bearbeiten</value></data>
+  <data name="Hub_HeadsetTitle" xml:space="preserve"><value>Headset</value></data>
+  <data name="Hub_OutputDevice" xml:space="preserve"><value>Ausgabegerät</value></data>
+  <data name="Hub_MicDevice" xml:space="preserve"><value>Mikrofon</value></data>
+  <data name="Hub_SwitchShort" xml:space="preserve"><value>Wechseln</value></data>
+  <data name="Hub_MicOn" xml:space="preserve"><value>Aktiv</value></data>
+  <data name="Hub_MicMuted" xml:space="preserve"><value>Stumm</value></data>
+  <data name="Hub_BatteryFmt" xml:space="preserve"><value>Akku: {0}%</value></data>
+  <data name="Hub_ChatMixLabel" xml:space="preserve"><value>Spiel / Sprach-Balance</value></data>
+  <data name="Hub_GameLabel" xml:space="preserve"><value>Spiel</value></data>
+  <data name="Hub_VoiceLabel" xml:space="preserve"><value>Sprache</value></data>
+  <data name="Hub_ControllerTitle" xml:space="preserve"><value>Controller</value></data>
+  <data name="Hub_ControllerDisconnected" xml:space="preserve"><value>Kein Controller verbunden</value></data>
+  <data name="Hub_ControllerDisconnectedHint" xml:space="preserve"><value>Schließe einen Xbox- oder DualSense-Controller per USB oder Bluetooth an, um Sticks und Drift zu prüfen.</value></data>
+  <data name="Hub_CheckDrift" xml:space="preserve"><value>Drift prüfen</value></data>
+  <data name="Hub_CheckingDrift" xml:space="preserve"><value>Messe...</value></data>
+  <data name="Hub_LeftStick" xml:space="preserve"><value>Links</value></data>
+  <data name="Hub_RightStick" xml:space="preserve"><value>Rechts</value></data>
+  <data name="Hub_DriftHint" xml:space="preserve"><value>Klicke Drift prüfen und lasse beide Sticks 1,5 s los.</value></data>
+  <data name="Hub_DriftResultFmt" xml:space="preserve"><value>Abweichung: L {0}% · R {1}% ({2})</value></data>
+  <data name="Hub_DriftGood" xml:space="preserve"><value>Gut</value></data>
+  <data name="Hub_DriftWarn" xml:space="preserve"><value>Totzone empfohlen</value></data>
+  <data name="Hub_MouseTitle" xml:space="preserve"><value>Maus</value></data>
+  <data name="Hub_PollingRate" xml:space="preserve"><value>Abfragerate (Polling Rate)</value></data>
+  <data name="Hub_PointerSpeed" xml:space="preserve"><value>Windows-Zeigergeschwindigkeit</value></data>
+  <data name="Hub_Speed1To1" xml:space="preserve"><value> (1:1 Standard)</value></data>
+  <data name="Hub_MouseAccel" xml:space="preserve"><value>Zeigerbeschleunigung</value></data>
+  <data name="Hub_AccelOff" xml:space="preserve"><value>Aus</value></data>
+  <data name="Hub_AccelOn" xml:space="preserve"><value>An</value></data>
+  <data name="Hub_Remeasure" xml:space="preserve"><value>Messen</value></data>
+  <data name="Hub_MouseMeasureHint" xml:space="preserve"><value>Maus im Fenster bewegen, um Hz live zu messen.</value></data>
+  <data name="Hub_WarnFixBtn" xml:space="preserve"><value>Jetzt beheben</value></data>
+  <data name="Hub_WarnBtFixed" xml:space="preserve"><value>Behoben – Bluetooth-Headset ist auf Stereo A2DP HD.</value></data>
+  <data name="Hub_WarnNoIssues" xml:space="preserve"><value>Alle Audio- und Eingabeprüfungen sind in Ordnung.</value></data>
+  <data name="Hub_DspEqTitle" xml:space="preserve"><value>10-Band-EQ &amp; Makros (Rust-DSP)</value></data>
+  <data name="Hub_AiMicTitle" xml:space="preserve"><value>KI-Mikrofon-Rauschunterdrückung (RNNoise)</value></data>
+  <data name="Hub_AiMicHint" xml:space="preserve"><value>Integrierte Rust-nnnoiseless-Engine – keine externen Modelle.</value></data>
+  <data name="Hub_LrBalance" xml:space="preserve"><value>L/R-Balance</value></data>
+  <data name="Hub_BtConnect" xml:space="preserve"><value>BT verbinden</value></data>
+  <data name="Hub_BtDisconnect" xml:space="preserve"><value>BT trennen</value></data>
+  <data name="Hub_BtStereoSwitch" xml:space="preserve"><value>HFP / Stereo HD</value></data>
+  <data name="Hub_CloudSyncTitle" xml:space="preserve"><value>Cloud-Sync ohne Server (OneDrive / Ordner)</value></data>
+  <data name="Hub_SyncPush" xml:space="preserve"><value>Hochladen</value></data>
+  <data name="Hub_SyncPull" xml:space="preserve"><value>Herunterladen</value></data>
+  <data name="Hub_CustomAccent" xml:space="preserve"><value>Akzentfarbe (Hex)</value></data>
+  <data name="Hub_GamepadChords" xml:space="preserve"><value>Controller-Kurzbefehle (Pro)</value></data>
+  <data name="Hub_MeetingSection" xml:space="preserve"><value>Meeting-Modus (10 % Auto-Ducking)</value></data>
+  <data name="Hub_FocusSection" xml:space="preserve"><value>Fokus-Klangwelt</value></data>
+  <data name="Hub_OpenHub" xml:space="preserve"><value>Hub öffnen</value></data>
+  <data name="Hub_OsdOpacity" xml:space="preserve"><value>OSD-Deckkraft</value></data>
+  <data name="Hub_BridgeStatus" xml:space="preserve"><value>Smart-Audio-Brücke</value></data>
+  <data name="Hub_MacroFootstep" xml:space="preserve"><value>Schritt-Boost</value></data>
+  <data name="Hub_MacroClarity" xml:space="preserve"><value>Klarheit</value></data>
+  <data name="Hub_MacroBass" xml:space="preserve"><value>Bass-Boost</value></data>
+  <data name="Hub_MacroDynamic" xml:space="preserve"><value>Dynamik-Boost</value></data>
+  <data name="Hub_EqPresetFlat" xml:space="preserve"><value>Neutral</value></data>
+  <data name="Hub_EqPresetFootsteps" xml:space="preserve"><value>Schritte</value></data>
+  <data name="Hub_EqPresetMusic" xml:space="preserve"><value>Hi-Fi-Musik</value></data>
+  <data name="Hub_EqPresetVoice" xml:space="preserve"><value>Sprache klar</value></data>
+  <data name="Hub_EqPresetBass" xml:space="preserve"><value>Bass-Punch</value></data>
+  <data name="Hub_EqPresetCinema" xml:space="preserve"><value>Nacht-Kino</value></data>
+  <data name="Hub_SyncApo" xml:space="preserve"><value>Mit Equalizer APO synchronisieren</value></data>
+  <data name="Hub_SidetoneTest" xml:space="preserve"><value>Mikrofon-Test / Sidetone</value></data>
+  <data name="Hub_ExportJson" xml:space="preserve"><value>JSON exportieren</value></data>
+  <data name="Hub_ImportJson" xml:space="preserve"><value>JSON importieren</value></data>
+  <data name="Focus_Subtitle" xml:space="preserve"><value>Ambient-Soundscapes (Regen, Café, Brown Noise) und Fokus-Timer.</value></data>
+  <data name="SettingsTab_Automation" xml:space="preserve"><value>Spiel-Profile &amp; Automatisierung</value></data>
+  <data name="FlyoutV6_Back" xml:space="preserve"><value>Zurück</value></data>
+  <data name="FlyoutV6_DevicesTitle" xml:space="preserve"><value>Audiogeräte</value></data>
+  <data name="FlyoutV6_DevicesSubtitle" xml:space="preserve"><value>Klicken zum sofortigen Wechseln</value></data>
+  <data name="FlyoutV6_EqTitle" xml:space="preserve"><value>EQ &amp; Spiel-Profil</value></data>
+  <data name="FlyoutV6_EqSubtitle" xml:space="preserve"><value>Rust DSP 10-band · RNNoise 48 kHz</value></data>
+  <data name="FlyoutV6_EqPresetsHeader" xml:space="preserve"><value>EQ-Presets (soundbar_dsp.dll)</value></data>
+  <data name="FlyoutV6_AiMicTitle" xml:space="preserve"><value>KI-Mikrofon-Rauschunterdrückung</value></data>
+  <data name="FlyoutV6_AiMicDesc" xml:space="preserve"><value>Filtert Lüfter- &amp; Tastaturgeräusche · 48 kHz</value></data>
+  <data name="FlyoutV6_FocusTitle" xml:space="preserve"><value>Focus Soundscape</value></data>
+  <data name="FlyoutV6_FocusSubtitle" xml:space="preserve"><value>Offline-Ambient-Sound zum Fokussieren</value></data>
+  <data name="FlyoutV6_QuickMic" xml:space="preserve"><value>Mic</value></data>
+  <data name="FlyoutV6_QuickEq" xml:space="preserve"><value>EQ</value></data>
+  <data name="FlyoutV6_QuickFocus" xml:space="preserve"><value>Focus</value></data>
+  <data name="FlyoutV6_QuickHub" xml:space="preserve"><value>Hub</value></data>
+  <data name="FlyoutV6_RouteTooltip" xml:space="preserve"><value>App an anderes Gerät leiten</value></data>
+  <data name="FlyoutV6_RoutePickerTitle" xml:space="preserve"><value>Ausgabegerät</value></data>
+  <data name="FlyoutV6_BtReconnect" xml:space="preserve"><value>Neu verbinden</value></data>
+  <data name="FlyoutV6_GameLabel" xml:space="preserve"><value>Game</value></data>
+  <data name="FlyoutV6_ChatLabel" xml:space="preserve"><value>Chat</value></data>
+  <data name="FlyoutV6_NoActiveOutput" xml:space="preserve"><value>Kein aktives Ausgabegerät</value></data>
+  <data name="FlyoutV6_InUse" xml:space="preserve"><value>Aktiv</value></data>
+  <data name="FlyoutV6_SwitchDeviceTooltip" xml:space="preserve"><value>Ausgabe- &amp; Eingabegeräte wechseln</value></data>
+  <data name="FlyoutV6_OpenHubTooltip" xml:space="preserve"><value>SoundBar Hub öffnen (960×640)</value></data>
+  <data name="FlyoutV6_ApplicationsCount" xml:space="preserve"><value>Anwendungen ({0})</value></data>
+  <data name="FlyoutV6_ResetAllShort" xml:space="preserve"><value>Reset 100%</value></data>
+  <data name="FlyoutV6_RestoreFocus" xml:space="preserve"><value>Zurücksetzen</value></data>
 </root>

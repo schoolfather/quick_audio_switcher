@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
 
@@ -19,37 +20,27 @@ namespace QuickAudioSwitcher.Services
     /// </summary>
     public static class AppIconProvider
     {
-        private const uint ProcessQueryLimitedInformation = 0x1000;
         private const int MaxCacheEntries = 128;
 
         private static readonly object CacheLock = new();
         private static readonly Dictionary<string, LinkedListNode<(string Key, ImageSource? Value)>> CacheMap = new(StringComparer.OrdinalIgnoreCase);
         private static readonly LinkedList<(string Key, ImageSource? Value)> CacheLru = new();
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern nint OpenProcess(uint access, bool inheritHandle, int processId);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool CloseHandle(nint handle);
-
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern bool QueryFullProcessImageNameW(nint process, int flags, StringBuilder exeName, ref int size);
-
         /// <summary>The executable of a running process, or null (gone, or not allowed to look).</summary>
         public static string? GetExecutablePath(int processId)
         {
             if (processId <= 0) return null;
-            nint handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+            nint handle = Win32Native.OpenProcess(Win32Native.PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)processId);
             if (handle == nint.Zero) return null;
             try
             {
                 var sb = new StringBuilder(1024);
-                int size = sb.Capacity;
-                return QueryFullProcessImageNameW(handle, 0, sb, ref size) ? sb.ToString(0, size) : null;
+                uint size = (uint)sb.Capacity;
+                return Win32Native.QueryFullProcessImageName(handle, 0, sb, ref size) ? sb.ToString(0, (int)size) : null;
             }
             finally
             {
-                CloseHandle(handle);
+                Win32Native.CloseHandle(handle);
             }
         }
 
@@ -179,7 +170,7 @@ namespace QuickAudioSwitcher.Services
         {
             if (string.IsNullOrWhiteSpace(declared)) return null;
             string p = declared.Trim().Trim('"');
-            if (p.StartsWith("@")) return null;
+            if (p.StartsWith("@", StringComparison.Ordinal)) return null;
             int comma = p.LastIndexOf(',');
             if (comma > 2) p = p[..comma];
             return File.Exists(p) ? p : null;

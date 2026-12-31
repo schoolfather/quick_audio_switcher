@@ -6,7 +6,7 @@ using QuickAudioSwitcher.Core.Models;
 namespace QuickAudioSwitcher.Core.Services
 {
     /// <summary>
-    /// Features gated behind SoundBar Pro (or active v5.4.0.0 Pro trial).
+    /// Features gated behind SoundBar Pro (or active Pro trial).
     /// </summary>
     public enum ProFeature
     {
@@ -15,18 +15,19 @@ namespace QuickAudioSwitcher.Core.Services
         AudioStudio,
         ChatMix,
         SoundscapeStudio,
-        AudioScenesAndSoundboard,
-        DeskVisuals,
         PreferredDevicePriority,
         PerAppOutputRouting,
         CallAutoDucking,
         SoundLabCompressor,
         AutoSwitchRules,
-        DualOutput
+        DualOutput,
+        RustEqAndAiMic,
+        GamepadShortcuts,
+        CloudSyncAndThemes
     }
 
     /// <summary>
-    /// Core SoundBar features that remain free forever in v5.5.0.0+.
+    /// Core SoundBar features that remain free forever in v6.0.0.0+.
     /// </summary>
     public enum FreeFeature
     {
@@ -38,7 +39,8 @@ namespace QuickAudioSwitcher.Core.Services
         BasicFocusSoundscapesAndTimer,
         HearingSafetyMaxVolumeCap,
         BluetoothStereoGuardAndPopup,
-        SyncedLyrics
+        EndpointBalanceAndBtToggle,
+        ControllerDriftAndMouseSpeed
     }
 
     /// <summary>

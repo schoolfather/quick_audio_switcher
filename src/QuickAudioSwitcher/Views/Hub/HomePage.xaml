@@ -1,0 +1,295 @@
+<UserControl x:Class="QuickAudioSwitcher.Views.Hub.HomePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:QuickAudioSwitcher.Localization">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 1. HERO CARD: Running Game OR Empty State -->
+        <Border Grid.Row="0" Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbAccentBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
+            <Grid>
+                <!-- Active Game State -->
+                <Grid>
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasActiveGame}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource SbAccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                            <TextBlock Text="{loc:Tr Hub_HeroRunning}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SbAccentBrush}"/>
+                            <TextBlock Text=" • " FontSize="11" Foreground="{DynamicResource SbTextMutedBrush}"/>
+                            <TextBlock Text="{Binding ActiveGameExe}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding ActiveGameTitle}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <CheckBox Content="{Binding HeroToggleLabel}" IsChecked="{Binding IsAutomationEnabled}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12"/>
+                        <Button x:Name="BtnEditHeroProfile" Content="{loc:Tr Hub_EditProfile}" Click="OnManageProfilesClick" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource SbAccentBrush}" FontSize="12" Padding="0,4,0,0" Cursor="Hand" HorizontalAlignment="Right"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Empty State (No Game Running) -->
+                <Grid>
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasActiveGame}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource SbTextMutedBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                            <TextBlock Text="{loc:Tr Hub_HeroEmptyBadge}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
+                        </StackPanel>
+                        <TextBlock Text="{loc:Tr Hub_HeroEmptyTitle}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}"/>
+                        <TextBlock Text="{loc:Tr Hub_HeroEmptyDesc}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="{loc:Tr Hub_ManageProfiles}" Click="OnManageProfilesClick" Background="{DynamicResource SbAccentBrush}" Foreground="{DynamicResource SbTextOnAccentBrush}" BorderThickness="0" Padding="14,8" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Cursor="Hand"/>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- 2. HEADSET CARD -->
+        <Border Grid.Row="1" Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
+            <StackPanel>
+                <Grid Margin="0,0,0,8">
+                    <TextBlock Text="{loc:Tr Hub_HeadsetTitle}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}"/>
+                    <TextBlock Text="{Binding BatteryText}" FontSize="12" Foreground="{DynamicResource SbAccentBrush}" HorizontalAlignment="Right"/>
+                </Grid>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Background="{DynamicResource SbInsetBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7">
+                        <Grid>
+                            <StackPanel Margin="0,0,56,0">
+                                <TextBlock Text="{loc:Tr Hub_OutputDevice}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
+                                <TextBlock Text="{Binding ActiveOutputName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <Button Content="{loc:Tr Hub_SwitchShort}" Command="{Binding CycleOutputCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" Background="{DynamicResource SbCardBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="10,4" FontSize="12" Cursor="Hand"/>
+                        </Grid>
+                    </Border>
+                    <Border Grid.Column="2" Background="{DynamicResource SbInsetBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7">
+                        <Grid>
+                            <StackPanel Margin="0,0,72,0">
+                                <TextBlock Text="{loc:Tr Hub_MicDevice}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
+                                <TextBlock Text="{Binding ActiveMicName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <Button Content="{Binding MicButtonLabel}" Command="{Binding ToggleMicCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" Background="{DynamicResource SbCardBgBrush}" Foreground="{DynamicResource SbAccentBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="10,4" FontSize="12" Cursor="Hand"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{loc:Tr Hub_ChatMixLabel}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Slider Grid.Column="1" Minimum="-100" Maximum="100" Value="{Binding ChatMixBalance}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBlock Grid.Column="2" Text="{Binding ChatMixSummary}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SbAccentBrush}" VerticalAlignment="Center" MinWidth="136" TextAlignment="Right"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- 3. CONTROLLER & 4. MOUSE CARDS -->
+        <Grid Grid.Row="2" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Controller Card -->
+            <Border Grid.Column="0" Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Tr Hub_ControllerTitle}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}"/>
+                            <TextBlock Text="{Binding ControllerName}" FontSize="12" Foreground="{DynamicResource SbAccentBrush}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <Button Content="{Binding DriftButtonLabel}" Command="{Binding CheckDriftCommand}" HorizontalAlignment="Right" VerticalAlignment="Top" Background="{DynamicResource SbAccentSubtleBrush}" Foreground="{DynamicResource SbAccentBrush}" BorderBrush="{DynamicResource SbAccentBorderBrush}" BorderThickness="1" Padding="10,4" FontSize="12" FontWeight="SemiBold" Cursor="Hand">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsControllerConnected}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </Grid>
+
+                    <!-- Connected Sticks -->
+                    <Grid Grid.Row="1">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsControllerConnected}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Background="{DynamicResource SbInsetBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="100" Height="100">
+                                    <Ellipse Width="84" Height="84" Canvas.Left="8" Canvas.Top="8" Stroke="{DynamicResource SbCardBorderBrush}" StrokeThickness="1.5"/>
+                                    <Ellipse Width="14" Height="14" Fill="{DynamicResource SbAccentBrush}" Canvas.Left="{Binding LeftStickX}" Canvas.Top="{Binding LeftStickY}">
+                                        <Ellipse.RenderTransform>
+                                            <TranslateTransform X="-7" Y="-7"/>
+                                        </Ellipse.RenderTransform>
+                                    </Ellipse>
+                                </Canvas>
+                                <TextBlock Text="{Binding LeftStickText}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Background="{DynamicResource SbInsetBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Canvas Width="100" Height="100">
+                                    <Ellipse Width="84" Height="84" Canvas.Left="8" Canvas.Top="8" Stroke="{DynamicResource SbCardBorderBrush}" StrokeThickness="1.5"/>
+                                    <Ellipse Width="14" Height="14" Fill="{DynamicResource SbAccentBrush}" Canvas.Left="{Binding RightStickX}" Canvas.Top="{Binding RightStickY}">
+                                        <Ellipse.RenderTransform>
+                                            <TranslateTransform X="-7" Y="-7"/>
+                                        </Ellipse.RenderTransform>
+                                    </Ellipse>
+                                </Canvas>
+                                <TextBlock Text="{Binding RightStickText}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Disconnected State -->
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Visible"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsControllerConnected}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="{loc:Tr Hub_ControllerDisconnected}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{loc:Tr Hub_ControllerDisconnectedHint}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="250" Margin="0,6,0,0"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="2" Text="{Binding DriftStatusText}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                </Grid>
+            </Border>
+
+            <!-- Mouse Card -->
+            <Border Grid.Column="2" Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12">
+                <StackPanel VerticalAlignment="Stretch">
+                    <Grid Margin="0,0,0,10">
+                        <TextBlock Text="{loc:Tr Hub_MouseTitle}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}"/>
+                        <Button Content="{loc:Tr Hub_Remeasure}" Click="OnOpenMousePageClick" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource SbAccentBrush}" FontSize="12" Padding="0" Cursor="Hand"/>
+                    </Grid>
+
+                    <Border Background="{DynamicResource SbInsetBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="{loc:Tr Hub_PollingRate}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                    <TextBlock Text="{Binding MousePollingHz}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource SbAccentBrush}"/>
+                                    <TextBlock Text=" Hz" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource SbAccentBrush}" VerticalAlignment="Bottom" Margin="0,0,0,3"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock Text="{Binding MouseIntervalMs, StringFormat='{}{0:0.0} ms'}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="{DynamicResource SbInsetBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,4">
+                                <TextBlock Text="{loc:Tr Hub_PointerSpeed}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
+                                <TextBlock Text="{Binding MouseSpeedText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Slider Minimum="1" Maximum="11" Value="{Binding MouseNotch1To11}" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,0,0,8"/>
+                            <Grid>
+                                <TextBlock Text="{loc:Tr Hub_MouseAccel}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
+                                <TextBlock Text="{Binding MouseAccelText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SbAccentBrush}" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 5. WARNING BANNER (1-CLICK FIX) -->
+        <Border Grid.Row="3" Background="{DynamicResource SbWarningBgBrush}" BorderBrush="{DynamicResource SbWarningBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12,9">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasWarning}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding WarningMessage}" FontSize="12" Foreground="{DynamicResource SbTextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                <Button Grid.Column="1" Content="{loc:Tr Hub_WarnFixBtn}" Command="{Binding FixWarningCommand}" Background="{DynamicResource SbAccentBrush}" Foreground="{DynamicResource SbTextOnAccentBrush}" BorderThickness="0" Padding="12,5" FontSize="12" FontWeight="SemiBold" Cursor="Hand"/>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="3" Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12,9">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasWarning}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <TextBlock Text="{loc:Tr Hub_WarnNoIssues}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
+        </Border>
+    </Grid>
+</UserControl>

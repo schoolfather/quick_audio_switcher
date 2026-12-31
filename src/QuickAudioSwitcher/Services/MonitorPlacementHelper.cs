@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Services;
 
 namespace QuickAudioSwitcher.Services
@@ -40,9 +41,6 @@ namespace QuickAudioSwitcher.Services
     public static class MonitorPlacementHelper
     {
         [StructLayout(LayoutKind.Sequential)]
-        private struct POINT { public int X, Y; }
-
-        [StructLayout(LayoutKind.Sequential)]
         private struct RECT { public int Left, Top, Right, Bottom; }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -65,16 +63,12 @@ namespace QuickAudioSwitcher.Services
             public nint lParam;
         }
 
-        private delegate bool EnumWindowsProc(nint hWnd, nint lParam);
-
-        [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT lpPoint);
-        [DllImport("user32.dll")] private static extern nint MonitorFromPoint(POINT pt, uint dwFlags);
+        [DllImport("user32.dll")] private static extern nint MonitorFromPoint(Win32Native.POINT pt, uint dwFlags);
         [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint hwnd, uint dwFlags);
         [DllImport("user32.dll")] private static extern bool GetMonitorInfo(nint hMonitor, ref MONITORINFO lpmi);
         [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(nint hMonitor, int dpiType, out uint dpiX, out uint dpiY);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint FindWindow(string? lpClassName, string? lpWindowName);
-        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, nint lParam);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint hWnd, char[] lpClassName, int nMaxCount);
         [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hWnd, out RECT lpRect);
         [DllImport("shell32.dll")] private static extern nuint SHAppBarMessage(uint dwMessage, ref APPBARDATA pData);
@@ -93,7 +87,7 @@ namespace QuickAudioSwitcher.Services
 
         public static bool TryGetCursorPos(out int x, out int y)
         {
-            if (GetCursorPos(out POINT pt))
+            if (Win32Native.GetCursorPos(out Win32Native.POINT pt))
             {
                 x = pt.X;
                 y = pt.Y;
@@ -105,13 +99,13 @@ namespace QuickAudioSwitcher.Services
         }
 
         public static nint GetPrimaryMonitor() =>
-            MonitorFromPoint(new POINT { X = 0, Y = 0 }, MONITOR_DEFAULTTOPRIMARY);
+            MonitorFromPoint(new Win32Native.POINT { X = 0, Y = 0 }, MONITOR_DEFAULTTOPRIMARY);
 
         public static nint GetMonitorFromCursor()
         {
             try
             {
-                if (GetCursorPos(out POINT pt))
+                if (Win32Native.GetCursorPos(out Win32Native.POINT pt))
                 {
                     nint hMon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
                     if (hMon != 0) return hMon;
@@ -217,7 +211,7 @@ namespace QuickAudioSwitcher.Services
                 {
                     var secondaryTrays = new List<nint>();
                     char[] buf = new char[64];
-                    EnumWindows((hwnd, _) =>
+                    Win32Native.EnumWindows((hwnd, _) =>
                     {
                         int len = GetClassName(hwnd, buf, buf.Length);
                         if (len > 0 && new string(buf, 0, len) == "Shell_SecondaryTrayWnd")

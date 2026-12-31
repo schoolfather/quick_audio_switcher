@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.Win32;
+using QuickAudioSwitcher.Core.Interop;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
 
@@ -47,8 +48,6 @@ namespace QuickAudioSwitcher.Services
         }
 
         private const int WCA_ACCENT_POLICY = 19;
-        private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
-        private const int DWMWCP_ROUND = 2;
 
         [DllImport("user32.dll")]
         private static extern int SetWindowCompositionAttribute(nint hwnd, ref WindowCompositionAttributeData data);
@@ -61,9 +60,6 @@ namespace QuickAudioSwitcher.Services
 
         [DllImport("gdi32.dll")]
         private static extern bool DeleteObject(nint hObject);
-
-        [DllImport("dwmapi.dll")]
-        private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int attrValue, int attrSize);
 
         private sealed class BackdropState
         {
@@ -351,8 +347,8 @@ namespace QuickAudioSwitcher.Services
             {
                 var hwnd = new WindowInteropHelper(window).Handle;
                 if (hwnd == nint.Zero) return;
-                int pref = DWMWCP_ROUND;
-                DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int));
+                int pref = Win32Native.DWMWCP_ROUND;
+                Win32Native.DwmSetWindowAttribute(hwnd, Win32Native.DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int));
             }
             catch { }
         }

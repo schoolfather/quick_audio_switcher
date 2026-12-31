@@ -87,17 +87,15 @@ namespace QuickAudioSwitcher
         private BluetoothStereoGuardService? _btStereoGuard;
         private MicSidetoneService? _micSidetone;
         private PublicSafeModeService? _publicSafeMode;
-        private SyncedLyricsService? _syncedLyrics;
-        private FloatingLyricsPillWindow? _floatingLyricsPill;
-        private MiniNowPlayingPillWindow? _miniNowPlayingPill;
-        private EdgeVisualizerWindow? _edgeVisualizer;
-        private byte[]? _lastDeskVisualsArtRef;
         private BluetoothConnectPopupWindow? _btConnectPopup;
         private AmbientSoundscapeService? _ambientSoundscape;
         private HearingSafetyService? _hearingSafety;
         private AudioDoctorService? _audioDoctor;
         private DualOutputEngine? _dualOutputEngine;
-        private SoundboardService? _soundboard;
+        private Core.Services.Dsp.SoundBarDspEngine? _dspEngine;
+        private Core.Services.Dsp.EqualizerApoBridge? _equalizerApoBridge;
+        private MouseConfigService? _mouseConfig;
+        private MouseSystemSnapshot? _baselineMouseSnapshot;
         private BatteryServiceProxy? _batteryServiceProxy;
         private string? _peakMonitoredRenderId;
         private string? _peakMonitoredCaptureId;
@@ -115,8 +113,8 @@ namespace QuickAudioSwitcher
         public IHearingSafetyService? HearingSafety => _hearingSafety;
         public IAudioDoctorService? AudioDoctor => _audioDoctor;
         public IDualOutputEngine? DualOutput => _dualOutputEngine;
+        public Core.Services.Dsp.SoundBarDspEngine? DspEngine => _dspEngine;
         public IPushToTalkService? PushToTalk => _pttService;
-        public ISoundboardService? Soundboard => _soundboard;
 
         private OsdOverlayWindow _osdOverlay = null!;
         private OsdNotificationService _osdService = null!;
@@ -224,7 +222,7 @@ namespace QuickAudioSwitcher
 
             try
             {
-                // 1. Khởi tạo cấu hình & Dịch vụ Bản quyền (IAP)
+                // 1. Initialize configuration & Store license service (IAP)
                 _settingsManager = new SettingsManager(Environment.GetEnvironmentVariable("QAS_TEST_CONFIG_DIRECTORY"));
                 Settings = _settingsManager.CurrentSettings;
                 UiSounds.Initialize(() => _settingsManager?.CurrentSettings);
@@ -232,7 +230,7 @@ namespace QuickAudioSwitcher
 
                 // Prompt 3 & 5: track distinct usage days and detect unclean exit (crash) from the previous session
                 Settings.General.DistinctUsageDays ??= [];
-                string todayUtc = DateTime.UtcNow.ToString("yyyy-MM-dd");
+                string todayUtc = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
                 if (!Settings.General.DistinctUsageDays.Contains(todayUtc, StringComparer.OrdinalIgnoreCase))
                 {
                     Settings.General.DistinctUsageDays.Add(todayUtc);
@@ -315,14 +313,10 @@ namespace QuickAudioSwitcher
                     Dispatcher.BeginInvoke(() =>
                     {
                         _flyout?.SetPresentationPrivacyActive(active);
-                        _syncedLyrics?.SetPresentationPrivacyActive(active);
-                        _floatingLyricsPill?.SetPresentationPrivacyActive(active);
-                        _miniNowPlayingPill?.SetPresentationPrivacyActive(active);
-                        _edgeVisualizer?.SetPresentationPrivacyActive(active);
                     });
                 };
 
-                // 3. Khởi tạo giao diện macOS Pill OSD và Now Playing
+                // 3. Initialize macOS-style Pill OSD and Now Playing service
                 _osdOverlay = new OsdOverlayWindow(Settings);
                 _nowPlaying = new NowPlayingService();
                 _osdService = new OsdNotificationService(
@@ -337,8 +331,6 @@ namespace QuickAudioSwitcher
                     {
                         _flyout?.Reanchor();
                         _osdOverlay?.Reanchor();
-                        _miniNowPlayingPill?.Reanchor();
-                        _edgeVisualizer?.Reanchor();
                         int currentMonitors = GetMonitorCount();
                         int previousMonitors = _lastMonitorCount;
                         _lastMonitorCount = currentMonitors;
@@ -363,10 +355,6 @@ namespace QuickAudioSwitcher
                         _micSidetone.VolumePercent = Settings.SoundLab.MicSidetoneVolumePercent;
                         _micSidetone.NoiseGatePercent = Settings.SoundLab.MicNoiseGatePercent;
                     }
-                    _syncedLyrics?.SetEnabled(ShouldRunSyncedLyrics());
-                    _floatingLyricsPill?.SetClickThrough(Settings.SoundLab.FloatingLyricsClickThrough);
-                    _floatingLyricsPill?.SetEnabled(Settings.SoundLab.FloatingLyricsPillEnabled);
-                    SyncDeskVisualsState();
                     SyncNightModeTimerState();
                     SyncPublicSafeModeState();
                 });
@@ -377,7 +365,6 @@ namespace QuickAudioSwitcher
                         _inputHook.HotkeyService.IsProEntitled = _licenseService.IsPro;
                         _settingsRebindDebouncer?.Trigger();
                     }
-                    SyncDeskVisualsState();
                 });
 
                 // Pro: pause the music when the output in use disappears (headphones unplugged / Bluetooth off)
@@ -485,7 +472,15 @@ namespace QuickAudioSwitcher
                 });
                 _btStereoGuard.Start();
 
-                _micSidetone = new MicSidetoneService(_settingsManager);
+                _dspEngine = new Core.Services.Dsp.SoundBarDspEngine();
+                _dspEngine.ApplySettings(Settings.Dsp);
+                _equalizerApoBridge = new Core.Services.Dsp.EqualizerApoBridge();
+                _mouseConfig = new MouseConfigService();
+
+                _micSidetone = new MicSidetoneService(_settingsManager)
+                {
+                    DspEngine = _dspEngine
+                };
 
                 _publicSafeMode = new PublicSafeModeService(
                     _deviceService,
@@ -495,57 +490,10 @@ namespace QuickAudioSwitcher
                     _osdService.ShowInfo(Loc.Format("Osd_PublicSafeTriggered", ev.Reason), Wpf.Ui.Controls.SymbolRegular.ShieldLock24));
                 SyncPublicSafeModeState();
 
-                _syncedLyrics = new SyncedLyricsService(
-                    _nowPlaying,
-                    isEnabledProvider: ShouldRunSyncedLyrics);
-                if (_presentationPrivacy?.IsActive == true)
-                {
-                    _syncedLyrics.SetPresentationPrivacyActive(true);
-                }
-
-                _floatingLyricsPill = new FloatingLyricsPillWindow(
-                    settings: Settings,
-                    nowPlayingService: _nowPlaying,
-                    lyricsService: _syncedLyrics,
-                    peakValueProvider: GetActiveMediaPeakValue,
-                    onPositionSaved: (left, top) =>
-                    {
-                        Settings.SoundLab.FloatingLyricsLeft = left;
-                        Settings.SoundLab.FloatingLyricsTop = top;
-                        _ = _settingsManager.SaveSettingsAsync(Settings);
-                    });
-                _floatingLyricsPill.SetClickThrough(Settings.SoundLab.FloatingLyricsClickThrough);
-                if (_presentationPrivacy?.IsActive == true)
-                {
-                    _floatingLyricsPill.SetPresentationPrivacyActive(true);
-                }
-                _floatingLyricsPill.SetEnabled(Settings.SoundLab.FloatingLyricsPillEnabled);
-
                 _flyout = new FlyoutWindow(_deviceService, _sessionService, _routingService, _licenseService, Settings, _spatialAudioService, _chatMixEngine);
                 _flyout.AttachNowPlaying(_nowPlaying);
                 _flyout.AttachProfileManager(_profileManager);
                 _flyout.AttachSoundLabServices(_soundEnhancer, _btStereoGuard, _publicSafeMode);
-                _flyout.AttachSyncedLyrics(_syncedLyrics, enabled =>
-                {
-                    Settings.SoundLab.FloatingLyricsPillEnabled = enabled;
-                    _floatingLyricsPill?.SetEnabled(enabled);
-                    _syncedLyrics?.SetEnabled(ShouldRunSyncedLyrics());
-                    _ = _settingsManager.SaveSettingsAsync(Settings);
-                });
-                _flyout.MiniNowPlayingPillToggled += enabled => Dispatcher.BeginInvoke(() =>
-                {
-                    Settings.DeskVisuals.EnableMiniNowPlayingPill = enabled;
-                    _ = _settingsManager.SaveSettingsAsync(Settings);
-                    SyncDeskVisualsState();
-                });
-                _flyout.EdgeVisualizerToggled += enabled => Dispatcher.BeginInvoke(() =>
-                {
-                    Settings.DeskVisuals.EnableEdgeVisualizer = enabled;
-                    _ = _settingsManager.SaveSettingsAsync(Settings);
-                    SyncDeskVisualsState();
-                });
-                _nowPlaying.Changed += OnNowPlayingChangedForDeskVisuals;
-                SyncDeskVisualsState();
                 _flyout.RateOnStoreRequested += (_, _) => _reviewService?.OpenStoreReviewPage();
                 _flyout.TourPreviewBluetoothRequested += PreviewBluetoothConnectPopupInternal;
                 if (_presentationPrivacy?.IsActive == true)
@@ -553,7 +501,7 @@ namespace QuickAudioSwitcher
                     _flyout.SetPresentationPrivacyActive(true);
                 }
 
-                // v5.4.0 Ambient Soundscape, Hearing Safety, Soundboard & Scenes
+                // Ambient Soundscape, Hearing Safety, Audio Doctor & Dual Output
                 _ambientSoundscape = new AmbientSoundscapeService(_settingsManager);
                 _ambientSoundscape.TimerFinished += (_, _) => Dispatcher.BeginInvoke(() =>
                 {
@@ -578,7 +526,10 @@ namespace QuickAudioSwitcher
 
                 _audioDoctor = new AudioDoctorService(_deviceService, _settingsManager, _hearingSafety);
 
-                _dualOutputEngine = new DualOutputEngine();
+                _dualOutputEngine = new DualOutputEngine
+                {
+                    DspEngine = _dspEngine
+                };
                 _dualOutputEngine.Stopped += (_, ev) =>
                 {
                     if (ev.DeviceInvalidated)
@@ -588,37 +539,24 @@ namespace QuickAudioSwitcher
                     }
                 };
 
-                _soundboard = new SoundboardService(
-                    _settingsManager,
-                    _deviceService,
-                    _soundEnhancer,
-                    _ambientSoundscape,
-                    _licenseService);
-                _soundboard.SceneApplied += (_, sceneId) => Dispatcher.BeginInvoke(() =>
-                {
-                    var name = Settings.AudioScenes?.FirstOrDefault(sc => string.Equals(sc.Id, sceneId, StringComparison.OrdinalIgnoreCase))?.Name ?? sceneId;
-                    _osdService.ShowInfo(name, Wpf.Ui.Controls.SymbolRegular.Sparkle24);
-                });
-
                 _flyout.AttachFocusServices(_ambientSoundscape, _hearingSafety);
                 _flyout.AttachAudioDoctor(_audioDoctor);
                 _flyout.AttachDualOutput(_dualOutputEngine);
-                _flyout.AttachSoundboardService(_soundboard);
+                _flyout.AttachDspEngine(_dspEngine);
+                _flyout.AttachAppFocusMixer(_appFocusMixer);
 
-                // The app lives hidden in the tray: when none of its windows has been in use for a minute, hand back unused memory.
-                // Also gate endpoint peak monitoring & synced lyrics polling to active UI visibility.
+                // The app lives hidden in the tray: when none of its windows has been in use for 20s, engage EcoQoS & trim RAM.
                 _memoryTrimmer = new MemoryTrimmer(isBusy: IsUserUsingAWindow);
                 _flyout.IsVisibleChanged += (_, ev) =>
                 {
                     bool visible = ev.NewValue is true;
                     UpdateFlyoutEndpointPeakMonitoring(visible);
-                    _syncedLyrics?.SetEnabled(ShouldRunSyncedLyrics());
                     UpdateInteractiveWindowOpenFlag();
                     if (!visible) _memoryTrimmer?.TrimSoon();
                 };
                 _memoryTrimmer.TrimSoon();
 
-                // 4. Khởi tạo Khay hệ thống
+                // 4. Initialize system tray icon & menu
                 _flyout.ViewModel.ManualDeviceSwitch = SwitchDeviceManually;
                 _flyout.ViewModel.SaveSettingsCallback = () => _settingsManager.SaveSettings(Settings);
                 _trayManager = new TrayManager(_flyout, _deviceService, _osdService, Settings, _profileManager, _licenseService)
@@ -629,7 +567,7 @@ namespace QuickAudioSwitcher
                 _trayManager.UpgradeProRequested += (_, _) => Dispatcher.BeginInvoke(ShowPaywall);
                 _trayManager.HotkeyConflictClicked += () => Dispatcher.BeginInvoke(() => ShowSettings(SettingsTab.Hotkeys));
 
-                // Lắng nghe sự kiện chuyển Profile để hiển thị OSD
+                // Listen for profile changes to show OSD feedback
                 _profileManager.ActiveProfileChanged += (s, activeProfile) =>
                 {
                     if (activeProfile != null)
@@ -639,7 +577,7 @@ namespace QuickAudioSwitcher
                     }
                 };
 
-                // 5. Khởi tạo Auto-Switch Rule Engine & Watchers
+                // 5. Initialize Auto-Switch Rule Engine & background watchers
                 _foregroundWatcher = new ForegroundWatcher();
                 _microphoneWatcher = new MicrophoneWatcher(_deviceService);
                 _microphoneWatcher.MicActiveStateChanged += (_, active) =>
@@ -742,6 +680,7 @@ namespace QuickAudioSwitcher
                     routingService: _routingService,
                     ledger: _sessionLedger);
 
+                _ruleEngine.ActiveRuleChanged += OnActiveRuleChangedForGamerDsp;
                 _ruleEngine.Start();
 
                 _workspaceStateStore = new AudioWorkspaceStateStore(
@@ -751,7 +690,7 @@ namespace QuickAudioSwitcher
                     _chatMixEngine,
                     _microphoneWatcher);
 
-                // 5.1 Khởi tạo Audio Chimes, PTT & Session Lock Watcher
+                // 5.1 Initialize Audio Chimes, PTT & Session Lock Watcher
                 _chimeService = new AudioChimeService(
                     _settingsManager,
                     isSwitchChimeEnabled: () => Settings.General.PlayDeviceSwitchChime);
@@ -783,13 +722,13 @@ namespace QuickAudioSwitcher
                 _flyout.OpenSettingsRequested += (s, ev) => ShowSettings(SettingsTab.General);
                 _trayManager.OpenSettingsRequested += (s, ev) => ShowSettings(SettingsTab.General);
 
-                // 5.3 Khởi tạo Smart Real-Time Audio Ducking Engine (Milestone 3)
+                // 5.3 Initialize Smart Real-Time Audio Ducking Engine (Milestone 3)
                 _smartDuckingEngine = new SmartDuckingEngine(_sessionService, _settingsManager, licenseService: _licenseService, microphoneWatcher: _microphoneWatcher);
                 // Reconcile Meeting Mode vs legacy CallAutopilot & unconditional SmartDucking polling so they never fight or waste CPU.
                 ReconcileCallAutomationServices();
                 _licenseService.LicenseChanged += (_, _) => ReconcileCallAutomationServices();
 
-                // 6. Khởi tạo Input Hook & Phím tắt
+                // 6. Initialize input hook & global hotkeys
                 _inputHook = new InputHookService(
                     hotkeyService: new GlobalHotkeyService(Settings.Hotkeys),
                     mouseHookService: new MouseHookService(Settings.Hotkeys.FocusedAppVolumeScroll),
@@ -801,7 +740,7 @@ namespace QuickAudioSwitcher
                 {
                     var current = _settingsManager.CurrentSettings;
                     _inputHook?.MouseHook.ApplySettings(current.Hotkeys.FocusedAppVolumeScroll);
-                    _inputHook?.HotkeyService.Rebind(current.Hotkeys, current.Profiles, current.AudioScenes, current.SoundboardPads);
+                    _inputHook?.HotkeyService.Rebind(current.Hotkeys, current.Profiles);
                     _pttService?.UpdateSettings(current.Hotkeys.PushToTalk);
                     ReconcileCallAutomationServices();
                 }, quietPeriodMs: 300, maxLatencyMs: 600);
@@ -833,12 +772,10 @@ namespace QuickAudioSwitcher
                 };
                 _inputHook.HotkeyService.ProfileHotkeyTriggered += (_, profileId) =>
                     Dispatcher.BeginInvoke(() => _profileManager?.ActivateProfile(profileId));
-                _inputHook.HotkeyService.SceneHotkeyTriggered += (_, sceneId) =>
-                    Dispatcher.BeginInvoke(() => _soundboard?.ApplyScene(sceneId));
-                _inputHook.HotkeyService.SoundboardPadHotkeyTriggered += (_, padId) =>
-                    Dispatcher.BeginInvoke(() => _soundboard?.PlayPad(padId));
+                _inputHook.HotkeyService.DeviceHotkeyTriggered += (_, deviceId) =>
+                    Dispatcher.BeginInvoke(() => SwitchDeviceManually(deviceId, EDataFlow.eRender));
 
-                // Đăng ký các sự kiện phím tắt (Non-blocking BeginInvoke chống AppHangB1)
+                // Wire hotkey events (non-blocking BeginInvoke to prevent AppHangB1)
                 _inputHook.FlyoutShortcutTriggered += (s, ev) =>
                 {
                     Dispatcher.BeginInvoke(() => _flyout.ToggleVisibility());
@@ -921,7 +858,7 @@ namespace QuickAudioSwitcher
                 {
                     Dispatcher.BeginInvoke(() =>
                     {
-                        // Điều chỉnh âm lượng riêng của ứng dụng đang active
+                        // Adjust per-app volume for the currently active foreground app
                         float deltaPercent = (float)(ev.DeltaWheels * Settings.General.VolumeStepPercent) / 100.0f;
                         _sessionService.AdjustSessionVolumeByProcessId(ev.ProcessId, deltaPercent);
 
@@ -945,10 +882,10 @@ namespace QuickAudioSwitcher
                     });
                 };
 
-                // Kích hoạt hooks
+                // Start input hooks
                 _inputHook.Initialize();
 
-                // Lắng nghe tín hiệu đánh thức từ instance thứ 2 (H-5: _wakeupEvent created right after mutex)
+                // Listen for wakeup signals from secondary launches (H-5: _wakeupEvent created right after mutex)
                 _cts = new CancellationTokenSource();
                 _wakeupEvent ??= new EventWaitHandle(false, EventResetMode.AutoReset, GetUserScopedWakeupEventName());
                 _wakeupThread = new Thread(() =>
@@ -976,7 +913,7 @@ namespace QuickAudioSwitcher
                 };
                 _wakeupThread.Start();
 
-                // 7. Khởi tạo IPC Command Handler & Server (Tất cả callback chuyển sang BeginInvoke)
+                // 7. Initialize IPC command handler & named-pipe server (dispatch callbacks via BeginInvoke)
                 _ipcCommandHandler = new IpcCommandHandler(
                     deviceService: _deviceService,
                     profileManager: _profileManager,
@@ -1003,7 +940,7 @@ namespace QuickAudioSwitcher
                     _uriSchemeRegistrar.EnsureRegistered();
                 }
 
-                // 9. Nếu Primary instance được khởi chạy cùng tham số CLI, thực thi tham số đó
+                // 9. If the primary instance was launched with CLI arguments, execute them
                 if (e.Args is { Length: > 0 })
                 {
                     _ = System.Threading.Tasks.Task.Run(async () =>
@@ -1018,7 +955,7 @@ namespace QuickAudioSwitcher
                     });
                 }
 
-                // 10. Khởi động Timer theo dõi và thực thi Night Mode an toàn
+                // 10. Start timer monitoring and applying Night Mode safely
                 // Runs on the UI thread like every other audio call (COM device objects are not thread-agile here).
                 _nightModeTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
                 _nightModeTimer.Tick += (_, _) =>
@@ -1090,9 +1027,6 @@ namespace QuickAudioSwitcher
                 _gameModeDetector.GameModeChanged += (_, inGameMode) => Dispatcher.BeginInvoke(() =>
                 {
                     _isInGameMode = inGameMode;
-                    _floatingLyricsPill?.SetGameModeSuspended(inGameMode);
-                    _miniNowPlayingPill?.SetGameModeSuspended(inGameMode);
-                    _edgeVisualizer?.SetGameModeSuspended(inGameMode);
                     _btConnectPopup?.SetGameModeSuspended(inGameMode);
                 });
                 if (_foregroundWatcher != null)
@@ -1192,89 +1126,6 @@ namespace QuickAudioSwitcher
             }
         }
 
-        private void RunSmokeTestAndExit()
-        {
-            try
-            {
-                QuickAudioSwitcher.Core.CoreText.Resolver = key => Loc.Get(key);
-                Loc.Instance.SetLanguage(Loc.English);
-                var settingsManager = new SettingsManager(Environment.GetEnvironmentVariable("QAS_TEST_CONFIG_DIRECTORY"));
-                var settings = settingsManager.CurrentSettings;
-                QuickAudioSwitcher.Services.ThemeManager.ApplyTheme(settings.General.Theme);
-
-                using var deviceService = new AudioDeviceService(settingsManager);
-                using var sessionService = new AudioSessionService(deviceService, settingsManager);
-                var license = new MockLicenseService(LicenseStatus.Free);
-                using var routing = new AudioRoutingService(
-                    sessionService: sessionService,
-                    deviceService: deviceService,
-                    settingsManager: settingsManager,
-                    licenseService: license);
-                _ = new ProfileManager(
-                    settingsManager,
-                    deviceService,
-                    sessionService,
-                    routing,
-                    licenseService: license);
-                var osd = new OsdOverlayWindow(settings);
-                using var flyout = new FlyoutWindow(deviceService, sessionService, routing, license, settings);
-                var paywall = new PaywallWindow(license);
-                var support = new SupportStudioWindow();
-                osd.Close();
-                flyout.Close();
-                paywall.Close();
-                support.Close();
-
-                DiagnosticLogger.Instance.LogInfo("[SmokeTest] Passed cleanly.");
-                Shutdown(0);
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogError("[SmokeTest] Failed", ex);
-                Environment.ExitCode = 1;
-                Shutdown(1);
-            }
-        }
-
-        /// <summary>Pro focus mode toggle with OSD feedback.</summary>
-        /// <summary>
-        /// One-time offer: "try all Pro features free for 30 days". Shown once per install, only to people who are
-        /// not Pro and have never started a trial. Accepting starts the trial; declining never asks again
-        /// (the trial can still be started from the Pro window).
-        /// </summary>
-        private void ShowTrialOfferIfNeeded()
-        {
-            try
-            {
-                var license = _settingsManager.CurrentSettings.License;
-                if (license.TrialOfferShown || _licenseService == null) return;
-                if (_licenseService.IsPro || _licenseService.IsTrialStarted) return;
-                if (FreeProProgram.IsOver(_licenseService.FreeProEndsUtc, DateTime.UtcNow)) return;   // programme over: nothing to offer
-
-                license.TrialOfferShown = true;
-                _ = _settingsManager.SaveSettingsAsync(_settingsManager.CurrentSettings);
-
-                var answer = AppDialog.Show(new DialogOptions
-                {
-                    Title = Loc.Get("Trial_OfferTitle"),
-                    Message = Loc.Format("Trial_OfferMessage", Math.Max(1, (int)Math.Ceiling(((_licenseService.FreeProEndsUtc ?? DateTime.UtcNow.AddDays(FreeProProgram.OfferDays)) - DateTime.UtcNow).TotalDays))),
-                    Buttons = MessageBoxButton.YesNo,
-                    Icon = Wpf.Ui.Controls.SymbolRegular.Premium24,
-                    PrimaryText = Loc.Get("Trial_OfferStart"),
-                    SecondaryText = Loc.Get("Common_NotNow"),
-                });
-                if (answer == MessageBoxResult.Yes)
-                {
-                    _licenseService.StartTrial();
-                }
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogError("[Trial] Offer failed", ex);
-            }
-        }
-
-        /// <summary>True while one of the interactive windows (not the overlays) is open: memory trimming then waits.</summary>
         private bool IsUserUsingAWindow()
         {
             if (Dispatcher.CheckAccess())
@@ -1291,7 +1142,10 @@ namespace QuickAudioSwitcher
             {
                 bool open = Windows.OfType<Window>().Any(w => w.IsVisible &&
                     (w is FlyoutWindow || w is SettingsWindow || w is PaywallWindow || w is OnboardingWindow ||
-                     w is NoticeDialog));
+                     w is NoticeDialog))
+                    || (_dualOutputEngine?.IsRunning == true)
+                    || (_micSidetone?.IsEnabled == true)
+                    || (_ambientSoundscape?.IsEnabled == true);
                 Volatile.Write(ref _isInteractiveWindowOpen, open ? 1 : 0);
                 return open;
             }
@@ -1305,1120 +1159,5 @@ namespace QuickAudioSwitcher
             _deviceService.GetActiveDevices(EDataFlow.eRender).Concat(_deviceService.GetActiveDevices(EDataFlow.eCapture))
                 .FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase))?.DisplayName ?? "";
 
-        /// <summary>One-time dialogs on the first visible launch: the Pro trial offer, then the volume memory notice.</summary>
-        private void ShowFirstRunNotices()
-        {
-            ShowTrialOfferIfNeeded();
-            ShowVolumeMemoryNoticeIfNeeded();
-        }
-
-        /// <summary>
-        /// Volume memory is on by default, but it never changes a volume before the user has been told about it:
-        /// the feature waits for <c>VolumeMemoryNoticeShown</c>, which is set only after this dialog was answered.
-        /// Pro users only (the feature is Pro), shown once.
-        /// </summary>
-        private void ShowVolumeMemoryNoticeIfNeeded()
-        {
-            try
-            {
-                var devices = _settingsManager.CurrentSettings.Devices;
-                if (_volumeNoticeOpen || (devices.VolumeMemoryNoticeShown && devices.SafeTransitionNoticeShown)) return;
-                if (_licenseService == null || !_licenseService.IsPro) return;
-
-                _volumeNoticeOpen = true;
-                var answer = AppDialog.Show(new DialogOptions
-                {
-                    Title = Loc.Get("VolMem_NoticeTitle"),
-                    Message = Loc.Get("VolMem_NoticeText"),
-                    Buttons = MessageBoxButton.YesNo,
-                    Icon = Wpf.Ui.Controls.SymbolRegular.ShieldCheckmark24,
-                    PrimaryText = Loc.Get("VolMem_KeepOn"),
-                    SecondaryText = Loc.Get("VolMem_TurnOff"),
-                });
-                // One answer for both volume-safety features; they stay inactive until it was given.
-                bool keep = answer != MessageBoxResult.No;
-                devices.RememberVolumeOnReconnect = keep;
-                devices.SafeTransitionEnabled = keep;
-                devices.VolumeMemoryNoticeShown = true;
-                devices.SafeTransitionNoticeShown = true;
-                _ = _settingsManager.SaveSettingsAsync(_settingsManager.CurrentSettings);
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogError("[VolumeMemory] Notice failed", ex);
-            }
-            finally
-            {
-                _volumeNoticeOpen = false;
-            }
-        }
-
-        /// <summary>Flip to the previously used playback device (falls back to next device).</summary>
-        private void SwapToPreviousOutput()
-        {
-            var renders = _deviceService.GetActiveDevices(EDataFlow.eRender);
-            var current = _deviceService.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia);
-            string? previousId = _swapHistory.GetPrevious(current?.Id, renders.Select(d => d.Id));
-            var target = previousId == null ? null : renders.FirstOrDefault(d => string.Equals(d.Id, previousId, StringComparison.OrdinalIgnoreCase));
-            if (target == null)
-            {
-                CyclePlaybackDevice(); // nothing used before yet: behave like "next device"
-            }
-            else
-            {
-                SwitchDeviceManually(target.Id, EDataFlow.eRender);
-                _swapHistory.Record(target.Id);
-            }
-            _reviewService?.RecordAction();
-        }
-
-        /// <summary>Mute/unmute the default playback device with OSD.</summary>
-        private void ToggleMasterMute()
-        {
-            var dev = _deviceService.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)
-                   ?? _deviceService.GetDefaultDevice(EDataFlow.eRender, ERole.eConsole);
-            if (dev == null) return;
-            bool isMuted = _deviceService.ToggleMasterMute(dev.Id);
-            int pct = AudioMath.AmplitudeToPercent(dev.MasterVolume);
-            _osdService.ShowVolume(dev.DisplayName, pct, isMuted);
-            _trayManager?.UpdateDynamicTrayIcon();
-            _reviewService?.RecordAction();
-        }
-
-        private async Task SafeToggleSelectedMediaAsync()
-        {
-            try
-            {
-                if (_nowPlaying != null)
-                {
-                    await _nowPlaying.TogglePlayPauseAsync();
-                }
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogSwallowed(ex);
-            }
-        }
-
-        /// <summary>Mute/unmute the default microphone with chime and clickable/persistent OSD pill.</summary>
-        private void ToggleMicMute()
-        {
-            bool isMuted = _deviceService.ToggleDefaultMicMute();
-            if (isMuted)
-                _chimeService?.PlayMicMutedChime();
-            else
-                _chimeService?.PlayMicUnmutedChime();
-
-            ShowMicMuteOsd(isMuted);
-            _trayManager?.UpdateDynamicTrayIcon();
-            _reviewService?.RecordAction();
-        }
-
-        private void ShowMicMuteOsd(bool isMuted)
-        {
-            bool suppressed = Settings.Osd.SuppressInFullscreenExclusive && FullscreenDetector.IsExclusiveFullscreen();
-            if (suppressed) return;
-
-            Action? unmuteAction = isMuted
-                ? () => Dispatcher.BeginInvoke(UnmuteMicFromBanner)
-                : null;
-
-            _osdOverlay.ShowMicMute(
-                isMuted,
-                unmuteAction: unmuteAction,
-                persistent: isMuted && Settings.General.PersistentMicMuteBanner);
-        }
-
-        private void UnmuteMicFromBanner()
-        {
-            var mic = _deviceService.GetDefaultDevice(EDataFlow.eCapture);
-            if (mic == null || !mic.IsMuted)
-            {
-                _osdOverlay.ShowMicMute(false);
-                return;
-            }
-
-            bool isMuted = _deviceService.ToggleDefaultMicMute();
-            if (isMuted)
-                _chimeService?.PlayMicMutedChime();
-            else
-                _chimeService?.PlayMicUnmutedChime();
-
-            ShowMicMuteOsd(isMuted);
-            _trayManager?.UpdateDynamicTrayIcon();
-        }
-
-        /// <summary>v5.0.1 (Pro): Cycle the routed output device of the current foreground application.</summary>
-        private void CycleForegroundAppOutput()
-        {
-            if (_licenseService == null || !_licenseService.IsPro) return;
-
-            try
-            {
-                string? procName = _foregroundWatcher?.CurrentForegroundProcess;
-                if (string.IsNullOrWhiteSpace(procName))
-                {
-                    nint fgHwnd = Win32Native.GetForegroundWindow();
-                    if (fgHwnd != nint.Zero)
-                    {
-                        Win32Native.GetWindowThreadProcessId(fgHwnd, out uint pid);
-                        if (pid != 0)
-                        {
-                            try
-                            {
-                                using var proc = System.Diagnostics.Process.GetProcessById((int)pid);
-                                procName = proc.ProcessName;
-                            }
-                            catch (Exception ex)
-                            {
-                                DiagnosticLogger.Instance.LogSwallowed(ex);
-                            }
-                        }
-                    }
-                }
-
-                if (string.IsNullOrWhiteSpace(procName)) return;
-
-                string appLabel = System.IO.Path.GetFileNameWithoutExtension(procName);
-                if (string.IsNullOrWhiteSpace(appLabel) ||
-                    string.Equals(appLabel, "QuickAudioSwitcher", StringComparison.OrdinalIgnoreCase))
-                {
-                    return;
-                }
-
-                var hidden = Settings.Devices.HiddenDeviceIds;
-                var renders = _deviceService.GetActiveDevices(EDataFlow.eRender)
-                    .Where(d => !d.IsHidden && !hidden.Contains(d.Id))
-                    .ToList();
-
-                if (renders.Count < 2)
-                {
-                    _osdService.ShowInfo(Loc.Get(renders.Count == 0 ? "Island_NoDevice" : "Island_OnlyOneDevice"), Wpf.Ui.Controls.SymbolRegular.Speaker224);
-                    return;
-                }
-
-                string? currentDeviceId = _routingService.GetProcessRoute(procName)
-                    ?? _deviceService.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)?.Id
-                    ?? _deviceService.GetDefaultDevice(EDataFlow.eRender, ERole.eConsole)?.Id;
-
-                var next = DeviceCycler.Next(renders, currentDeviceId);
-                if (next == null) return;
-
-                _routingService.RouteProcess(procName, next.Id);
-                _osdService.ShowDeviceSwitch($"{appLabel} → {next.DisplayName}", true);
-                PlayDeviceSwitchChimeIfEnabled();
-                _reviewService?.RecordAction();
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogError("[CycleForegroundAppOutput] Failed", ex);
-            }
-        }
-
-        /// <summary>v5.2.3: Toggle Soft Focus (15% duck for other apps) on the current foreground application.</summary>
-        private void ToggleFocusActiveApp()
-        {
-            if (_appFocusMixer == null) return;
-
-            try
-            {
-                if (_appFocusMixer.ToggleFocusForForegroundApp(out string? appName, out bool isNowFocused))
-                {
-                    if (isNowFocused)
-                    {
-                        _osdService.ShowInfo(
-                            Loc.Format("Osd_FocusAppOn", appName ?? string.Empty),
-                            Wpf.Ui.Controls.SymbolRegular.Headphones24);
-                    }
-                    else
-                    {
-                        _osdService.ShowInfo(
-                            Loc.Get("Osd_FocusAppOff"),
-                            Wpf.Ui.Controls.SymbolRegular.Speaker224);
-                    }
-                    _reviewService?.RecordAction();
-                }
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogError("[ToggleFocusActiveApp] Failed", ex);
-            }
-        }
-
-        private void PlayDeviceSwitchChimeIfEnabled()
-        {
-            if (!Settings.General.PlayDeviceSwitchChime) return;
-            try
-            {
-                if (Settings.UiSounds.Enabled)
-                    UiSounds.Play(QuickAudioSwitcher.Core.Services.Ui.UiSound.Switched);
-                else
-                    _chimeService?.PlayDeviceSwitchedChime();
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogSwallowed(ex);
-            }
-        }
-
-        private long _lastRescanTicks;
-
-        /// <summary>Returns the favorite output devices when at least 2 active non-hidden favorites exist; otherwise all non-hidden active output devices.</summary>
-        private List<AudioDeviceInfo> GetOutputCyclePool()
-        {
-            var hidden = Settings.Devices.HiddenDeviceIds;
-            var allVisible = _deviceService.GetActiveDevices(EDataFlow.eRender)
-                .Where(d => !d.IsHidden && !hidden.Contains(d.Id))
-                .ToList();
-            var favorites = allVisible
-                .Where(d => Settings.Devices.FavoriteRenderDeviceIds.Contains(d.Id, StringComparer.OrdinalIgnoreCase))
-                .ToList();
-            return favorites.Count >= 2 ? favorites : allVisible;
-        }
-
-        /// <summary>The island's quick-switch button &amp; Ctrl+Alt+A (Free): next playback device, favorites first (when there are at least two).</summary>
-        private void QuickSwitchOutput()
-        {
-            var pool = GetOutputCyclePool();
-            if (pool.Count < 2)
-            {
-                _osdService.ShowInfo(Loc.Get(pool.Count == 0 ? "Island_NoDevice" : "Island_OnlyOneDevice"), Wpf.Ui.Controls.SymbolRegular.Speaker224);
-                return;
-            }
-
-            var current = _deviceService.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)
-                       ?? _deviceService.GetDefaultDevice(EDataFlow.eRender, ERole.eConsole);
-            var next = DeviceCycler.Next(pool, current?.Id);
-            if (next == null) return;
-            try
-            {
-                SwitchDeviceManually(next.Id, EDataFlow.eRender);
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogSwallowed(ex);
-                _osdService.ShowInfo(Loc.Format("Island_SwitchFailed", next.DisplayName), Wpf.Ui.Controls.SymbolRegular.Warning24);   // the old device stays
-            }
-        }
-
-        private void OnDisplaySettingsChanged(object? sender, EventArgs e)
-        {
-            _displayChangedDebouncer?.Trigger();
-        }
-
-        private void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
-        {
-            DiagnosticLogger.Instance.LogInfo($"[Power] {e.Mode}");
-            if (e.Mode == Microsoft.Win32.PowerModes.Suspend)
-            {
-                // H-16b: Release PTT and flush settings before sleep
-                try { _pttService?.Stop(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                try { _settingsManager?.SaveSettings(Settings); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            }
-            else if (e.Mode == Microsoft.Win32.PowerModes.Resume)
-            {
-                RescanDevicesSoon("resume from sleep");
-            }
-        }
-
-        private void OnSessionSwitch(object sender, Microsoft.Win32.SessionSwitchEventArgs e)
-        {
-            if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionUnlock or Microsoft.Win32.SessionSwitchReason.RemoteConnect
-                or Microsoft.Win32.SessionSwitchReason.ConsoleConnect or Microsoft.Win32.SessionSwitchReason.SessionLogon)
-                RescanDevicesSoon("session " + e.Reason);
-        }
-
-        /// <summary>
-        /// After sleep or a session change Windows needs a moment to bring its audio devices back; wait 2 s, then rescan
-        /// devices, rebind hotkeys, restore PTT if enabled, and refresh Bluetooth battery status (H-16b).
-        /// </summary>
-        private void RescanDevicesSoon(string why)
-        {
-            long now = Environment.TickCount64;
-            long last = System.Threading.Interlocked.Read(ref _lastRescanTicks);
-            if (now - last < 4000) return;
-            System.Threading.Interlocked.Exchange(ref _lastRescanTicks, now);
-            _ = System.Threading.Tasks.Task.Run(async () =>
-            {
-                try
-                {
-                    await System.Threading.Tasks.Task.Delay(2000);
-                    DiagnosticLogger.Instance.LogInfo($"[Audio] Recovering audio/hotkeys/BT after {why}");
-                    _ = Dispatcher.BeginInvoke(() =>
-                    {
-                        try { _deviceService?.Rescan(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                        try { _inputHook?.HotkeyService.Rebind(Settings.Hotkeys, Settings.Profiles, Settings.AudioScenes, Settings.SoundboardPads); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                        if (PushToTalkService.ResolveMode(Settings.Hotkeys.PushToTalk) != PushToTalkMode.Off)
-                        {
-                            try { _pttService?.Stop(); _pttService?.Start(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                        }
-                    });
-                    if (_batteryService != null)
-                    {
-                        try { await _batteryService.RefreshAllAsync(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                    }
-                }
-                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            });
-        }
-
-        /// <summary>Make the next favorite (or active non-hidden) playback device the default (or the next profile when there are no output devices).</summary>
-        private void CyclePlaybackDevice()
-        {
-            var pool = GetOutputCyclePool();
-            if (pool.Count >= 2)
-            {
-                var current = _deviceService.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)
-                           ?? _deviceService.GetDefaultDevice(EDataFlow.eRender, ERole.eConsole);
-                var next = DeviceCycler.Next(pool, current?.Id);
-                if (next != null)
-                {
-                    SwitchDeviceManually(next.Id, EDataFlow.eRender);
-                }
-            }
-            else if (pool.Count == 1)
-            {
-                _osdService.ShowDeviceSwitch(pool[0].DisplayName, true);
-            }
-            else if (_profileManager.Profiles.Count > 0)
-            {
-                _profileManager.ActivateNextProfile();
-            }
-        }
-
-        private void SwitchDeviceManually(string deviceId, EDataFlow flow)
-        {
-            _ = SwitchDeviceManuallyAsync(deviceId, flow);
-        }
-
-        private async Task SwitchDeviceManuallyAsync(string deviceId, EDataFlow flow)
-        {
-            bool playback = flow == EDataFlow.eRender;
-            string deviceName = DeviceNameFor(deviceId);
-            bool linkCommunications = !playback ||
-                (Settings.Devices.KeepCommunicationsLinked && DeviceSwitch.IsCommunicationsLinked(_deviceService, flow));
-
-            DeviceSwitchResult result;
-            try
-            {
-                result = playback
-                    ? await DeviceSwitch.SetOutputAsync(_deviceService, deviceId, linkCommunications)
-                    : await DeviceSwitch.SetInputAsync(_deviceService, deviceId);
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogError($"[SwitchDeviceManually] Failed for {deviceId}", ex);
-                result = new DeviceSwitchResult(false, null, ex.HResult, false);
-            }
-
-            if (!result.Success)
-            {
-                await Dispatcher.InvokeAsync(() =>
-                    _osdOverlay.ShowWarning(Loc.Format("Osd_SwitchFailedFormat", deviceName), $"0x{result.HResult:X8}"));
-                return;
-            }
-
-            await Dispatcher.InvokeAsync(() =>
-            {
-                _osdService.ShowDeviceSwitch(deviceName, playback);
-
-                if (playback)
-                {
-                    PlayDeviceSwitchChimeIfEnabled();
-                    RecordSuccessfulOutputSwitch();
-                }
-            });
-        }
-
-        private void RecordSuccessfulOutputSwitch()
-        {
-            try
-            {
-                var general = Settings.General;
-                general.DeviceSwitchCount++;
-                _ = _settingsManager.SaveSettingsAsync(Settings);
-
-                // Prompt 3: strict native Microsoft Store rating request
-                if (StoreReviewService.ShouldRequestReview(
-                        Settings,
-                        isFullscreen: FullscreenDetector.IsExclusiveFullscreen(),
-                        isNotchExpanded: false,
-                        utcNow: DateTime.UtcNow))
-                {
-                    _ = _reviewService?.RequestReviewNowAsync();
-                }
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogSwallowed(ex);
-            }
-        }
-
-        private void MarkSessionCrashedSafe(bool allowDiskWrite = true)
-        {
-            try
-            {
-                if (Settings?.General != null)
-                {
-                    Settings.General.LastSessionCrashed = true;
-                    Settings.General.SessionCleanExit = false;
-                    if (allowDiskWrite && Dispatcher.CheckAccess())
-                    {
-                        _ = _settingsManager?.SaveSettingsAsync(Settings);
-                    }
-                }
-            }
-            catch
-            {
-                // Never throw from an unhandled exception handler.
-            }
-        }
-
-        private void ShowPaywall()
-        {
-            try
-            {
-                if (_paywallWindow != null && _paywallWindow.IsLoaded)
-                {
-                    if (_paywallWindow.WindowState == WindowState.Minimized)
-                    {
-                        _paywallWindow.WindowState = WindowState.Normal;
-                    }
-                    _paywallWindow.Activate();
-                    return;
-                }
-
-                _paywallWindow = new PaywallWindow(_licenseService);
-                _paywallWindow.Closed += (_, _) => { _paywallWindow = null; UpdateInteractiveWindowOpenFlag(); _memoryTrimmer?.TrimSoon(); };
-                _paywallWindow.Show();
-                UpdateInteractiveWindowOpenFlag();
-                _paywallWindow.Activate();
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogError("Could not open Paywall", ex);
-            }
-        }
-
-        public static void PreviewBluetoothConnectPopup()
-        {
-            if (Current is App app)
-            {
-                app.PreviewBluetoothConnectPopupInternal();
-            }
-        }
-
-        private void PreviewBluetoothConnectPopupInternal()
-        {
-            Dispatcher.BeginInvoke(() =>
-            {
-                try
-                {
-                    _btConnectPopup?.ShowPreview(onSwitchMic: () =>
-                    {
-                        if (_deviceService == null || _btStereoGuard == null) return null;
-                        var btRender = _deviceService.GetActiveDevices(EDataFlow.eRender)
-                            .FirstOrDefault(BluetoothStereoGuardService.IsBluetoothRenderDevice);
-                        if (btRender == null) return null;
-                        var nextMic = _btStereoGuard.CycleFallbackMicForHeadphone(btRender.Id);
-                        if (nextMic == null) return null;
-                        return _btStereoGuard.BuildConnectionSnapshot(btRender.Id);
-                    });
-                }
-                catch (Exception ex)
-                {
-                    DiagnosticLogger.Instance.LogSwallowed(ex);
-                }
-            });
-        }
-
-        public static void ShowSettings(SettingsTab tab = SettingsTab.General)
-        {
-            if (Current is App app)
-            {
-                app.ShowSettingsInternal(tab);
-            }
-        }
-
-        public void ShowSettingsInternal(SettingsTab tab = SettingsTab.General)
-        {
-            Dispatcher.BeginInvoke(() =>
-            {
-                try
-                {
-                    if (_settingsWindow == null || !_settingsWindow.IsLoaded)
-                    {
-                        DiagnosticLogger.Instance.LogInfo($"[ShowSettingsInternal] Creating new SettingsWindow for tab={tab}");
-                        _settingsWindow = new SettingsWindow(_settingsManager, _deviceService, _profileManager, _ruleEngine!, _licenseService, _inputHook?.HotkeyService);
-                        _settingsWindow.AttachSoundLabServices(_soundEnhancer, _btStereoGuard, _micSidetone, _publicSafeMode);
-                        _settingsWindow.AttachAudioDoctor(_audioDoctor);
-                        _settingsWindow.AttachDualOutput(_dualOutputEngine);
-                        _settingsWindow.HideInsteadOfClose = true;
-                        _settingsWindow.IsVisibleChanged += (_, _) => UpdateInteractiveWindowOpenFlag();
-                        _settingsWindow.ReplayOnboardingRequested += () => ShowOnboarding();
-                        _settingsWindow.ReplayTourRequested += StartFlyoutTour;
-                        _settingsWindow.Closed += (s, ev) => { _settingsWindow = null; UpdateInteractiveWindowOpenFlag(); _memoryTrimmer?.TrimSoon(); };
-                        _settingsWindow.SelectTab(tab);
-                        _settingsWindow.Show();
-                        UpdateInteractiveWindowOpenFlag();
-                        _settingsWindow.BringToFront();
-                    }
-                    else
-                    {
-                        DiagnosticLogger.Instance.LogInfo($"[ShowSettingsInternal] Bringing existing SettingsWindow to front for tab={tab}");
-                        bool wasHidden = !_settingsWindow.IsVisible;
-                        _settingsWindow.SelectTab(tab);
-                        if (wasHidden)
-                        {
-                            _settingsWindow.Opacity = 0;
-                            _settingsWindow.Show();
-                            UpdateInteractiveWindowOpenFlag();
-                            _settingsWindow.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120))
-                            {
-                                EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
-                            });
-                        }
-                        _settingsWindow.BringToFront();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    DiagnosticLogger.Instance.LogError("Could not open Settings", ex);
-                    AppDialog.Show(Loc.Format("App_OpenSettingsError", ex.Message), Loc.Get("Common_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                }
-            });
-        }
-
-        private void ShowOnboarding(bool isFirstRun = false)
-        {
-            Dispatcher.BeginInvoke(() =>
-            {
-                try
-                {
-                    if (_onboardingWindow != null && _onboardingWindow.IsLoaded)
-                    {
-                        if (_onboardingWindow.WindowState == WindowState.Minimized)
-                        {
-                            _onboardingWindow.WindowState = WindowState.Normal;
-                        }
-                        _onboardingWindow.Activate();
-                        return;
-                    }
-
-                    var onboarding = new OnboardingWindow(
-                        _settingsManager,
-                        startupService: _startupService,
-                        licenseService: _licenseService,
-                        deviceService: _deviceService);
-                    onboarding.DemoFlyoutOsdRequested += () => Dispatcher.BeginInvoke(() =>
-                    {
-                        _flyout.ShowFlyout();
-                        var defOut = _deviceService.GetDefaultDevice(EDataFlow.eRender);
-                        _osdService.ShowDeviceSwitch(defOut?.DisplayName ?? "SoundBar", true, defOut?.BatteryLevelPercent);
-                    });
-                    onboarding.HotkeyChanged += () => Dispatcher.BeginInvoke(() =>
-                    {
-                        _settingsManager.SaveSettings(Settings);
-                        _inputHook?.HotkeyService.Rebind(Settings.Hotkeys);
-                    });
-                    bool startTourRequested = false;
-                    onboarding.StartTourRequested += () => startTourRequested = true;
-                    onboarding.Closed += (_, _) =>
-                    {
-                        _onboardingWindow = null;
-                        UpdateInteractiveWindowOpenFlag();
-                        if (startTourRequested)
-                        {
-                            StartFlyoutTour();
-                            if (isFirstRun)
-                            {
-                                ShowFirstRunNotices();
-                            }
-                        }
-                        else if (isFirstRun)
-                        {
-                            _flyout.ShowFlyout();
-                            ShowFirstRunNotices();
-                        }
-                        _memoryTrimmer?.TrimSoon();
-                    };
-                    _onboardingWindow = onboarding;
-                    onboarding.Show();
-                    UpdateInteractiveWindowOpenFlag();
-                    onboarding.Activate();
-                }
-                catch (Exception ex)
-                {
-                    DiagnosticLogger.Instance.LogError("Could not open OnboardingWindow", ex);
-                }
-            });
-        }
-
-        private void StartFlyoutTour()
-        {
-            Dispatcher.BeginInvoke(() =>
-            {
-                try
-                {
-                    _flyout.ShowFlyout();
-                    _flyout.StartInteractiveTour();
-                }
-                catch (Exception ex)
-                {
-                    DiagnosticLogger.Instance.LogError("Could not start Flyout Tour", ex);
-                }
-            });
-        }
-
-        private void SyncConfiguredGameProcesses()
-        {
-            if (_gameModeDetector == null || Settings?.AutoSwitchRules == null) return;
-            var configuredGames = Settings.AutoSwitchRules
-                .Where(r => r != null && r.IsGameMode && r.Triggers?.ProcessNames != null)
-                .SelectMany(r => r.Triggers.ProcessNames);
-            _gameModeDetector.SetConfiguredGames(configuredGames);
-        }
-
-        private float GetActiveMediaPeakValue()
-        {
-            try
-            {
-                if (_sessionService == null) return 0f;
-                float maxPeak = 0f;
-                foreach (var s in _sessionService.GetActiveSessions())
-                {
-                    if (s.PeakValue > maxPeak) maxPeak = s.PeakValue;
-                }
-                return maxPeak;
-            }
-            catch
-            {
-                return 0f;
-            }
-        }
-
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern int GetSystemMetrics(int nIndex);
-
-        private static int GetMonitorCount()
-        {
-            try { return Math.Max(1, GetSystemMetrics(80)); } // SM_CMONITORS = 80
-            catch { return 1; }
-        }
-
-        protected override void OnExit(ExitEventArgs e)
-        {
-            DiagnosticLogger.Instance.LogInfo($"SoundBar shutdown requested (exit code {e.ApplicationExitCode}).");
-            try { UiSounds.Shutdown(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-
-            // H-16b Ordered shutdown:
-            // 1. Stop hooks & hotkeys first so no new user triggers arrive mid-teardown
-            if (_hotkeyRecordingHandler != null)
-            {
-                Views.Controls.HotKeyRecorderControl.AnyRecordingStateChanged -= _hotkeyRecordingHandler;
-                _hotkeyRecordingHandler = null;
-            }
-            try { _inputHook?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _pttService?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _keyboardHookService?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _settingsRebindDebouncer?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _displayChangedDebouncer?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
-            Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
-            Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
-
-            // 2. Close & dispose UI windows cleanly (ForceClose skips unsaved-changes modal)
-            try { _settingsWindow?.ForceClose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _settingsWindow = null;
-            try { _onboardingWindow?.Close(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _onboardingWindow = null;
-            try { _paywallWindow?.Close(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _paywallWindow = null;
-            try { _flyout?.Dispose(); _flyout?.Close(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _floatingLyricsPill?.Dispose(); _floatingLyricsPill?.Close(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _floatingLyricsPill = null;
-            try { _miniNowPlayingPill?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _miniNowPlayingPill = null;
-            try { _edgeVisualizer?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _edgeVisualizer = null;
-            if (_nowPlaying != null)
-            {
-                _nowPlaying.Changed -= OnNowPlayingChangedForDeskVisuals;
-            }
-            try { _btConnectPopup?.Dispose(); _btConnectPopup?.Close(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _btConnectPopup = null;
-            try { _osdOverlay?.Close(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-
-            // 3. Flush settings with clean-exit flag (preserve SessionCleanExit=false on CrashGuard exit)
-            try
-            {
-                if (Settings?.General != null && e.ApplicationExitCode == 0)
-                {
-                    Settings.General.SessionCleanExit = true;
-                    _settingsManager?.SaveSettings(Settings);
-                }
-            }
-            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-
-            // 4. Stop background servers, timers & audio feature services
-            try { _ipcServer?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _ipcServer = null;
-            try { _nightModeTimer?.Stop(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _nightModeTimer = null;
-
-            UpdateFlyoutEndpointPeakMonitoring(false);
-            try { _ambientSoundscape?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _ambientSoundscape = null;
-            try { _dualOutputEngine?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _dualOutputEngine = null;
-            try { _hearingSafety?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _hearingSafety = null;
-            try { _soundboard?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _soundboard = null;
-            _batteryServiceProxy?.Detach();
-            _batteryServiceProxy = null;
-
-            try { _workspaceStateStore?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _workspaceStateStore = null;
-            try { _syncedLyrics?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _syncedLyrics = null;
-            try { _micSidetone?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _micSidetone = null;
-            try { _soundEnhancer?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _soundEnhancer = null;
-            try { _btStereoGuard?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _btStereoGuard = null;
-            try { _publicSafeMode?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _publicSafeMode = null;
-            _presentationPrivacy = null;
-            try { _meetingMode?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _meetingMode = null;
-            try { _callDetector?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _callDetector = null;
-            try { _callAutopilot?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _callAutopilot = null;
-            try { _btBatteryGuard?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _btBatteryGuard = null;
-            try { _appFocusMixer?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _appFocusMixer = null;
-            _sessionLedger = null;
-            try { _sessionLockWatcher?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _chimeService?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _chatMixEngine?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            _chatMixEngine = null;
-            try { _duckingLifecycle?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _memoryTrimmer?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _smartDuckingEngine?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _ruleEngine?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _foregroundWatcher?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _microphoneWatcher?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _trayManager?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _batteryService?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _connectAutoSwitcher?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _mediaPause?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _safeVolumeService?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _volumeMemory?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _volumeLimiter?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _devicePin?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _safeTransition?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _micPin?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _nowPlaying?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-
-            // 5. Release Core Audio COM services
-            try { _sessionService?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _routingService?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _deviceService?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-
-            // 6. Stop wakeup listener thread & release single-instance mutex
-            try { _cts?.Cancel(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _wakeupEvent?.Set(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _wakeupThread?.Join(500); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            try { _wakeupEvent?.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-
-            SingleInstanceBootstrap.ReleaseSingleInstanceMutex();
-
-            base.OnExit(e);
-        }
-
-        private static bool IsOnlyCancellationException(Exception? ex)
-        {
-            if (ex == null) return false;
-            if (ex is OperationCanceledException) return true;
-            if (ex is AggregateException agg)
-            {
-                var flattened = agg.Flatten().InnerExceptions;
-                return flattened.Count > 0 && flattened.All(e => e is OperationCanceledException);
-            }
-            return false;
-        }
-
-        private void SyncDeskVisualsState()
-        {
-            try
-            {
-                var desk = Settings?.DeskVisuals;
-                bool hasPro = _licenseService?.HasFeatureAccess(ProFeature.DeskVisuals) == true;
-                bool wantMiniPill = hasPro && desk?.EnableMiniNowPlayingPill == true;
-                bool wantEdgeVis = hasPro && desk?.EnableEdgeVisualizer == true;
-
-                if (wantMiniPill)
-                {
-                    if (_miniNowPlayingPill == null)
-                    {
-                        _miniNowPlayingPill = new MiniNowPlayingPillWindow(
-                            settings: Settings,
-                            nowPlayingService: _nowPlaying,
-                            onPositionSaved: (left, top) =>
-                            {
-                                if (Settings?.DeskVisuals != null)
-                                {
-                                    Settings.DeskVisuals.MiniPillLeft = left;
-                                    Settings.DeskVisuals.MiniPillTop = top;
-                                    _ = _settingsManager.SaveSettingsAsync(Settings);
-                                }
-                            });
-                        if (_presentationPrivacy?.IsActive == true)
-                            _miniNowPlayingPill.SetPresentationPrivacyActive(true);
-                        if (_isInGameMode)
-                            _miniNowPlayingPill.SetGameModeSuspended(true);
-                    }
-                    _miniNowPlayingPill.SetEnabled(true);
-                }
-                else
-                {
-                    _miniNowPlayingPill?.SetEnabled(false);
-                }
-
-                if (wantEdgeVis)
-                {
-                    if (_edgeVisualizer == null)
-                    {
-                        _edgeVisualizer = new EdgeVisualizerWindow(
-                            settings: Settings,
-                            peakValueProvider: GetActiveMediaPeakValue);
-                        if (_presentationPrivacy?.IsActive == true)
-                            _edgeVisualizer.SetPresentationPrivacyActive(true);
-                        if (_isInGameMode)
-                            _edgeVisualizer.SetGameModeSuspended(true);
-                        UpdateEdgeVisualizerAccentAndPeak();
-                    }
-                    _edgeVisualizer.SetPosition(desk?.EdgeVisualizerPosition ?? "Bottom");
-                    _edgeVisualizer.SetEnabled(true);
-                }
-                else
-                {
-                    _edgeVisualizer?.SetEnabled(false);
-                }
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogSwallowed(ex);
-            }
-        }
-
-        private void OnNowPlayingChangedForDeskVisuals(object? sender, EventArgs e)
-        {
-            if (_edgeVisualizer == null || !_edgeVisualizer.IsVisualizerEnabled) return;
-            Dispatcher.BeginInvoke(UpdateEdgeVisualizerAccentAndPeak);
-        }
-
-        private void UpdateEdgeVisualizerAccentAndPeak()
-        {
-            if (_edgeVisualizer == null || !_edgeVisualizer.IsVisualizerEnabled) return;
-            var info = _nowPlaying?.Current;
-            if (_presentationPrivacy?.IsActive == true || info?.Art == null || info.Art.Length == 0)
-            {
-                if (_lastDeskVisualsArtRef != null)
-                {
-                    _lastDeskVisualsArtRef = null;
-                    _edgeVisualizer.SetAccentColor(AlbumArtColorExtractor.GetFallbackAccent(ThemeManager.IsDarkTheme));
-                }
-            }
-            else if (!ReferenceEquals(_lastDeskVisualsArtRef, info.Art))
-            {
-                _lastDeskVisualsArtRef = info.Art;
-                _edgeVisualizer.SetAccentColor(AlbumArtColorExtractor.ExtractDominantColor(info.Art, ThemeManager.IsDarkTheme));
-            }
-
-            if (info?.IsPlaying == true)
-            {
-                _edgeVisualizer.UpdatePeakLevel(GetActiveMediaPeakValue());
-            }
-        }
-
-        private void SyncNightModeTimerState()
-        {
-            if (_nightModeTimer == null) return;
-            bool shouldRun = Settings?.General?.NightMode?.Enabled == true;
-            if (shouldRun && !_nightModeTimer.IsEnabled)
-                _nightModeTimer.Start();
-            else if (!shouldRun && _nightModeTimer.IsEnabled)
-                _nightModeTimer.Stop();
-        }
-
-        private bool ShouldRunSyncedLyrics()
-        {
-            if (Settings?.SoundLab?.ShowSyncedLyrics != true) return false;
-            return (_flyout?.IsVisible == true) || Settings.SoundLab.FloatingLyricsPillEnabled;
-        }
-
-        private void SyncPublicSafeModeState()
-        {
-            if (_publicSafeMode == null) return;
-            if (Settings?.SoundLab?.PublicSafeModeEnabled == true)
-            {
-                _ = Task.Run(() =>
-                {
-                    try { _publicSafeMode?.Start(); }
-                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                });
-            }
-            else
-            {
-                try { _publicSafeMode.Stop(); }
-                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            }
-        }
-
-        private void UpdateFlyoutEndpointPeakMonitoring(bool visible)
-        {
-            if (_deviceService == null) return;
-            try
-            {
-                if (visible)
-                {
-                    string? newRender = _deviceService.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)?.Id;
-                    string? newCapture = _deviceService.GetDefaultDevice(EDataFlow.eCapture, ERole.eCommunications)?.Id
-                                      ?? _deviceService.GetDefaultDevice(EDataFlow.eCapture, ERole.eConsole)?.Id;
-
-                    if (!string.Equals(_peakMonitoredRenderId, newRender, StringComparison.OrdinalIgnoreCase))
-                    {
-                        if (!string.IsNullOrEmpty(_peakMonitoredRenderId))
-                            _deviceService.StopEndpointPeakMonitoring(_peakMonitoredRenderId);
-                        _peakMonitoredRenderId = newRender;
-                        if (!string.IsNullOrEmpty(_peakMonitoredRenderId))
-                            _deviceService.StartEndpointPeakMonitoring(_peakMonitoredRenderId);
-                    }
-
-                    if (!string.Equals(_peakMonitoredCaptureId, newCapture, StringComparison.OrdinalIgnoreCase))
-                    {
-                        if (!string.IsNullOrEmpty(_peakMonitoredCaptureId))
-                            _deviceService.StopEndpointPeakMonitoring(_peakMonitoredCaptureId);
-                        _peakMonitoredCaptureId = newCapture;
-                        if (!string.IsNullOrEmpty(_peakMonitoredCaptureId))
-                            _deviceService.StartEndpointPeakMonitoring(_peakMonitoredCaptureId);
-                    }
-                }
-                else
-                {
-                    if (!string.IsNullOrEmpty(_peakMonitoredRenderId))
-                    {
-                        _deviceService.StopEndpointPeakMonitoring(_peakMonitoredRenderId);
-                        _peakMonitoredRenderId = null;
-                    }
-                    if (!string.IsNullOrEmpty(_peakMonitoredCaptureId))
-                    {
-                        _deviceService.StopEndpointPeakMonitoring(_peakMonitoredCaptureId);
-                        _peakMonitoredCaptureId = null;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogSwallowed(ex);
-            }
-        }
-
-        private bool IsMeetingModeManagingCalls()
-        {
-            var mm = _settingsManager?.CurrentSettings.MeetingMode;
-            return mm != null && mm.Enabled && ProFeatureGating.HasAccess(_licenseService, ProFeature.CallAutoDucking);
-        }
-
-        private void ReconcileCallAutomationServices()
-        {
-            lock (_callAutomationSync)
-            {
-                if (_settingsManager == null) return;
-
-                if (IsMeetingModeManagingCalls())
-                {
-                    // Stop & dispose legacy standalone CallAutopilot and unconditional SmartDucking polling
-                    // so MeetingModeService is the single owner (zero fights, 0% idle peak polling).
-                    if (_callAutopilot != null)
-                    {
-                        try { _callAutopilot.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                        _callAutopilot = null;
-                    }
-                    if (_duckingLifecycle != null)
-                    {
-                        try { _duckingLifecycle.Dispose(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                        _duckingLifecycle = null;
-                    }
-                    try { _smartDuckingEngine?.Stop(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-
-                    _callDetector?.Start();
-                    _meetingMode?.Start();
-                }
-                else
-                {
-                    try { _meetingMode?.Stop(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                    try { _callDetector?.Stop(); } catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-
-                    if (_callAutopilot == null && _microphoneWatcher != null)
-                    {
-                        _callAutopilot = new CallAutopilotService(
-                            micWatcher: _microphoneWatcher,
-                            settingsManager: _settingsManager,
-                            isMediaPlaying: () => _nowPlaying?.Current?.IsPlaying == true,
-                            pauseMediaAsync: () => _nowPlaying?.PauseAllAsync() ?? Task.CompletedTask,
-                            resumeMediaAsync: () => _nowPlaying != null && _nowPlaying.Current?.IsPlaying != true
-                                ? _nowPlaying.TogglePlayPauseAsync()
-                                : Task.CompletedTask,
-                            licenseService: _licenseService,
-                            ledger: _sessionLedger);
-                        _callAutopilot.PausedForCall += (_, _) => Dispatcher.BeginInvoke(() =>
-                            _osdService.ShowInfo(Loc.Get("Island_CallAutopilotPaused"), Wpf.Ui.Controls.SymbolRegular.Pause24));
-                    }
-
-                    if (_duckingLifecycle == null && _smartDuckingEngine != null)
-                    {
-                        _duckingLifecycle = new DuckingLifecycle(_smartDuckingEngine, _settingsManager, _licenseService);
-                        _duckingLifecycle.Start();
-                    }
-                }
-            }
-        }
-
-        private sealed class BatteryServiceProxy : IBluetoothBatteryService
-        {
-            private IBluetoothBatteryService? _inner;
-            public event EventHandler<(string DeviceName, int BatteryLevel)>? BatteryLevelChanged;
-
-            public void Attach(IBluetoothBatteryService inner)
-            {
-                _inner = inner;
-                _inner.BatteryLevelChanged += OnInnerBatteryLevelChanged;
-            }
-
-            public void Detach()
-            {
-                if (_inner != null)
-                {
-                    _inner.BatteryLevelChanged -= OnInnerBatteryLevelChanged;
-                    _inner = null;
-                }
-            }
-
-            private void OnInnerBatteryLevelChanged(object? sender, (string DeviceName, int BatteryLevel) e)
-                => BatteryLevelChanged?.Invoke(sender, e);
-
-            public int? GetCachedBatteryLevel(string deviceName) => _inner?.GetCachedBatteryLevel(deviceName);
-            public Task<int?> RefreshBatteryLevelAsync(string deviceName) => _inner?.RefreshBatteryLevelAsync(deviceName) ?? Task.FromResult<int?>(null);
-            public Task RefreshAllAsync() => _inner?.RefreshAllAsync() ?? Task.CompletedTask;
-            public void StartMonitoring(TimeSpan interval) => _inner?.StartMonitoring(interval);
-            public void StopMonitoring() => _inner?.StopMonitoring();
-            public void Dispose() => Detach();
-        }
     }
 }

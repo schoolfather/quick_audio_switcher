@@ -15,14 +15,12 @@ public class ForegroundWatcher : IForegroundWatcher
 
     private readonly IProcessTreeProvider _processTreeProvider;
     private readonly object _syncLock = new();
-    private Thread? _hookThread;
-    private uint _hookThreadId;
+    private readonly Win32MessageLoopThread _messageLoop = new();
     private nint _hookHandle = nint.Zero;
     private nint _locationHookHandle = nint.Zero;
     private uint _locationHookPid;
     private Win32Native.WinEventDelegate? _winEventDelegate;
     private GCHandle _gcHandle;
-    private TaskCompletionSource<bool>? _initTcs;
     private TrailingDebouncer? _locationDebouncer;
     private bool _disposed;
 
@@ -48,27 +46,9 @@ public class ForegroundWatcher : IForegroundWatcher
         lock (_syncLock)
         {
             if (_disposed) throw new ObjectDisposedException(nameof(ForegroundWatcher));
-            if (_hookThread != null && _hookThread.IsAlive) return;
+            if (_messageLoop.IsRunning) return;
 
-            _initTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _hookThread = new Thread(HookThreadProc)
-            {
-                Name = "QAS_ForegroundWatcherThread",
-                IsBackground = true
-            };
-            _hookThread.SetApartmentState(ApartmentState.STA);
-            _hookThread.Start();
-
-            // Wait briefly for the hook to initialize
-            try
-            {
-                _initTcs.Task.Wait(TimeSpan.FromMilliseconds(500));
-            }
-            catch (System.Exception swallowedEx3)
-            {
-                QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx3);
-                // Degrade gracefully if initialization timed out
-            }
+            _messageLoop.Start("QAS_ForegroundWatcherThread", InstallHookOnLoopThread, CleanupHookOnLoopThread, initTimeoutMs: 500);
 
             // Capture initial foreground window if one is active
             CaptureCurrentForeground();
@@ -79,16 +59,7 @@ public class ForegroundWatcher : IForegroundWatcher
     {
         lock (_syncLock)
         {
-            if (_hookThreadId != 0)
-            {
-                Win32Native.PostThreadMessage(_hookThreadId, Win32Native.WM_QUIT, 0, 0);
-                if (_hookThread != null && _hookThread.IsAlive)
-                {
-                    _hookThread.Join(TimeSpan.FromMilliseconds(200));
-                }
-                _hookThread = null;
-                _hookThreadId = 0;
-            }
+            _messageLoop.Stop(joinTimeoutMs: 200);
         }
     }
 
@@ -121,64 +92,51 @@ public class ForegroundWatcher : IForegroundWatcher
         }
     }
 
-    private void HookThreadProc()
+    private bool InstallHookOnLoopThread()
     {
-        try
+        _winEventDelegate = OnWinEventCallback;
+        _gcHandle = GCHandle.Alloc(_winEventDelegate);
+
+        _hookHandle = Win32Native.SetWinEventHook(
+            Win32Native.EVENT_SYSTEM_FOREGROUND,
+            Win32Native.EVENT_SYSTEM_FOREGROUND,
+            nint.Zero,
+            _winEventDelegate,
+            0,
+            0,
+            Win32Native.WINEVENT_OUTOFCONTEXT | Win32Native.WINEVENT_SKIPOWNPROCESS);
+
+        // Scope EVENT_OBJECT_LOCATIONCHANGE strictly to the active foreground PID
+        // instead of installing a global (0, 0) hook across every window in Windows.
+        nint initialFgHwnd = Win32Native.GetForegroundWindow();
+        if (initialFgHwnd != nint.Zero)
         {
-            _hookThreadId = Win32Native.GetCurrentThreadId();
-            _winEventDelegate = OnWinEventCallback;
-            _gcHandle = GCHandle.Alloc(_winEventDelegate);
-
-            _hookHandle = Win32Native.SetWinEventHook(
-                Win32Native.EVENT_SYSTEM_FOREGROUND,
-                Win32Native.EVENT_SYSTEM_FOREGROUND,
-                nint.Zero,
-                _winEventDelegate,
-                0,
-                0,
-                Win32Native.WINEVENT_OUTOFCONTEXT | Win32Native.WINEVENT_SKIPOWNPROCESS);
-
-            // Scope EVENT_OBJECT_LOCATIONCHANGE strictly to the active foreground PID
-            // instead of installing a global (0, 0) hook across every window in Windows.
-            nint initialFgHwnd = Win32Native.GetForegroundWindow();
-            if (initialFgHwnd != nint.Zero)
-            {
-                Win32Native.GetWindowThreadProcessId(initialFgHwnd, out uint initialPid);
-                UpdateLocationHookPidOnHookThread(initialPid);
-            }
-
-            _initTcs?.TrySetResult(_hookHandle != nint.Zero);
-
-            while (Win32Native.GetMessage(out var msg, nint.Zero, 0, 0) > 0)
-            {
-                Win32Native.TranslateMessage(ref msg);
-                Win32Native.DispatchMessage(ref msg);
-            }
+            Win32Native.GetWindowThreadProcessId(initialFgHwnd, out uint initialPid);
+            UpdateLocationHookPidOnHookThread(initialPid);
         }
-        catch (Exception ex)
+
+        return _hookHandle != nint.Zero;
+    }
+
+    private void CleanupHookOnLoopThread()
+    {
+        UnhookLocationOnHookThread();
+        if (_hookHandle != nint.Zero)
         {
-            _initTcs?.TrySetException(ex);
+            try
+            {
+                Win32Native.UnhookWinEvent(_hookHandle);
+            }
+            catch (System.Exception swallowedEx1) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx1); }
+            _hookHandle = nint.Zero;
         }
-        finally
+        if (_gcHandle.IsAllocated)
         {
-            UnhookLocationOnHookThread();
-            if (_hookHandle != nint.Zero)
+            try
             {
-                try
-                {
-                    Win32Native.UnhookWinEvent(_hookHandle);
-                }
-                catch (System.Exception swallowedEx1) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx1); }
-                _hookHandle = nint.Zero;
+                _gcHandle.Free();
             }
-            if (_gcHandle.IsAllocated)
-            {
-                try
-                {
-                    _gcHandle.Free();
-                }
-                catch (System.Exception swallowedEx2) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx2); }
-            }
+            catch (System.Exception swallowedEx2) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx2); }
         }
     }
 

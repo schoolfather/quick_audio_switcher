@@ -1,4 +1,4 @@
-# AlternativeTo Listing Copy — SoundBar (v5.5.0)
+# AlternativeTo Listing Copy — SoundBar (v5.6.0)
 
 Ready-to-paste copy for submitting or updating **SoundBar** on [AlternativeTo](https://alternativeto.net/).
 
@@ -52,7 +52,7 @@ SoundBar is a native, open-source (GPL-3.0) audio control center for Windows 10 
 
 **Extras:** Push-to-Talk / Cough Mute, Max Volume Safety Cap (50–95%), built-in zero-MB DSP ambient focus soundscape generator, optional synced lyrics (`lrclib.net`), 4 languages (EN, VI, DE, PT-BR), and Portable ZIP / WinGet / Scoop / Microsoft Store installs.
 
-The core app is free and open-source under GPL-3.0. Official Microsoft Store builds also offer an optional one-time **SoundBar Pro** add-on (no subscription) for Meeting & Gaming Automation, Virtual Chat-Mix, Multi-Layer Focus Soundscapes, and Audio Scenes / 8-Pad Soundboard / Desk Visuals.
+The core app is free and open-source under GPL-3.0. Official Microsoft Store builds also offer an optional one-time **SoundBar Pro** add-on (no subscription) for driver-free **Dual Output** (2 simultaneous wired/USB/Bluetooth outputs with `0–400 ms` sync offset), **Unified Meeting Mode** (multi-mic + browser call detection with exact media resume), Virtual Chat-Mix, Multi-Layer Focus Soundscapes, and Audio Scenes / 8-Pad Soundboard / Desk Visuals.
 ```
 
 ---

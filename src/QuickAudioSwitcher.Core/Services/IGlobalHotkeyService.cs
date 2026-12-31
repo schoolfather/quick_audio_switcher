@@ -34,8 +34,7 @@ public interface IGlobalHotkeyService : IDisposable
     event EventHandler? FocusActiveAppShortcutTriggered { add { } remove { } }
     event EventHandler<IReadOnlyList<HotkeyStatus>>? HotkeysRebound { add { } remove { } }
     event EventHandler<string>? ProfileHotkeyTriggered { add { } remove { } }
-    event EventHandler<string>? SceneHotkeyTriggered { add { } remove { } }
-    event EventHandler<string>? SoundboardPadHotkeyTriggered { add { } remove { } }
+    event EventHandler<string>? DeviceHotkeyTriggered { add { } remove { } }
 
     bool IsRecordingSuspended { get => false; set { } }
     bool IsProEntitled { get => true; set { } }
@@ -48,7 +47,6 @@ public interface IGlobalHotkeyService : IDisposable
     void UnregisterAll();
     void Rebind(HotkeysSettings settings);
     void Rebind(HotkeysSettings settings, IReadOnlyList<AudioProfile>? profiles) => Rebind(settings);
-    void Rebind(HotkeysSettings settings, IReadOnlyList<AudioProfile>? profiles, IReadOnlyList<AudioSceneItem>? scenes, IReadOnlyList<SoundboardPadItem>? soundboardPads) => Rebind(settings, profiles);
     Task<int> TestRegisterHotkeyAsync(HotkeyBinding binding, CancellationToken ct = default) => Task.FromResult(0);
     void TriggerHotkey(int hotkeyId);
     bool ProcessWindowMessage(nint hwnd, int msg, nint wParam, nint lParam);

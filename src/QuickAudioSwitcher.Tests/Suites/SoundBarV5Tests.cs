@@ -42,18 +42,13 @@ namespace QuickAudioSwitcher.Tests.Suites
             registry.Add("Test_V501_OsdOverlayWindow_ClickableMicMutePill_PersistentMode_AndAutoDismiss_STA", Test_V501_OsdOverlayWindow_ClickableMicMutePill_PersistentMode_AndAutoDismiss_STA);
             registry.Add("Test_V501_TrayWheelInputMonitor_HitTestBoundaries_AndZombieSessionPruning", Test_V501_TrayWheelInputMonitor_HitTestBoundaries_AndZombieSessionPruning);
             registry.Add("Test_V510_SettingsViewModel_InstantApply_FlushPendingChanges_SavesAndClearsHasChanges", Test_V510_SettingsViewModel_InstantApply_FlushPendingChanges_SavesAndClearsHasChanges);
-            registry.Add("Test_V510_SettingsWindow_MacGlassmorphism_TrafficLights_InstantApplyClose_STA", Test_V510_SettingsWindow_MacGlassmorphism_TrafficLights_InstantApplyClose_STA);
             registry.Add("Test_V511_OpenBetaLicense_AllFeaturesUnlocked_AndLegacyGatingPreserved", Test_V511_OpenBetaLicense_AllFeaturesUnlocked_AndLegacyGatingPreserved);
             registry.Add("Test_V511_SoundEnhancer_NightModeCompression_AndCleanRestore", Test_V511_SoundEnhancer_NightModeCompression_AndCleanRestore);
             registry.Add("Test_V511_BluetoothStereoGuard_ReroutesHandsFreeMicToNonBtFallback", Test_V511_BluetoothStereoGuard_ReroutesHandsFreeMicToNonBtFallback);
             registry.Add("Test_V511_MicSidetone_NoiseGateAndHighPass_AttenuatesSilenceAndPassesVoice", Test_V511_MicSidetone_NoiseGateAndHighPass_AttenuatesSilenceAndPassesVoice);
             registry.Add("Test_V511_PublicSafeMode_LocksSpeakerOnUntrustedWifi_AllowsHeadphonesAndTrustedWifi", Test_V511_PublicSafeMode_LocksSpeakerOnUntrustedWifi_AllowsHeadphonesAndTrustedWifi);
-            registry.Add("Test_V511_SyncedLyrics_LrcParser_PrivacyMasking_AndAlbumArtColorExtractor", Test_V511_SyncedLyrics_LrcParser_PrivacyMasking_AndAlbumArtColorExtractor);
-            registry.Add("Test_V511_FloatingLyricsPill_AutoSuspendsInFullscreenGameMode_STA", Test_V511_FloatingLyricsPill_AutoSuspendsInFullscreenGameMode_STA);
             registry.Add("Test_V512_MicSidetone_ResampleLinear_Handles44100To48000AndBack", Test_V512_MicSidetone_ResampleLinear_Handles44100To48000AndBack);
             registry.Add("Test_V512_SoundEnhancer_NightMode_NonReentrantAndThreadSafe", Test_V512_SoundEnhancer_NightMode_NonReentrantAndThreadSafe);
-            registry.Add("Test_V520_LiquidGlass_ClearAndTinted_DarkLightAndReduceTransparency_Tokens", Test_V520_LiquidGlass_ClearAndTinted_DarkLightAndReduceTransparency_Tokens);
-            registry.Add("Test_V520_LiquidGlass_SettingsAndSurfaces_STA", Test_V520_LiquidGlass_SettingsAndSurfaces_STA);
             registry.Add("Test_V522_BluetoothCompanion_PerHeadphoneMicAndVolumeMemory_AndKindClassification", Test_V522_BluetoothCompanion_PerHeadphoneMicAndVolumeMemory_AndKindClassification);
             registry.Add("Test_V522_BluetoothConnectPopupWindow_LiquidGlass_PreviewAndGameModeSuspend_STA", Test_V522_BluetoothConnectPopupWindow_LiquidGlass_PreviewAndGameModeSuspend_STA);
             registry.Add("Test_V523_AppFocusMixerService_SoftFocusDucking_SelectiveRestore_SwitchTarget_AndResetAll", Test_V523_AppFocusMixerService_SoftFocusDucking_SelectiveRestore_SwitchTarget_AndResetAll);
@@ -63,7 +58,6 @@ namespace QuickAudioSwitcher.Tests.Suites
             registry.Add("Test_V540_AmbientSoundscapeService_SixChannelsDsp_Oscillation_TimerFadeOut_AndCallAutoPause", Test_V540_AmbientSoundscapeService_SixChannelsDsp_Oscillation_TimerFadeOut_AndCallAutoPause);
             registry.Add("Test_V540_HearingSafetyService_MaxVolumeCapClamping_AndProPriorityFailover", Test_V540_HearingSafetyService_MaxVolumeCapClamping_AndProPriorityFailover);
             registry.Add("Test_V540_PushToTalkService_CoughMute_AndPushToTalk_StateChanged", Test_V540_PushToTalkService_CoughMute_AndPushToTalk_StateChanged);
-            registry.Add("Test_V540_SoundboardService_PlayPad_StopAll_AndApplySceneAtomic", Test_V540_SoundboardService_PlayPad_StopAll_AndApplySceneAtomic);
             registry.Add("Test_V540_StoreLicenseService_VersionedTrials_ImmunityToLegacyCutoff_AndProFeatureGating", Test_V540_StoreLicenseService_VersionedTrials_ImmunityToLegacyCutoff_AndProFeatureGating);
             registry.Add("Test_V540_RecentSoundRadar_FocusTab_AndDeskVisualsSuspend_STA", Test_V540_RecentSoundRadar_FocusTab_AndDeskVisualsSuspend_STA);
         }
@@ -479,7 +473,7 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.IsTrue(idx.Search("phím tắt").Count > 0 || idx.Search("hotkey").Count > 0, "Search index must match Hotkeys");
             Assert.IsTrue(idx.Search("night mode").Count > 0 || idx.Search("chế độ ban đêm").Count > 0, "Search index must match Night Mode");
             Assert.IsTrue(idx.Search("bluetooth").Count > 0, "Search index must match Bluetooth Stereo Guard");
-            Assert.IsTrue(idx.Search("lyrics").Count > 0, "Search index must match Synced/Floating Lyrics");
+            Assert.IsTrue(idx.Search("sidetone").Count > 0 || idx.Search("mic").Count > 0, "Search index must match Mic/Sidetone");
 
             // 3. New SoundBar v5.0 EN/VI keys exist and are translated in Vietnamese
             string[] v5Keys =
@@ -827,196 +821,6 @@ namespace QuickAudioSwitcher.Tests.Suites
             }
         }
 
-        private void Test_V510_SettingsWindow_MacGlassmorphism_TrafficLights_InstantApplyClose_STA()
-        {
-            // WPF's Application singleton cannot be safely torn down and recreated within the same AppDomain
-            // without breaking subsequent non-Application STA/MTA tests in the shared runner process.
-            // Run the real WPF Application + SettingsWindow STA test in an isolated child runner process.
-            if (!string.Equals(Environment.GetEnvironmentVariable("QAS_V510_SETTINGS_STA_CHILD"), "1", StringComparison.Ordinal))
-            {
-                string exePath = Environment.ProcessPath
-                    ?? throw new InvalidOperationException("Unable to resolve test runner executable path.");
-
-                var psi = new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = exePath,
-                    Arguments = "--filter Test_V510_SettingsWindow_MacGlassmorphism_TrafficLights_InstantApplyClose_STA",
-                    WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                };
-                psi.Environment["QAS_V510_SETTINGS_STA_CHILD"] = "1";
-
-                using var proc = System.Diagnostics.Process.Start(psi)
-                    ?? throw new InvalidOperationException("Failed to start isolated STA child test process.");
-                string stdout = proc.StandardOutput.ReadToEnd();
-                string stderr = proc.StandardError.ReadToEnd();
-                if (!proc.WaitForExit(30000))
-                {
-                    try { proc.Kill(entireProcessTree: true); } catch { }
-                    throw new TimeoutException("Isolated SettingsWindow v5.1.0 STA child process timed out.");
-                }
-
-                Assert.AreEqual(0, proc.ExitCode, $"Isolated SettingsWindow v5.1.0 STA child test failed (exit {proc.ExitCode}):\n{stdout}\n{stderr}");
-                Assert.IsTrue(stdout.Contains("[PASS] Test_V510_SettingsWindow_MacGlassmorphism_TrafficLights_InstantApplyClose_STA", StringComparison.Ordinal),
-                    $"Child process did not report test pass:\n{stdout}\n{stderr}");
-                return;
-            }
-
-            Exception? staError = null;
-            string originalLang = Loc.Instance.Culture.Name;
-            string originalTheme = ThemeManager.CurrentTheme;
-            var t = new Thread(() =>
-            {
-                string tempDir = Path.Combine(Path.GetTempPath(), "qas_v510_win_" + Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(tempDir);
-                try
-                {
-                    void RunSettingsWindowChecks()
-                    {
-                        Loc.Instance.SetLanguage(Loc.English);
-
-                        static void PumpDispatcher()
-                        {
-                            var frame = new System.Windows.Threading.DispatcherFrame();
-                            System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(
-                                System.Windows.Threading.DispatcherPriority.Background,
-                                new Action(() => frame.Continue = false));
-                            System.Windows.Threading.Dispatcher.PushFrame(frame);
-                        }
-
-                        foreach (bool isDark in new[] { true, false })
-                        {
-                            string themeName = isDark ? "Dark" : "Light";
-                            var settingsMgr = new SettingsManager(tempDir);
-                            settingsMgr.CurrentSettings.General.Theme = themeName;
-                            var devSvc = new MockAudioDeviceService();
-                            var profMgr = new ProfileManager(settingsMgr, devSvc);
-                            using var ruleEng = new AutoSwitchRuleEngine(profMgr, settingsMgr);
-                            var mockStartup = new StubStartupService();
-                            var vm = new SettingsViewModel(settingsMgr, devSvc, profMgr, ruleEng, mockStartup, new MockLicenseService(LicenseStatus.Free));
-
-                            SettingsWindow? win = null;
-                            try
-                            {
-                                win = new SettingsWindow(vm, new MockLicenseService(LicenseStatus.Free))
-                                {
-                                    ShowInTaskbar = false,
-                                    ShowActivated = false,
-                                    Left = -32000,
-                                    Top = -32000
-                                };
-
-                                // Verify macOS traffic lights and collapsed-by-default Advanced & Data expander exist
-                                var btnClose = win.FindName("BtnTrafficClose") as Button;
-                                var btnMin = win.FindName("BtnTrafficMinimize") as Button;
-                                var btnMax = win.FindName("BtnTrafficMaximize") as Button;
-                                var expanderAdvanced = win.FindName("ExpanderAdvancedData") as Expander;
-                                Assert.NotNull(btnClose, $"BtnTrafficClose must exist in {themeName} theme");
-                                Assert.NotNull(btnMin, $"BtnTrafficMinimize must exist in {themeName} theme");
-                                Assert.NotNull(btnMax, $"BtnTrafficMaximize must exist in {themeName} theme");
-                                Assert.NotNull(expanderAdvanced, $"ExpanderAdvancedData must exist in {themeName} theme");
-                                Assert.IsFalse(expanderAdvanced!.IsExpanded, $"ExpanderAdvancedData must be collapsed by default in {themeName} theme");
-
-                                // Verify glassmorphism brush tokens resolve cleanly in both translucent and reduce-transparency modes
-                                ThemeManager.ApplyBrushes(win.Resources, isDark, reduceTransparency: false, isTinted: false);
-                                var sidebarBrush = win.TryFindResource("MacGlassSidebarBrush") as SolidColorBrush;
-                                var contentBrush = win.TryFindResource("MacGlassContentBrush") as SolidColorBrush;
-                                Assert.NotNull(sidebarBrush, $"MacGlassSidebarBrush must resolve in {themeName} theme");
-                                Assert.NotNull(contentBrush, $"MacGlassContentBrush must resolve in {themeName} theme");
-                                Assert.AreEqual(
-                                    isDark ? Color.FromArgb(0x52, 0x16, 0x1A, 0x24) : Color.FromArgb(0x66, 0xF4, 0xF7, 0xFC),
-                                    sidebarBrush!.Color,
-                                    $"MacGlassSidebarBrush color mismatch in {themeName} theme");
-                                Assert.AreEqual(
-                                    isDark ? Color.FromArgb(0x6E, 0x12, 0x16, 0x20) : Color.FromArgb(0x7A, 0xFA, 0xFC, 0xFF),
-                                    contentBrush!.Color,
-                                    $"MacGlassContentBrush color mismatch in {themeName} theme");
-
-                                ThemeManager.ApplyBrushes(win.Resources, isDark, reduceTransparency: true);
-                                var opaqueSidebar = win.TryFindResource("MacGlassSidebarBrush") as SolidColorBrush;
-                                var opaqueContent = win.TryFindResource("MacGlassContentBrush") as SolidColorBrush;
-                                Assert.NotNull(opaqueSidebar, $"Opaque MacGlassSidebarBrush must resolve in {themeName} theme");
-                                Assert.NotNull(opaqueContent, $"Opaque MacGlassContentBrush must resolve in {themeName} theme");
-                                Assert.AreEqual(0xFF, opaqueSidebar!.Color.A, "Reduce-transparency sidebar brush must be opaque");
-                                Assert.AreEqual(0xFF, opaqueContent!.Color.A, "Reduce-transparency content brush must be opaque");
-
-                                // Show off-screen so Loaded/OnClosing lifecycle runs cleanly
-                                win.Show();
-                                PumpDispatcher();
-
-                                // Modify a setting so HasChanges == true, then close -> must flush & close without blocking dialog
-                                int targetStep = isDark ? 6 : 8;
-                                vm.GeneralTab.VolumeStepPercent = targetStep;
-                                Assert.IsTrue(vm.HasChanges, "HasChanges must be true before closing");
-
-                                win.Close();
-                                PumpDispatcher();
-
-                                Assert.IsFalse(vm.HasChanges, $"Closing SettingsWindow in {themeName} theme must flush pending changes");
-                                var reloaded = new SettingsManager(tempDir);
-                                Assert.AreEqual(targetStep, reloaded.CurrentSettings.General.VolumeStepPercent, $"Closing SettingsWindow in {themeName} theme must persist flushed settings to disk");
-                                win = null;
-                            }
-                            finally
-                            {
-                                try { win?.ForceClose(); } catch { }
-                            }
-                        }
-                    }
-
-                    if (Application.Current == null)
-                    {
-                        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                        app.Resources.MergedDictionaries.Add(new ResourceDictionary
-                        {
-                            Source = new Uri("pack://application:,,,/QuickAudioSwitcher;component/Themes/AppResources.xaml", UriKind.Absolute)
-                        });
-                        app.Startup += (_, _) =>
-                        {
-                            try
-                            {
-                                RunSettingsWindowChecks();
-                            }
-                            catch (Exception ex)
-                            {
-                                staError = ex;
-                            }
-                            finally
-                            {
-                                ThemeManager.ApplyTheme(originalTheme);
-                                Loc.Instance.SetLanguage(originalLang);
-                                app.Shutdown();
-                            }
-                        };
-                        app.Run();
-                    }
-                    else
-                    {
-                        RunSettingsWindowChecks();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    staError = ex;
-                }
-                finally
-                {
-                    ThemeManager.ApplyTheme(originalTheme);
-                    Loc.Instance.SetLanguage(originalLang);
-                    try { Directory.Delete(tempDir, true); } catch { }
-                    System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
-                }
-            });
-            t.SetApartmentState(ApartmentState.STA);
-            t.Start();
-            t.Join();
-
-            if (staError != null) throw new Exception("SettingsWindow v5.1.0 STA test failed: " + staError.ToString(), staError);
-        }
-
         private void Test_V511_OpenBetaLicense_AllFeaturesUnlocked_AndLegacyGatingPreserved()
         {
             string tempDir = Path.Combine(Path.GetTempPath(), "qas_v511_lic_" + Guid.NewGuid().ToString("N"));
@@ -1230,231 +1034,6 @@ namespace QuickAudioSwitcher.Tests.Suites
             }
         }
 
-        private void Test_V511_SyncedLyrics_LrcParser_PrivacyMasking_AndAlbumArtColorExtractor()
-        {
-            // 1. LRC parser ([mm:ss.xx], [mm:ss.xxx], multi-timestamp, metadata skip) & active line binary search
-            string sampleLrc = """
-            [ti:Midnight City]
-            [ar:M83]
-            [00:12.50]Waiting in a car
-            [00:16.250]Waiting for a ride in the dark
-            [00:20.00][00:40.00]The city is my church
-            """;
-
-            var lines = SyncedLyricsService.ParseLrc(sampleLrc);
-            Assert.AreEqual(4, lines.Count, "LRC parser must expand multi-timestamp lines and skip metadata tags");
-            Assert.AreEqual("Waiting in a car", lines[0].Text);
-            Assert.AreEqual(TimeSpan.FromMilliseconds(12500), lines[0].Timestamp);
-            Assert.AreEqual("Waiting for a ride in the dark", lines[1].Text);
-            Assert.AreEqual(TimeSpan.FromMilliseconds(16250), lines[1].Timestamp);
-            Assert.AreEqual("The city is my church", lines[2].Text);
-            Assert.AreEqual(TimeSpan.FromSeconds(20), lines[2].Timestamp);
-            Assert.AreEqual("The city is my church", lines[3].Text);
-            Assert.AreEqual(TimeSpan.FromSeconds(40), lines[3].Timestamp);
-
-            Assert.IsNull(SyncedLyricsService.GetActiveLine(lines, TimeSpan.FromSeconds(5)), "Before first timestamp must return null");
-            Assert.AreEqual("Waiting in a car", SyncedLyricsService.GetActiveLine(lines, TimeSpan.FromSeconds(14))?.Text);
-            Assert.AreEqual("Waiting for a ride in the dark", SyncedLyricsService.GetActiveLine(lines, TimeSpan.FromSeconds(19.9))?.Text);
-            Assert.AreEqual("The city is my church", SyncedLyricsService.GetActiveLine(lines, TimeSpan.FromSeconds(45))?.Text);
-
-            // 2. SyncedLyricsService Presentation Privacy masking suppresses fallback/lyrics cleanly
-            string tempCache = Path.Combine(Path.GetTempPath(), "qas_v511_lyrics_" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(tempCache);
-            try
-            {
-                var nowPlaying = new MockNowPlayingService();
-                using var lyricsSvc = new SyncedLyricsService(nowPlaying, isEnabledProvider: () => false, cacheDirectory: tempCache);
-                nowPlaying.Set(new NowPlayingInfo("Confidential Track", "Secret Artist", "Spotify", true, true, true));
-
-                Assert.IsFalse(lyricsSvc.IsPrivacyMasked);
-                Assert.IsTrue(lyricsSvc.CurrentDisplayFallback.Contains("Confidential Track", StringComparison.Ordinal));
-
-                lyricsSvc.SetPresentationPrivacyActive(true);
-                Assert.IsTrue(lyricsSvc.IsPrivacyMasked, "IsPrivacyMasked must be true when Presentation Privacy is active");
-                Assert.AreEqual(string.Empty, lyricsSvc.CurrentLineText, "Synced lyric text must be cleared during Presentation Privacy");
-                Assert.AreEqual(string.Empty, lyricsSvc.CurrentDisplayFallback, "Fallback title/artist must be cleared during Presentation Privacy");
-                Assert.IsFalse(lyricsSvc.HasSyncedLyrics);
-
-                lyricsSvc.SetPresentationPrivacyActive(false);
-                Assert.IsFalse(lyricsSvc.IsPrivacyMasked);
-            }
-            finally
-            {
-                try { Directory.Delete(tempCache, true); } catch { }
-            }
-
-            // 3. AlbumArtColorExtractor fallback on empty/grey pixels & vibrant color extraction + Dark/Light contrast
-            Assert.AreEqual(AlbumArtColorExtractor.DefaultDarkAccent, AlbumArtColorExtractor.ExtractDominantColor(ReadOnlySpan<byte>.Empty, 0, isDarkTheme: true));
-            Assert.AreEqual(AlbumArtColorExtractor.DefaultLightAccent, AlbumArtColorExtractor.ExtractDominantColor(ReadOnlySpan<byte>.Empty, 0, isDarkTheme: false));
-
-            // All-black BGRA buffer -> must fall back to theme accent
-            byte[] blackPixels = new byte[16 * 4];
-            for (int i = 0; i < 16; i++) blackPixels[i * 4 + 3] = 255;
-            Assert.AreEqual(AlbumArtColorExtractor.DefaultDarkAccent, AlbumArtColorExtractor.ExtractDominantColor(blackPixels, 16, isDarkTheme: true));
-
-            // Vibrant orange-red BGRA buffer (B=20, G=90, R=240, A=255)
-            byte[] warmPixels = new byte[16 * 4];
-            for (int i = 0; i < 16; i++)
-            {
-                warmPixels[i * 4 + 0] = 20;
-                warmPixels[i * 4 + 1] = 90;
-                warmPixels[i * 4 + 2] = 240;
-                warmPixels[i * 4 + 3] = 255;
-            }
-            Color darkAccent = AlbumArtColorExtractor.ExtractDominantColor(warmPixels, 16, isDarkTheme: true);
-            Color lightAccent = AlbumArtColorExtractor.ExtractDominantColor(warmPixels, 16, isDarkTheme: false);
-            Assert.IsTrue(darkAccent.R > darkAccent.B, "Extracted warm accent must preserve dominant red channel in Dark theme");
-            Assert.IsTrue(lightAccent.R > lightAccent.B, "Extracted warm accent must preserve dominant red channel in Light theme");
-            Assert.AreNotEqual(AlbumArtColorExtractor.DefaultDarkAccent, darkAccent, "Vibrant artwork must override default blue fallback");
-        }
-
-        private void Test_V511_FloatingLyricsPill_AutoSuspendsInFullscreenGameMode_STA()
-        {
-            if (!string.Equals(Environment.GetEnvironmentVariable("QAS_V511_LYRICS_STA_CHILD"), "1", StringComparison.Ordinal))
-            {
-                string exePath = Environment.ProcessPath
-                    ?? throw new InvalidOperationException("Unable to resolve test runner executable path.");
-
-                var psi = new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = exePath,
-                    Arguments = "--filter Test_V511_FloatingLyricsPill_AutoSuspendsInFullscreenGameMode_STA",
-                    WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                };
-                psi.Environment["QAS_V511_LYRICS_STA_CHILD"] = "1";
-
-                using var proc = System.Diagnostics.Process.Start(psi)
-                    ?? throw new InvalidOperationException("Failed to start isolated FloatingLyricsPill STA child test process.");
-                string stdout = proc.StandardOutput.ReadToEnd();
-                string stderr = proc.StandardError.ReadToEnd();
-                if (!proc.WaitForExit(30000))
-                {
-                    try { proc.Kill(entireProcessTree: true); } catch { }
-                    throw new TimeoutException("Isolated FloatingLyricsPill v5.1.1 STA child process timed out.");
-                }
-
-                Assert.AreEqual(0, proc.ExitCode, $"Isolated FloatingLyricsPill STA child test failed (exit {proc.ExitCode}):\n{stdout}\n{stderr}");
-                Assert.IsTrue(stdout.Contains("[PASS] Test_V511_FloatingLyricsPill_AutoSuspendsInFullscreenGameMode_STA", StringComparison.Ordinal),
-                    $"Child process did not report test pass:\n{stdout}\n{stderr}");
-                return;
-            }
-
-            Exception? staError = null;
-            var t = new Thread(() =>
-            {
-                try
-                {
-                    static void PumpDispatcher()
-                    {
-                        var frame = new System.Windows.Threading.DispatcherFrame();
-                        System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(
-                            System.Windows.Threading.DispatcherPriority.Background,
-                            new Action(() => frame.Continue = false));
-                        System.Windows.Threading.Dispatcher.PushFrame(frame);
-                    }
-
-                    void RunPillChecks()
-                    {
-                        var settings = new AppSettings();
-                        var nowPlaying = new MockNowPlayingService();
-                        nowPlaying.Set(new NowPlayingInfo("Midnight City", "M83", "Spotify", true, true, true));
-
-                        using var pill = new FloatingLyricsPillWindow(settings, nowPlaying, lyricsService: null, peakValueProvider: () => 0.45f)
-                        {
-                            Left = -32000,
-                            Top = -32000
-                        };
-
-                        // Starts disabled -> timer must be stopped
-                        Assert.IsFalse(pill.IsPillEnabled);
-                        Assert.IsFalse(pill.IsVisualizerTimerRunning, "Visualizer timer must be stopped while pill is disabled");
-
-                        // Enable while playing -> visible & timer running
-                        pill.SetEnabled(true);
-                        PumpDispatcher();
-                        Assert.IsTrue(pill.IsPillEnabled);
-                        Assert.AreEqual(Visibility.Visible, pill.Visibility, "Enabled pill with playing media must be visible");
-                        Assert.IsTrue(pill.IsVisualizerTimerRunning, "Visualizer timer must run while pill is visible and playing");
-
-                        // Fullscreen Game Mode -> auto-suspends timer immediately and fades out pill to hidden (0% FPS impact)
-                        pill.SetGameModeSuspended(true);
-                        PumpDispatcher();
-                        Assert.IsTrue(pill.IsGameModeSuspended, "IsGameModeSuspended must be true");
-                        Assert.IsFalse(pill.IsVisualizerTimerRunning, "Visualizer timer MUST stop (0% CPU) in Fullscreen Game Mode");
-                        var hideDeadline = DateTime.UtcNow.AddMilliseconds(450);
-                        while (pill.Visibility == Visibility.Visible && DateTime.UtcNow < hideDeadline)
-                        {
-                            Thread.Sleep(20);
-                            PumpDispatcher();
-                        }
-                        Assert.AreNotEqual(Visibility.Visible, pill.Visibility, "FloatingLyricsPillWindow must hide in Fullscreen Game Mode");
-
-                        // Exit Fullscreen Game Mode -> resumes visibility & timer
-                        pill.SetGameModeSuspended(false);
-                        PumpDispatcher();
-                        Assert.IsFalse(pill.IsGameModeSuspended);
-                        Assert.AreEqual(Visibility.Visible, pill.Visibility, "Pill must reappear when leaving Fullscreen Game Mode");
-                        Assert.IsTrue(pill.IsVisualizerTimerRunning, "Visualizer timer must resume when leaving Fullscreen Game Mode");
-
-                        // Pause media -> timer stops immediately
-                        nowPlaying.Set(new NowPlayingInfo("Midnight City", "M83", "Spotify", false, true, true));
-                        PumpDispatcher();
-                        Assert.IsFalse(pill.IsVisualizerTimerRunning, "Visualizer timer must stop when media is paused");
-
-                        pill.Close();
-                        PumpDispatcher();
-                        Assert.IsFalse(pill.IsVisualizerTimerRunning, "Visualizer timer must be stopped after Close()");
-                    }
-
-                    if (Application.Current == null)
-                    {
-                        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                        app.Resources.MergedDictionaries.Add(new ResourceDictionary
-                        {
-                            Source = new Uri("pack://application:,,,/QuickAudioSwitcher;component/Themes/AppResources.xaml", UriKind.Absolute)
-                        });
-                        app.Startup += (_, _) =>
-                        {
-                            try
-                            {
-                                RunPillChecks();
-                            }
-                            catch (Exception ex)
-                            {
-                                staError = ex;
-                            }
-                            finally
-                            {
-                                app.Shutdown();
-                            }
-                        };
-                        app.Run();
-                    }
-                    else
-                    {
-                        RunPillChecks();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    staError = ex;
-                }
-                finally
-                {
-                    System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
-                }
-            });
-            t.SetApartmentState(ApartmentState.STA);
-            t.Start();
-            t.Join();
-
-            if (staError != null) throw new Exception("FloatingLyricsPill v5.1.1 STA test failed: " + staError.ToString(), staError);
-        }
-
         private void Test_V512_MicSidetone_ResampleLinear_Handles44100To48000AndBack()
         {
             // 1. Upsample 44.1kHz -> 48kHz (441 frames -> 480 frames)
@@ -1561,344 +1140,6 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.AreApproximatelyEqual(0.80f, sessions.GetActiveSessions().Single(s => s.GroupKey == "spotify").Volume, 1e-3f, "Spotify baseline volume must restore cleanly");
         }
 
-        private void Test_V520_LiquidGlass_ClearAndTinted_DarkLightAndReduceTransparency_Tokens()
-        {
-            foreach (bool isDark in new[] { true, false })
-            {
-                string modeLabel = isDark ? "Dark" : "Light";
-
-                var clearRes = new ResourceDictionary();
-                var tintedRes = new ResourceDictionary();
-                var opaqueRes = new ResourceDictionary();
-
-                ThemeManager.ApplyBrushes(clearRes, isDark, reduceTransparency: false, isTinted: false);
-                ThemeManager.ApplyBrushes(tintedRes, isDark, reduceTransparency: false, isTinted: true);
-                ThemeManager.ApplyBrushes(opaqueRes, isDark, reduceTransparency: true, isTinted: false);
-
-                // SolidColorBrush tokens across Clear, Tinted, and ReduceTransparency
-                string[] solidKeys =
-                [
-                    "LiquidShellBrush",
-                    "LiquidFloatingSidebarBrush",
-                    "LiquidCardBrush",
-                    "LiquidCardHoverBrush",
-                    "LiquidPillBrush",
-                    "LiquidPillActiveBrush"
-                ];
-
-                foreach (string key in solidKeys)
-                {
-                    var clearBrush = clearRes[key] as SolidColorBrush;
-                    var tintedBrush = tintedRes[key] as SolidColorBrush;
-                    var opaqueBrush = opaqueRes[key] as SolidColorBrush;
-
-                    Assert.NotNull(clearBrush, $"{key} must be a SolidColorBrush in {modeLabel} Clear");
-                    Assert.NotNull(tintedBrush, $"{key} must be a SolidColorBrush in {modeLabel} Tinted");
-                    Assert.NotNull(opaqueBrush, $"{key} must be a SolidColorBrush in {modeLabel} ReduceTransparency");
-
-                    Assert.IsTrue(clearBrush!.IsFrozen, $"{key} must be frozen in {modeLabel} Clear");
-                    Assert.IsTrue(tintedBrush!.IsFrozen, $"{key} must be frozen in {modeLabel} Tinted");
-                    Assert.IsTrue(opaqueBrush!.IsFrozen, $"{key} must be frozen in {modeLabel} ReduceTransparency");
-
-                    Assert.IsTrue(clearBrush.Color.A < 0xFF, $"{key} must be translucent in {modeLabel} Clear");
-                    Assert.IsTrue(tintedBrush.Color.A < 0xFF, $"{key} must be translucent in {modeLabel} Tinted");
-                    Assert.AreEqual(0xFF, opaqueBrush.Color.A, $"{key} must be opaque (A=255) when reduceTransparency is true in {modeLabel}");
-                }
-
-                // Clear must have lower alpha than Tinted for shell, card, and DWM Acrylic tint
-                var clearShell = (SolidColorBrush)clearRes["LiquidShellBrush"];
-                var tintedShell = (SolidColorBrush)tintedRes["LiquidShellBrush"];
-                Assert.IsTrue(clearShell.Color.A < tintedShell.Color.A,
-                    $"LiquidShellBrush alpha must be lower in Clear (0x{clearShell.Color.A:X2}) than Tinted (0x{tintedShell.Color.A:X2}) for {modeLabel}");
-
-                var clearCard = (SolidColorBrush)clearRes["LiquidCardBrush"];
-                var tintedCard = (SolidColorBrush)tintedRes["LiquidCardBrush"];
-                Assert.IsTrue(clearCard.Color.A < tintedCard.Color.A,
-                    $"LiquidCardBrush alpha must be lower in Clear (0x{clearCard.Color.A:X2}) than Tinted (0x{tintedCard.Color.A:X2}) for {modeLabel}");
-
-                uint clearTint = WindowBackdropHelper.GetLiquidGlassAcrylicTint(isDark, isTinted: false);
-                uint tintedTint = WindowBackdropHelper.GetLiquidGlassAcrylicTint(isDark, isTinted: true);
-                byte clearTintAlpha = (byte)(clearTint >> 24);
-                byte tintedTintAlpha = (byte)(tintedTint >> 24);
-                Assert.IsTrue(clearTintAlpha < tintedTintAlpha,
-                    $"DWM Acrylic tint alpha must be lower in Clear (0x{clearTintAlpha:X2}) than Tinted (0x{tintedTintAlpha:X2}) for {modeLabel}");
-
-                // LinearGradientBrush tokens across Clear, Tinted, and ReduceTransparency
-                string[] gradientKeys =
-                [
-                    "LiquidRimBrush",
-                    "LiquidCardRimBrush",
-                    "LiquidSheenBrush",
-                    "LiquidAccentGradientBrush"
-                ];
-
-                foreach (var (dictName, dict) in new[] { ("Clear", clearRes), ("Tinted", tintedRes), ("ReduceTransparency", opaqueRes) })
-                {
-                    foreach (string key in gradientKeys)
-                    {
-                        var grad = dict[key] as LinearGradientBrush;
-                        Assert.NotNull(grad, $"{key} must be a LinearGradientBrush in {modeLabel} {dictName}");
-                        Assert.IsTrue(grad!.IsFrozen, $"{key} must be frozen in {modeLabel} {dictName}");
-                        Assert.IsTrue(grad.GradientStops.Count >= 2, $"{key} must define at least 2 gradient stops in {modeLabel} {dictName}");
-                    }
-                }
-            }
-
-            // Backwards compatibility: GeneralSettings.LiquidGlassStyle defaults to "Clear" on fresh & legacy JSON
-            Assert.AreEqual("Clear", new GeneralSettings().LiquidGlassStyle, "Fresh GeneralSettings.LiquidGlassStyle must default to Clear");
-
-            string tempDir = Path.Combine(Path.GetTempPath(), "qas_v520_lg_json_" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(tempDir);
-            try
-            {
-                string legacyV51Json = """
-                {
-                  "SchemaVersion": 5,
-                  "General": {
-                    "Theme": "Dark",
-                    "Language": "en-US"
-                  }
-                }
-                """;
-                File.WriteAllText(Path.Combine(tempDir, "settings.json"), legacyV51Json);
-                var mgr = new SettingsManager(tempDir);
-                Assert.AreEqual("Clear", mgr.CurrentSettings.General.LiquidGlassStyle,
-                    "Legacy settings.json without LiquidGlassStyle must default to Clear");
-                Assert.AreEqual(0, Directory.GetFiles(tempDir, "settings.corrupt-*.json").Length,
-                    "Legacy settings.json must load cleanly without quarantine");
-            }
-            finally
-            {
-                try { Directory.Delete(tempDir, true); } catch { }
-            }
-        }
-
-        private void Test_V520_LiquidGlass_SettingsAndSurfaces_STA()
-        {
-            if (!string.Equals(Environment.GetEnvironmentVariable("QAS_V520_LIQUIDGLASS_STA_CHILD"), "1", StringComparison.Ordinal))
-            {
-                string exePath = Environment.ProcessPath
-                    ?? throw new InvalidOperationException("Unable to resolve test runner executable path.");
-
-                var psi = new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = exePath,
-                    Arguments = "--filter Test_V520_LiquidGlass_SettingsAndSurfaces_STA",
-                    WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                };
-                psi.Environment["QAS_V520_LIQUIDGLASS_STA_CHILD"] = "1";
-
-                using var proc = System.Diagnostics.Process.Start(psi)
-                    ?? throw new InvalidOperationException("Failed to start isolated Liquid Glass v5.2.0 STA child test process.");
-                string stdout = proc.StandardOutput.ReadToEnd();
-                string stderr = proc.StandardError.ReadToEnd();
-                if (!proc.WaitForExit(45000))
-                {
-                    try { proc.Kill(entireProcessTree: true); } catch { }
-                    throw new TimeoutException("Isolated Liquid Glass v5.2.0 STA child process timed out.");
-                }
-
-                Assert.AreEqual(0, proc.ExitCode, $"Isolated Liquid Glass v5.2.0 STA child test failed (exit {proc.ExitCode}):\n{stdout}\n{stderr}");
-                Assert.IsTrue(stdout.Contains("[PASS] Test_V520_LiquidGlass_SettingsAndSurfaces_STA", StringComparison.Ordinal),
-                    $"Child process did not report test pass:\n{stdout}\n{stderr}");
-                return;
-            }
-
-            Exception? staError = null;
-            string originalLang = Loc.Instance.Culture.Name;
-            string originalTheme = ThemeManager.CurrentTheme;
-            string originalStyle = ThemeManager.CurrentLiquidGlassStyle;
-
-            var t = new Thread(() =>
-            {
-                string tempDir = Path.Combine(Path.GetTempPath(), "qas_v520_sta_" + Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(tempDir);
-                try
-                {
-                    static void PumpDispatcher()
-                    {
-                        var frame = new System.Windows.Threading.DispatcherFrame();
-                        System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(
-                            System.Windows.Threading.DispatcherPriority.Background,
-                            new Action(() => frame.Continue = false));
-                        System.Windows.Threading.Dispatcher.PushFrame(frame);
-                    }
-
-                    void RunLiquidGlassChecks()
-                    {
-                        Loc.Instance.SetLanguage(Loc.English);
-
-                        foreach (string themeName in new[] { "Dark", "Light" })
-                        {
-                            foreach (string glassStyle in new[] { "Clear", "Tinted" })
-                            {
-                                ThemeManager.ApplyTheme(themeName);
-                                ThemeManager.ApplyLiquidGlassStyle(glassStyle);
-
-                                Assert.AreEqual(glassStyle, ThemeManager.CurrentLiquidGlassStyle,
-                                    $"CurrentLiquidGlassStyle must equal {glassStyle}");
-                                Assert.AreEqual(string.Equals(glassStyle, "Tinted", StringComparison.Ordinal),
-                                    ThemeManager.IsTintedLiquidGlass,
-                                    $"IsTintedLiquidGlass mismatch for {glassStyle}");
-
-                                var settingsMgr = new SettingsManager(tempDir);
-                                settingsMgr.CurrentSettings.General.Theme = themeName;
-                                settingsMgr.CurrentSettings.General.LiquidGlassStyle = glassStyle;
-                                settingsMgr.CurrentSettings.Osd.Enabled = true;
-
-                                var devSvc = new MockAudioDeviceService();
-                                devSvc.AddDevice(new AudioDeviceInfo("{spk}", "Speakers", "Speakers", EDataFlow.eRender, DeviceState.Active, true, true, 0.70f, false, false, null, "Speaker"));
-                                var sessions = new MockAudioSessionService();
-                                sessions.AddSession("spotify", 9001, "spotify.exe", volume: 0.75f);
-                                var routing = new MockAudioRoutingService();
-                                var license = new MockLicenseService(LicenseStatus.Free);
-                                var profMgr = new ProfileManager(settingsMgr, devSvc);
-                                using var ruleEng = new AutoSwitchRuleEngine(profMgr, settingsMgr);
-                                var vm = new SettingsViewModel(settingsMgr, devSvc, profMgr, ruleEng, new StubStartupService(), license);
-
-                                // 1. SettingsWindow (CmbLiquidGlassStyle, BtnTrafficClose, FloatingSidebar)
-                                SettingsWindow? settingsWin = null;
-                                try
-                                {
-                                    settingsWin = new SettingsWindow(vm, license)
-                                    {
-                                        ShowInTaskbar = false,
-                                        ShowActivated = false,
-                                        Left = -32000,
-                                        Top = -32000
-                                    };
-
-                                    var cmbGlass = settingsWin.FindName("CmbLiquidGlassStyle") as ComboBox;
-                                    var btnClose = settingsWin.FindName("BtnTrafficClose") as Button;
-                                    var floatingSidebar = settingsWin.FindName("FloatingSidebar") as Border;
-                                    var sheenOverlay = settingsWin.FindName("LiquidSheenOverlay") as Border;
-
-                                    Assert.NotNull(cmbGlass, $"CmbLiquidGlassStyle must exist in {themeName}/{glassStyle}");
-                                    Assert.NotNull(btnClose, $"BtnTrafficClose must exist in {themeName}/{glassStyle}");
-                                    Assert.NotNull(floatingSidebar, $"FloatingSidebar must exist in {themeName}/{glassStyle}");
-                                    Assert.NotNull(sheenOverlay, $"LiquidSheenOverlay must exist in {themeName}/{glassStyle}");
-                                    Assert.IsFalse(sheenOverlay!.IsHitTestVisible, "LiquidSheenOverlay must be non-hit-testable");
-
-                                    settingsWin.Show();
-                                    PumpDispatcher();
-                                    settingsWin.ForceClose();
-                                    PumpDispatcher();
-                                    settingsWin = null;
-                                }
-                                finally
-                                {
-                                    try { settingsWin?.ForceClose(); } catch { }
-                                }
-
-                                // 2. FlyoutWindow
-                                FlyoutWindow? flyout = null;
-                                try
-                                {
-                                    flyout = new FlyoutWindow(devSvc, sessions, routing, license, settingsMgr.CurrentSettings)
-                                    {
-                                        ShowInTaskbar = false,
-                                        ShowActivated = false,
-                                        Left = -32000,
-                                        Top = -32000
-                                    };
-                                    flyout.Show();
-                                    PumpDispatcher();
-                                    flyout.Close();
-                                    PumpDispatcher();
-                                    flyout = null;
-                                }
-                                finally
-                                {
-                                    try { flyout?.Close(); } catch { }
-                                }
-
-                                // 3. OsdOverlayWindow
-                                OsdOverlayWindow? osd = null;
-                                try
-                                {
-                                    osd = new OsdOverlayWindow(settingsMgr.CurrentSettings);
-                                    osd.ShowDeviceSwitch("Speakers", isPlayback: true);
-                                    PumpDispatcher();
-                                    osd.Close();
-                                    PumpDispatcher();
-                                    osd = null;
-                                }
-                                finally
-                                {
-                                    try { osd?.Close(); } catch { }
-                                }
-
-                                // 4. FloatingLyricsPillWindow
-                                var nowPlaying = new MockNowPlayingService();
-                                nowPlaying.Set(new NowPlayingInfo("Midnight City", "M83", "Spotify", true, true, true));
-                                using var pill = new FloatingLyricsPillWindow(settingsMgr.CurrentSettings, nowPlaying, lyricsService: null, peakValueProvider: () => 0.35f)
-                                {
-                                    Left = -32000,
-                                    Top = -32000
-                                };
-                                pill.SetEnabled(true);
-                                PumpDispatcher();
-                                pill.Close();
-                                PumpDispatcher();
-                            }
-                        }
-                    }
-
-                    if (Application.Current == null)
-                    {
-                        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                        app.Resources.MergedDictionaries.Add(new ResourceDictionary
-                        {
-                            Source = new Uri("pack://application:,,,/QuickAudioSwitcher;component/Themes/AppResources.xaml", UriKind.Absolute)
-                        });
-                        app.Startup += (_, _) =>
-                        {
-                            try
-                            {
-                                RunLiquidGlassChecks();
-                            }
-                            catch (Exception ex)
-                            {
-                                staError = ex;
-                            }
-                            finally
-                            {
-                                ThemeManager.ApplyLiquidGlassStyle(originalStyle);
-                                ThemeManager.ApplyTheme(originalTheme);
-                                Loc.Instance.SetLanguage(originalLang);
-                                app.Shutdown();
-                            }
-                        };
-                        app.Run();
-                    }
-                    else
-                    {
-                        RunLiquidGlassChecks();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    staError = ex;
-                }
-                finally
-                {
-                    ThemeManager.ApplyLiquidGlassStyle(originalStyle);
-                    ThemeManager.ApplyTheme(originalTheme);
-                    Loc.Instance.SetLanguage(originalLang);
-                    try { Directory.Delete(tempDir, true); } catch { }
-                    System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
-                }
-            });
-            t.SetApartmentState(ApartmentState.STA);
-            t.Start();
-            t.Join();
-
-            if (staError != null) throw new Exception("Liquid Glass v5.2.0 STA test failed: " + staError.ToString(), staError);
-        }
 
         private void Test_V522_BluetoothCompanion_PerHeadphoneMicAndVolumeMemory_AndKindClassification()
         {
@@ -2500,7 +1741,7 @@ namespace QuickAudioSwitcher.Tests.Suites
                                 ShowActivated = false
                             };
                             PumpDispatcher();
-                            Assert.NotNull(settingsWin.FindName("HotkeyFocusActiveApp"), "SettingsWindow must contain HotkeyFocusActiveApp row");
+                            Assert.AreEqual(960.0, settingsWin.Width, "SettingsWindow Main Hub must be 960px wide");
                         }
                         finally
                         {
@@ -2823,86 +2064,10 @@ namespace QuickAudioSwitcher.Tests.Suites
             Assert.IsTrue(!events.Last().IsKeyHeld && events.Last().IsMicMuted);
         }
 
-        private void Test_V540_SoundboardService_PlayPad_StopAll_AndApplySceneAtomic()
-        {
-            string tempDir = Path.Combine(Path.GetTempPath(), "qas_v540_sb_" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(tempDir);
-            try
-            {
-                var mgr = new SettingsManager(tempDir);
-                mgr.CurrentSettings.SoundboardMasterVolume = 0.5;
-                mgr.CurrentSettings.SoundboardPads =
-                [
-                    new SoundboardPadItem { Id = "pad_1", Name = "Airhorn", FilePath = @"C:\clips\airhorn.wav", Volume = 0.8 }
-                ];
-                mgr.CurrentSettings.AudioScenes =
-                [
-                    new AudioSceneItem
-                    {
-                        Id = "scene_test",
-                        Name = "Test Focus",
-                        OutputDeviceId = "{hp}",
-                        InputDeviceId = "{mic2}",
-                        SoundscapeComboId = "off",
-                        MicLockEnabled = true
-                    }
-                ];
-
-                var devices = new MockAudioDeviceService();
-                devices.AddDevice(new AudioDeviceInfo("{spk}", "Speakers", "Speakers", EDataFlow.eRender, DeviceState.Active, true, true, 0.7f, false, false, null, "Speaker"));
-                devices.AddDevice(new AudioDeviceInfo("{hp}", "Headphones", "Headphones", EDataFlow.eRender, DeviceState.Active, false, false, 0.7f, false, false, null, "Headphones"));
-                devices.AddDevice(new AudioDeviceInfo("{mic1}", "Mic 1", "Mic 1", EDataFlow.eCapture, DeviceState.Active, true, true, 0.8f, false, false, null, "Microphone"));
-                devices.AddDevice(new AudioDeviceInfo("{mic2}", "Mic 2", "Mic 2", EDataFlow.eCapture, DeviceState.Active, false, false, 0.8f, false, false, null, "Microphone"));
-
-                using var soundscape = new AmbientSoundscapeService(settingsManager: null, enableAudioOutput: false);
-                soundscape.SetEnabled(true);
-
-                string? playedPath = null;
-                float playedVol = 0f;
-                int stopCount = 0;
-                string? padPlayedEvent = null;
-                string? sceneAppliedEvent = null;
-
-                var pro = new MockLicenseService(LicenseStatus.ProLifetime);
-                using var sb = new SoundboardService(
-                    mgr, devices, null, soundscape, pro,
-                    playClipHandler: (path, vol) => { playedPath = path; playedVol = vol; },
-                    stopAllHandler: () => stopCount++);
-
-                sb.PadPlayed += (_, id) => padPlayedEvent = id;
-                sb.SceneApplied += (_, id) => sceneAppliedEvent = id;
-
-                Assert.IsTrue(sb.PlayPad("pad_1"));
-                Assert.AreEqual(@"C:\clips\airhorn.wav", playedPath);
-                Assert.AreApproximatelyEqual(0.4f, playedVol, 0.01f, "Effective volume = master(0.5) * pad(0.8)");
-                Assert.AreEqual("pad_1", padPlayedEvent);
-
-                sb.StopAll();
-                Assert.AreEqual(1, stopCount);
-
-                Assert.IsTrue(sb.ApplyScene("scene_test"));
-                Assert.AreEqual("scene_test", sceneAppliedEvent);
-                Assert.AreEqual("{hp}", devices.GetDefaultDevice(EDataFlow.eRender, ERole.eMultimedia)?.Id);
-                Assert.AreEqual("{mic2}", devices.GetDefaultDevice(EDataFlow.eCapture, ERole.eConsole)?.Id);
-                Assert.IsFalse(soundscape.IsEnabled, "Scene combo 'off' must stop soundscape");
-                Assert.IsTrue(mgr.CurrentSettings.Devices.MicLockEnabled, "Scene must apply MicLockEnabled");
-
-                // Free user must be blocked from Pro Soundboard & Audio Scenes
-                var free = new MockLicenseService(LicenseStatus.Free);
-                using var sbFree = new SoundboardService(mgr, devices, null, soundscape, free, (_, _) => { }, () => { });
-                Assert.IsFalse(sbFree.PlayPad("pad_1"));
-                Assert.IsFalse(sbFree.ApplyScene("scene_test"));
-            }
-            finally
-            {
-                try { Directory.Delete(tempDir, true); } catch { }
-            }
-        }
-
         private void Test_V540_StoreLicenseService_VersionedTrials_ImmunityToLegacyCutoff_AndProFeatureGating()
         {
             Assert.IsFalse(StoreLicenseService.DefaultOpenBetaAllFree);
-            Assert.AreEqual(7, FreeProProgram.NewInstallTrialDays);
+            Assert.AreEqual(3, FreeProProgram.NewInstallTrialDays);
             Assert.AreEqual(14, FreeProProgram.ReturningBetaTrialDays);
 
             // ProFeatureGating Free vs Pro matrix
@@ -2982,8 +2147,6 @@ namespace QuickAudioSwitcher.Tests.Suites
             var t = new Thread(() =>
             {
                 FlyoutWindow? flyout = null;
-                MiniNowPlayingPillWindow? miniPill = null;
-                EdgeVisualizerWindow? edgeVis = null;
                 try
                 {
                     void RunChecks()
@@ -2999,25 +2162,7 @@ namespace QuickAudioSwitcher.Tests.Suites
                         flyout.ViewModel.ActiveTabIndex = 2; // Focus tab
                         Assert.AreEqual(2, flyout.ViewModel.ActiveTabIndex, "FlyoutViewModel must support 4-tab Focus view (index 2)");
 
-                        miniPill = new MiniNowPlayingPillWindow(settings, nowPlaying);
-                        miniPill.SetEnabled(true);
-                        Assert.IsTrue(miniPill.IsPillEnabled);
-                        miniPill.SetGameModeSuspended(true);
-                        Assert.IsTrue(miniPill.IsGameModeSuspended);
-                        miniPill.SetPresentationPrivacyActive(true);
-                        Assert.IsTrue(miniPill.IsPresentationPrivacyActive);
 
-                        edgeVis = new EdgeVisualizerWindow(settings, () => 0.4f);
-                        edgeVis.SetEnabled(true);
-                        Assert.IsTrue(edgeVis.IsVisualizerEnabled);
-                        edgeVis.SetPosition("Top");
-                        Assert.AreEqual("Top", edgeVis.EdgePosition);
-                        edgeVis.SetGameModeSuspended(true);
-                        Assert.IsTrue(edgeVis.IsGameModeSuspended);
-                        Assert.IsFalse(edgeVis.IsTimerRunning, "EdgeVisualizer timer must stop during Game Mode suspend");
-                        edgeVis.SetPresentationPrivacyActive(true);
-                        Assert.IsTrue(edgeVis.IsPresentationPrivacyActive);
-                        Assert.IsFalse(edgeVis.IsTimerRunning, "EdgeVisualizer timer must stop during Presentation Privacy");
                     }
 
                     if (Application.Current == null)
@@ -3029,8 +2174,6 @@ namespace QuickAudioSwitcher.Tests.Suites
                             catch (Exception ex) { staError = ex; }
                             finally
                             {
-                                try { edgeVis?.Dispose(); } catch { }
-                                try { miniPill?.Dispose(); } catch { }
                                 try { flyout?.Close(); } catch { }
                                 app.Shutdown();
                             }
@@ -3048,8 +2191,6 @@ namespace QuickAudioSwitcher.Tests.Suites
                 }
                 finally
                 {
-                    try { edgeVis?.Dispose(); } catch { }
-                    try { miniPill?.Dispose(); } catch { }
                     try { flyout?.Close(); } catch { }
                 }
             });

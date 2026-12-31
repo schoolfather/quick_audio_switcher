@@ -559,6 +559,7 @@ namespace QuickAudioSwitcher.Views
             if (_disposed) return;
             _disposed = true;
             CleanupResources();
+            GC.SuppressFinalize(this);
         }
     }
 }

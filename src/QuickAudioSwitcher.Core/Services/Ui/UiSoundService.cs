@@ -126,7 +126,7 @@ namespace QuickAudioSwitcher.Core.Services.Ui
                 bool isPcm16 = !isFloat && wf.wBitsPerSample == 16;
                 if (!isFloat && !isPcm16) throw new NotSupportedException("Unsupported mix format");
 
-                evt = CreateEvent(IntPtr.Zero, false, false, null);
+                evt = Win32Native.CreateEvent(IntPtr.Zero, false, false, null);
                 Guid session = Guid.Empty;
                 // Event-driven shared mode with the engine's default period (~10 ms).
                 int hr = client.Initialize(0, 0x00040000, 0, 0, formatPtr, ref session);
@@ -158,7 +158,7 @@ namespace QuickAudioSwitcher.Core.Services.Ui
                         lastActiveMs = Environment.TickCount64;
                     }
 
-                    if (WaitForSingleObject(evt, 100) != 0)
+                    if (Win32Native.WaitForSingleObject(evt, 100) != 0)
                     {
                         // Timed out: no buffer request in 100 ms. Treat a stalled stream as a failure unless we are just idle.
                         if (Environment.TickCount64 - lastActiveMs > IdleCloseMs && mixer.ActiveVoices == 0) break;
@@ -205,7 +205,7 @@ namespace QuickAudioSwitcher.Core.Services.Ui
                 _streamOpen = false;
                 try { if (started) client?.Stop(); } catch { }
                 if (formatPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(formatPtr);
-                if (evt != IntPtr.Zero) CloseHandle(evt);
+                if (evt != IntPtr.Zero) Win32Native.CloseHandle(evt);
                 if (render != null) try { Marshal.ReleaseComObject(render); } catch { }
                 if (client != null) try { Marshal.ReleaseComObject(client); } catch { }
             }
@@ -240,13 +240,6 @@ namespace QuickAudioSwitcher.Core.Services.Ui
             public ushort wBitsPerSample;
             public ushort cbSize;
         }
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern IntPtr CreateEvent(IntPtr attrs, bool manualReset, bool initialState, string? name);
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool CloseHandle(IntPtr handle);
 
         [ComImport]
         [Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2")]

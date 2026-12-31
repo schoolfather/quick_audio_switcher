@@ -9,12 +9,10 @@ namespace QuickAudioSwitcher.Core.Services;
 public sealed class KeyboardHookService : IKeyboardHookService
 {
     private readonly object _syncLock = new();
-    private Thread? _hookThread;
-    private uint _hookThreadId;
+    private readonly Win32MessageLoopThread _messageLoop = new();
     private nint _hookHandle = nint.Zero;
     private Win32Native.HookProc? _hookDelegate;
     private GCHandle _gcHandle;
-    private TaskCompletionSource<bool>? _initTcs;
     private int _isTargetKeyDown; // 0 = Released, 1 = Pressed
     private bool _disposed;
 
@@ -33,21 +31,10 @@ public sealed class KeyboardHookService : IKeyboardHookService
             if (_disposed)
                 throw new ObjectDisposedException(nameof(KeyboardHookService));
 
-            if (_hookThread != null && _hookThread.IsAlive)
+            if (_messageLoop.IsRunning)
                 return true;
 
-            _initTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-            _hookThread = new Thread(HookThreadProc)
-            {
-                Name = "QAS_KeyboardHookThread",
-                IsBackground = true
-            };
-            _hookThread.SetApartmentState(ApartmentState.STA);
-            _hookThread.Start();
-
-            bool ready = _initTcs.Task.Wait(TimeSpan.FromMilliseconds(500));
-            return ready && _initTcs.Task.Result;
+            return _messageLoop.Start("QAS_KeyboardHookThread", InstallHookOnLoopThread, CleanupHookOnLoopThread, initTimeoutMs: 500);
         }
     }
 
@@ -55,61 +42,32 @@ public sealed class KeyboardHookService : IKeyboardHookService
     {
         lock (_syncLock)
         {
-            if (_hookThreadId != 0)
-            {
-                Win32Native.PostThreadMessage(_hookThreadId, Win32Native.WM_QUIT, 0, 0);
-                if (_hookThread != null && _hookThread.IsAlive)
-                {
-                    _hookThread.Join(TimeSpan.FromMilliseconds(200));
-                }
-                _hookThread = null;
-                _hookThreadId = 0;
-            }
+            _messageLoop.Stop(joinTimeoutMs: 200);
             Interlocked.Exchange(ref _isTargetKeyDown, 0);
         }
     }
 
-    private void HookThreadProc()
+    private bool InstallHookOnLoopThread()
     {
-        try
+        _hookDelegate = HookCallback;
+        _gcHandle = GCHandle.Alloc(_hookDelegate, GCHandleType.Normal);
+
+        nint hMod = Win32Native.GetModuleHandle(null);
+        _hookHandle = Win32Native.SetWindowsHookEx(Win32Native.WH_KEYBOARD_LL, _hookDelegate, hMod, 0);
+        return _hookHandle != nint.Zero;
+    }
+
+    private void CleanupHookOnLoopThread()
+    {
+        if (_hookHandle != nint.Zero)
         {
-            _hookDelegate = HookCallback;
-            _gcHandle = GCHandle.Alloc(_hookDelegate, GCHandleType.Normal);
-
-            nint hMod = Win32Native.GetModuleHandle(null);
-            _hookHandle = Win32Native.SetWindowsHookEx(Win32Native.WH_KEYBOARD_LL, _hookDelegate, hMod, 0);
-
-            if (_hookHandle == nint.Zero)
-            {
-                _initTcs?.TrySetResult(false);
-                return;
-            }
-
-            _hookThreadId = Win32Native.GetCurrentThreadId();
-            _initTcs?.TrySetResult(true);
-
-            while (Win32Native.GetMessage(out var msg, nint.Zero, 0, 0) > 0)
-            {
-                Win32Native.TranslateMessage(ref msg);
-                Win32Native.DispatchMessage(ref msg);
-            }
+            Win32Native.UnhookWindowsHookEx(_hookHandle);
+            _hookHandle = nint.Zero;
         }
-        catch (Exception ex)
-        {
-            _initTcs?.TrySetException(ex);
-        }
-        finally
-        {
-            if (_hookHandle != nint.Zero)
-            {
-                Win32Native.UnhookWindowsHookEx(_hookHandle);
-                _hookHandle = nint.Zero;
-            }
 
-            if (_gcHandle.IsAllocated)
-            {
-                _gcHandle.Free();
-            }
+        if (_gcHandle.IsAllocated)
+        {
+            _gcHandle.Free();
         }
     }
 

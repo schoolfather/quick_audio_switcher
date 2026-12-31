@@ -363,8 +363,8 @@ namespace QuickAudioSwitcher.Tests.Suites
                 ProFeature.ChatMix,
                 ProFeature.PreferredDevicePriority,
                 ProFeature.SoundscapeStudio,
-                ProFeature.AudioScenesAndSoundboard,
-                ProFeature.DeskVisuals,
+                ProFeature.RustEqAndAiMic,
+                ProFeature.CloudSyncAndThemes,
                 ProFeature.AudioStudio,
                 ProFeature.SoundLabCompressor
             ];

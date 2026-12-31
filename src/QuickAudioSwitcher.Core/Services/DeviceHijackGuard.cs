@@ -395,6 +395,7 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 _settingsManager.SettingsChanged -= _settingsChangedHandler;
             }
+            GC.SuppressFinalize(this);
         }
     }
 }

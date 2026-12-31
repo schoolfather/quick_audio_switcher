@@ -22,22 +22,22 @@ using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
 namespace QuickAudioSwitcher.Views
 {
     /// <summary>
-    /// Crisp 4-step first-run onboarding for SoundBar:
-    /// (1) Welcome + instant Language &amp; Liquid Glass selector,
-    /// (2) Choose favorite Output &amp; Input devices,
-    /// (3) Set/confirm global favorite-cycle hotkey (default Ctrl+Alt+Q) with conflict detection,
-    /// (4) Preview the Control Center Flyout + macOS Pill OSD &amp; launch Interactive Flyout Tour.
+    /// Crisp 2-step Dark Cyan first-run onboarding for SoundBar v6.1:
+    /// (1) Instant Language picker + prominent Start-with-Windows toggle,
+    /// (2) Pick favorite Output &amp; Input devices.
     /// Completing or closing it marks onboarding as done.
     /// </summary>
     public partial class OnboardingWindow : Window
     {
-        private const int TotalSteps = 4;
+        private const int TotalSteps = 2;
 
         private readonly SettingsManager _settingsManager;
+        private readonly IStartupService? _startupService;
         private readonly IAudioDeviceService? _deviceService;
         private readonly OnboardingViewModel _vm;
         private int _step = 1;
         private bool _startTourOnClose;
+        private bool _suppressStartupEvents;
 
         public event Action? DemoFlyoutOsdRequested;
         public event Action? HotkeyChanged;
@@ -50,6 +50,7 @@ namespace QuickAudioSwitcher.Views
             IAudioDeviceService? deviceService = null)
         {
             _settingsManager = settingsManager ?? throw new ArgumentNullException(nameof(settingsManager));
+            _startupService = startupService;
             _deviceService = deviceService;
 
             QuickAudioSwitcher.Themes.ThemeResources.EnsureLoaded(this);
@@ -92,9 +93,15 @@ namespace QuickAudioSwitcher.Views
             RadLangDe.IsChecked = isDe;
             RadLangPtBr.IsChecked = isPt;
 
-            bool isTinted = string.Equals(general.LiquidGlassStyle, "Tinted", StringComparison.OrdinalIgnoreCase);
-            RadGlassTinted.IsChecked = isTinted;
-            RadGlassClear.IsChecked = !isTinted;
+            _suppressStartupEvents = true;
+            try
+            {
+                ChkStartWithWindows.IsChecked = general.StartWithWindows;
+            }
+            finally
+            {
+                _suppressStartupEvents = false;
+            }
         }
 
         private void OnLanguageSelected(object sender, RoutedEventArgs e)
@@ -111,40 +118,36 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
-        private void OnLiquidGlassSelected(object sender, RoutedEventArgs e)
+        private async void OnStartWithWindowsToggled(object sender, RoutedEventArgs e)
         {
-            if (sender is not FrameworkElement fe || fe.Tag is not string style) return;
+            if (_suppressStartupEvents) return;
+            bool enable = ChkStartWithWindows.IsChecked == true;
             var settings = _settingsManager.CurrentSettings;
-            if (!string.Equals(settings.General.LiquidGlassStyle, style, StringComparison.OrdinalIgnoreCase))
-            {
-                settings.General.LiquidGlassStyle = style;
-                ThemeManager.ApplyLiquidGlassStyle(style);
-                ApplyBackdrop();
-                _ = _settingsManager.SaveSettingsAsync(settings);
-            }
-        }
+            settings.General.StartWithWindows = enable;
+            _ = _settingsManager.SaveSettingsAsync(settings);
 
-        private void OnThemeChanged(object? sender, bool isDark)
-        {
-            Dispatcher.BeginInvoke(() =>
+            if (_startupService == null) return;
+            try
             {
-                ApplyBackdrop();
-                UpdateStepDots();
-            });
+                if (enable)
+                {
+                    await _startupService.RequestEnableAsync().ConfigureAwait(false);
+                }
+                else
+                {
+                    await _startupService.DisableAsync().ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogSwallowed(ex);
+            }
         }
 
         private void ApplyBackdrop()
         {
             if (!IsLoaded) return;
-
-            bool enableBlur = !WindowBackdropHelper.ShouldReduceTransparency(_settingsManager.CurrentSettings.General);
-            WindowBackdropHelper.ApplyGlassBackdrop(
-                this,
-                enableBlur,
-                cornerRadiusDip: 20.0,
-                abgrTintColor: WindowBackdropHelper.GetLiquidGlassAcrylicTint(
-                    ThemeManager.IsDarkTheme,
-                    ThemeManager.IsTintedLiquidGlass));
+            WindowBackdropHelper.ApplyStandardRoundedCorners(this);
         }
 
         private async void OnWindowLoaded(object sender, RoutedEventArgs e)
@@ -152,6 +155,21 @@ namespace QuickAudioSwitcher.Views
             ApplyBackdrop();
             try
             {
+                if (_startupService != null)
+                {
+                    bool enabled = StoreLicenseService.IsRunningPackaged()
+                        ? (await _startupService.GetStateAsync()) is StartupActivationState.Enabled or StartupActivationState.EnabledByPolicy
+                        : _startupService.IsStartWithWindowsEnabled();
+                    _suppressStartupEvents = true;
+                    try
+                    {
+                        ChkStartWithWindows.IsChecked = enabled;
+                    }
+                    finally
+                    {
+                        _suppressStartupEvents = false;
+                    }
+                }
                 await LoadAudioDevicesAsync();
             }
             catch (Exception ex)
@@ -212,7 +230,7 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
-        /// <summary>Jump straight to a step (1..4) with directional horizontal slide.</summary>
+        /// <summary>Jump straight to a step (1..2) with directional horizontal slide.</summary>
         public void ShowStep(int step)
         {
             int previousStep = _step;
@@ -221,12 +239,10 @@ namespace QuickAudioSwitcher.Views
 
             Step1.Visibility = _step == 1 ? Visibility.Visible : Visibility.Collapsed;
             Step2.Visibility = _step == 2 ? Visibility.Visible : Visibility.Collapsed;
-            Step3.Visibility = _step == 3 ? Visibility.Visible : Visibility.Collapsed;
-            Step4.Visibility = _step == 4 ? Visibility.Visible : Visibility.Collapsed;
 
             BtnBack.Visibility = _step == 1 ? Visibility.Hidden : Visibility.Visible;
             BtnSkipTour.Visibility = _step == TotalSteps ? Visibility.Visible : Visibility.Collapsed;
-            Loc.Bind(BtnNext, ContentProperty, _step == TotalSteps ? "Onboarding_StartTour" : "Onboarding_Next");
+            Loc.Bind(BtnNext, ContentProperty, _step == TotalSteps ? "Onboarding_Finish" : "Onboarding_Next");
             TxtStepCounter.Text = Loc.Format("Onboarding_StepIndicatorFormat", _step, TotalSteps);
 
             UpdateStepDots();
@@ -250,18 +266,25 @@ namespace QuickAudioSwitcher.Views
             }
         }
 
+        private void OnThemeChanged(object? sender, bool isDark)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                ApplyBackdrop();
+                UpdateStepDots();
+            });
+        }
+
         private void UpdateStepDots()
         {
-            var on = (TryFindResource("LiquidAccentGradientBrush") as Brush)
-                ?? (TryFindResource("MacAccentBrush") as Brush)
-                ?? new SolidColorBrush(Color.FromRgb(0x0A, 0x84, 0xFF));
-            var off = (TryFindResource("LiquidPillBrush") as Brush)
-                ?? (TryFindResource("MacPillTrackBrush") as Brush)
-                ?? new SolidColorBrush(Color.FromArgb(64, 128, 128, 128));
-            foreach (var (dot, index) in new[] { (Dot1, 1), (Dot2, 2), (Dot3, 3), (Dot4, 4) })
+            var on = (TryFindResource("SbAccentBrush") as Brush)
+                ?? new SolidColorBrush(Color.FromRgb(0x22, 0xD3, 0xEE));
+            var off = (TryFindResource("SbCardBorderBrush") as Brush)
+                ?? new SolidColorBrush(Color.FromRgb(0x21, 0x29, 0x36));
+            foreach (var (dot, index) in new[] { (Dot1, 1), (Dot2, 2) })
             {
                 dot.Background = index == _step ? on : off;
-                double targetW = index == _step ? 18 : 8;
+                double targetW = index == _step ? 18 : 7;
                 if (IsLoaded)
                 {
                     UiMotionHelper.AnimateWidth(dot, targetW, durationMs: 200, useSpring: true, general: _settingsManager.CurrentSettings.General);

@@ -5,6 +5,7 @@ using System.Windows;
 using QuickAudioSwitcher.Core;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Views;
 using Windows.Services.Store;
 
 namespace QuickAudioSwitcher.Services
@@ -131,9 +132,20 @@ namespace QuickAudioSwitcher.Services
                 bool succeeded = false;
                 if (StoreLicenseService.IsRunningPackaged())
                 {
-                    IntPtr owner = StoreWindowInterop.ResolveOwnerWindow();
+                    Window? ownerWindow = StoreWindowInterop.ResolveOwnerWpfWindow();
+                    IntPtr owner = ownerWindow != null ? StoreWindowInterop.GetHandle(ownerWindow) : IntPtr.Zero;
+                    if (owner == IntPtr.Zero)
+                    {
+                        DiagnosticLogger.Instance.LogInfo("[StoreReviewService] No interactive owner window visible; deferring Store rating dialog.");
+                        return;
+                    }
+
                     var context = StoreWindowInterop.CreateContextForUi(owner);
-                    StoreRateAndReviewResult result = await context.RequestRateAndReviewAppAsync();
+                    StoreRateAndReviewResult result;
+                    using ((ownerWindow as FlyoutWindow)?.SuppressAutoHideDuringModal())
+                    {
+                        result = await context.RequestRateAndReviewAppAsync();
+                    }
                     DiagnosticLogger.Instance.LogInfo($"[StoreReviewService] RequestReviewNowAsync result: {result.Status}");
                     succeeded = result.Status is StoreRateAndReviewStatus.Succeeded or StoreRateAndReviewStatus.CanceledByUser;
                 }
@@ -167,15 +179,20 @@ namespace QuickAudioSwitcher.Services
         {
             try
             {
-                // Only prompt while one of our windows is in front, never on top of a game or a meeting.
-                IntPtr owner = StoreWindowInterop.ResolveOwnerWindow();
+                // Only prompt while one of our interactive windows is in front, never on top of a game or a meeting.
+                Window? ownerWindow = StoreWindowInterop.ResolveOwnerWpfWindow();
+                IntPtr owner = ownerWindow != null ? StoreWindowInterop.GetHandle(ownerWindow) : IntPtr.Zero;
                 if (owner == IntPtr.Zero)
                 {
                     return; // try again on a later action
                 }
 
                 var context = StoreWindowInterop.CreateContextForUi(owner);
-                StoreRateAndReviewResult result = await context.RequestRateAndReviewAppAsync();
+                StoreRateAndReviewResult result;
+                using ((ownerWindow as FlyoutWindow)?.SuppressAutoHideDuringModal())
+                {
+                    result = await context.RequestRateAndReviewAppAsync();
+                }
                 DiagnosticLogger.Instance.LogInfo($"[StoreReviewService] Rate & review result: {result.Status}");
 
                 if (result.Status is StoreRateAndReviewStatus.Succeeded or StoreRateAndReviewStatus.CanceledByUser)

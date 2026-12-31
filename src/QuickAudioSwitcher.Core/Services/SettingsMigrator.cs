@@ -148,40 +148,20 @@ namespace QuickAudioSwitcher.Core.Services
             settings.MeetingMode.CustomCallApps ??= [];
             settings.MeetingMode.IgnoredProcesses ??= MeetingModeSettings.CreateDefaultIgnoredProcesses();
 
-            if (settings.AudioScenes == null || settings.AudioScenes.Count == 0)
-            {
-                settings.AudioScenes = AppSettings.CreateDefaultAudioScenes();
-            }
-            else
-            {
-                foreach (var scene in settings.AudioScenes)
-                {
-                    if (scene == null) continue;
-                    scene.Id ??= "";
-                    scene.Name ??= "";
-                    scene.Icon ??= "Speaker";
-                    scene.SoundMode ??= "Off";
-                }
-            }
+            settings.Dsp ??= new DspSettings();
+            settings.Dsp.CustomPresets ??= [];
+            if (settings.Dsp.CustomBandsDb is not { Length: 10 })
+                settings.Dsp.CustomBandsDb = new float[10];
+            if (string.IsNullOrWhiteSpace(settings.Dsp.ActivePresetId))
+                settings.Dsp.ActivePresetId = "Flat";
 
-            if (settings.SoundboardPads == null || settings.SoundboardPads.Count == 0)
-            {
-                settings.SoundboardPads = AppSettings.CreateDefaultSoundboardPads();
-            }
-            else
-            {
-                foreach (var pad in settings.SoundboardPads)
-                {
-                    if (pad == null) continue;
-                    pad.Id ??= "";
-                    pad.Name ??= "";
-                    pad.FilePath ??= "";
-                }
-            }
+            settings.CloudSync ??= new CloudSyncSettings();
+            settings.CustomTheme ??= new CustomThemeSettings();
+            if (string.IsNullOrWhiteSpace(settings.CustomTheme.AccentHex))
+                settings.CustomTheme.AccentHex = "#22D3EE";
 
-            settings.DeskVisuals ??= new DeskVisualsSettings();
-            if (string.IsNullOrWhiteSpace(settings.DeskVisuals.EdgeVisualizerPosition))
-                settings.DeskVisuals.EdgeVisualizerPosition = "Bottom";
+            settings.Hotkeys.PerDeviceHotkeys ??= new(StringComparer.OrdinalIgnoreCase);
+            settings.Hotkeys.GamepadShortcuts ??= new GamepadShortcutsSettings();
         }
 
         /// <returns>true if anything changed and the settings should be saved.</returns>
@@ -398,6 +378,8 @@ namespace QuickAudioSwitcher.Core.Services
             settings.General.PresentationPrivacyMode = "Off";
         }
 
+        private static readonly JsonSerializerOptions IndentedJsonOptions = new() { WriteIndented = true };
+
         /// <summary>Exports settings JSON with secrets (LocalApiToken) and license metadata stripped (PDF 2 p.9).</summary>
         public static string ExportSanitizedJson(AppSettings settings)
         {
@@ -405,7 +387,7 @@ namespace QuickAudioSwitcher.Core.Services
             var clone = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
             clone.LocalApiToken = "";
             clone.License = new LicenseSettings();
-            return JsonSerializer.Serialize(clone, new JsonSerializerOptions { WriteIndented = true });
+            return JsonSerializer.Serialize(clone, IndentedJsonOptions);
         }
 
         /// <summary>Summarizes what will change and which device IDs are missing on this PC before committing an import.</summary>

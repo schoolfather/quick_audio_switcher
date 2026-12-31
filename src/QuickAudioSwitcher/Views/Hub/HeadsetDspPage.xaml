@@ -1,0 +1,231 @@
+<UserControl x:Class="QuickAudioSwitcher.Views.Hub.HeadsetDspPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:QuickAudioSwitcher.Localization">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,4,8">
+            <Grid Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock Text="{loc:Tr Hub_NavHeadset}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}"/>
+                    <TextBlock Text="{Binding BridgeStatusText}" FontSize="12" Foreground="{DynamicResource SbAccentBrush}" Margin="0,2,0,0"/>
+                </StackPanel>
+                <CheckBox Content="EQ" IsChecked="{Binding EqEnabled}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource SbTextPrimaryBrush}"/>
+            </Grid>
+
+            <!-- Rust 10-Band EQ & Macro Controls -->
+            <Border Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <TextBlock Text="{loc:Tr Hub_DspEqTitle}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="{loc:Tr Hub_EqPresetFlat}" Command="{Binding ApplyEqPresetCommand}" CommandParameter="Flat" Background="{DynamicResource SbInsetBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="8,3" FontSize="11" Margin="0,0,4,0" Cursor="Hand"/>
+                            <Button Content="{loc:Tr Hub_EqPresetFootsteps}" Command="{Binding ApplyEqPresetCommand}" CommandParameter="FpsFootsteps" Background="{DynamicResource SbAccentSubtleBrush}" Foreground="{DynamicResource SbAccentBrush}" BorderBrush="{DynamicResource SbAccentBorderBrush}" BorderThickness="1" Padding="8,3" FontSize="11" Margin="0,0,4,0" Cursor="Hand"/>
+                            <Button Content="{loc:Tr Hub_EqPresetMusic}" Command="{Binding ApplyEqPresetCommand}" CommandParameter="MusicHiFi" Background="{DynamicResource SbInsetBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="8,3" FontSize="11" Margin="0,0,4,0" Cursor="Hand"/>
+                            <Button Content="{loc:Tr Hub_EqPresetVoice}" Command="{Binding ApplyEqPresetCommand}" CommandParameter="VoiceClarity" Background="{DynamicResource SbInsetBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="8,3" FontSize="11" Cursor="Hand"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Background="{DynamicResource SbInsetBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8,10" Margin="0,0,0,10">
+                        <ItemsControl ItemsSource="{Binding EqBands}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="10"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding GainText}" FontSize="10" Foreground="{DynamicResource SbAccentBrush}" HorizontalAlignment="Center" Margin="0,0,0,4"/>
+                                        <Slider Orientation="Vertical" Height="74" Minimum="-12" Maximum="12" Value="{Binding GainDb}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{Binding FreqLabel}" FontSize="10" Foreground="{DynamicResource SbTextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="{loc:Tr Hub_MacroFootstep}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
+                            <Slider Minimum="0" Maximum="1" Value="{Binding FootstepBoost}" Margin="0,2,0,6"/>
+                            <TextBlock Text="{loc:Tr Hub_MacroBass}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
+                            <Slider Minimum="0" Maximum="1" Value="{Binding BassBoost}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{loc:Tr Hub_MacroClarity}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
+                            <Slider Minimum="0" Maximum="1" Value="{Binding Clarity}" Margin="0,2,0,6"/>
+                            <TextBlock Text="{loc:Tr Hub_MacroDynamic}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}"/>
+                            <Slider Minimum="0" Maximum="1" Value="{Binding DynamicBoost}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Custom EQ Presets Save & Chips -->
+                    <Grid Margin="0,10,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0"
+                                 Text="{Binding NewCustomPresetName, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="{loc:Tr Editor_NameHint}"
+                                 Background="{DynamicResource SbInsetBgBrush}"
+                                 Foreground="{DynamicResource SbTextPrimaryBrush}"
+                                 BorderBrush="{DynamicResource SbCardBorderBrush}"
+                                 BorderThickness="1" Padding="8,4" FontSize="12" Margin="0,0,6,0"/>
+                        <Button Grid.Column="1"
+                                Content="{loc:Tr Editor_Save}"
+                                Command="{Binding SaveCustomEqPresetCommand}"
+                                Background="{DynamicResource SbAccentSubtleBrush}"
+                                Foreground="{DynamicResource SbAccentBrush}"
+                                BorderBrush="{DynamicResource SbAccentBorderBrush}"
+                                BorderThickness="1" Padding="10,4" FontSize="11" FontWeight="SemiBold" Cursor="Hand"/>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding CustomEqPresets}"
+                                  Visibility="{Binding HasCustomEqPresets, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                  Margin="0,4,0,4">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource SbInsetBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="6,2" Margin="0,0,6,4">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="{Binding Name}"
+                                                Command="{Binding DataContext.ApplyEqPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding Id}"
+                                                Background="Transparent" BorderThickness="0"
+                                                Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="11" Padding="2,1" Cursor="Hand"/>
+                                        <Button Content="×"
+                                                Command="{Binding DataContext.DeleteCustomEqPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding Id}"
+                                                ToolTip="{loc:Tr Settings_114}"
+                                                Background="Transparent" BorderThickness="0"
+                                                Foreground="{DynamicResource SbTextSecondaryBrush}" FontSize="12" Padding="4,0,0,0" Cursor="Hand"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <CheckBox Content="{loc:Tr Hub_SyncApo}" IsChecked="{Binding SyncToEqualizerApo}" Foreground="{DynamicResource SbTextSecondaryBrush}" FontSize="12" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- AI Mic RNNoise + Sidetone + Balance + Bluetooth 1-Click -->
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Tr Hub_AiMicTitle}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}"/>
+                        <TextBlock Text="{loc:Tr Hub_AiMicHint}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+                        <CheckBox Content="{loc:Tr Hub_AiMicTitle}" IsChecked="{Binding AiMicDenoiseEnabled}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12" Margin="0,0,0,6"/>
+                        <CheckBox Content="{loc:Tr Hub_SidetoneTest}" IsChecked="{Binding SidetoneEnabled}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,12">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,4">
+                            <TextBlock Text="{loc:Tr Hub_LrBalance}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SbTextPrimaryBrush}"/>
+                            <TextBlock Text="{Binding BalanceLabel}" FontSize="12" Foreground="{DynamicResource SbAccentBrush}" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Slider Grid.Column="0" Minimum="-100" Maximum="100" Value="{Binding BalancePercent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <Button Grid.Column="1" Content="0" Command="{Binding ResetBalanceCommand}" Padding="8,2" Background="{DynamicResource SbInsetBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Cursor="Hand"/>
+                        </Grid>
+                        <WrapPanel>
+                            <Button Content="{loc:Tr Hub_BtConnect}" Command="{Binding ConnectBtCommand}" Background="{DynamicResource SbInsetBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="8,4" FontSize="11" Margin="0,0,6,0" Cursor="Hand"/>
+                            <Button Content="{loc:Tr Hub_BtDisconnect}" Command="{Binding DisconnectBtCommand}" Background="{DynamicResource SbInsetBgBrush}" Foreground="{DynamicResource SbTextPrimaryBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="8,4" FontSize="11" Margin="0,0,6,0" Cursor="Hand"/>
+                            <Button Content="{loc:Tr Hub_BtStereoSwitch}" Command="{Binding SwitchBtStereoCommand}" Background="{DynamicResource SbAccentSubtleBrush}" Foreground="{DynamicResource SbAccentBrush}" BorderBrush="{DynamicResource SbAccentBorderBrush}" BorderThickness="1" Padding="8,4" FontSize="11" Cursor="Hand"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Collapsible Office Sections (Meeting Mode + Focus Soundscape) -->
+            <Expander Header="{loc:Tr Hub_MeetingSection}" Foreground="{DynamicResource SbTextPrimaryBrush}" Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="10,8" Margin="0,0,0,8">
+                <StackPanel Margin="0,8,0,0">
+                    <CheckBox Content="{loc:Tr Settings_MeetingModeTitle}" IsChecked="{Binding Settings.MeetingMode.Enabled}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12" Margin="0,0,0,6"/>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="42"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{loc:Tr Settings_MeetingDuckPercentTitle}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Settings.MeetingMode.DuckTargetPercent}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Settings.MeetingMode.DuckTargetText}" FontSize="12" Foreground="{DynamicResource SbAccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                    <CheckBox Content="{loc:Tr Settings_MeetingAutoResumeTitle}" IsChecked="{Binding Settings.MeetingMode.AutoResumeAfterCall}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12" Margin="0,0,0,4"/>
+                    <CheckBox Content="{loc:Tr Settings_MeetingAutoLockMicTitle}" IsChecked="{Binding Settings.MeetingMode.AutoLockMicLevel}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12" Margin="0,0,0,4"/>
+                    <CheckBox Content="{loc:Tr Settings_MeetingPauseSoundscapeTitle}" IsChecked="{Binding Settings.MeetingMode.PauseFocusSoundscape}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12"/>
+                </StackPanel>
+            </Expander>
+
+            <Expander Header="{loc:Tr Hub_FocusSection}" Foreground="{DynamicResource SbTextPrimaryBrush}" Background="{DynamicResource SbCardBgBrush}" BorderBrush="{DynamicResource SbCardBorderBrush}" BorderThickness="1" Padding="10,8">
+                <StackPanel Margin="0,8,0,0">
+                    <CheckBox Content="{loc:Tr Focus_SoundscapesTitle}" IsChecked="{Binding FocusSoundscapeEnabled}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12" Margin="0,0,0,6"/>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="42"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{loc:Tr Focus_SoundscapesTitle}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding FocusMasterVolumePercent}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding FocusMasterVolumePercent, StringFormat='{}{0}%'}" FontSize="12" Foreground="{DynamicResource SbAccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="42"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{loc:Tr Focus_Rain}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding FocusRainPercent}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding FocusRainPercent, StringFormat='{}{0}%'}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="42"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{loc:Tr Focus_BrownNoise}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding FocusBrownNoisePercent}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding FocusBrownNoisePercent, StringFormat='{}{0}%'}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="42"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{loc:Tr Focus_CafeMurmur}" FontSize="12" Foreground="{DynamicResource SbTextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding FocusCafePercent}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding FocusCafePercent, StringFormat='{}{0}%'}" FontSize="11" Foreground="{DynamicResource SbTextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                    <CheckBox Content="{loc:Tr Focus_Oscillation}" IsChecked="{Binding FocusOscillationEnabled}" Foreground="{DynamicResource SbTextPrimaryBrush}" FontSize="12"/>
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

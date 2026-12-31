@@ -1,0 +1,18 @@
+[package]
+name = "soundbar_dsp"
+version = "6.0.0"
+edition = "2021"
+
+[lib]
+name = "soundbar_dsp"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nnnoiseless = "0.5"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = false

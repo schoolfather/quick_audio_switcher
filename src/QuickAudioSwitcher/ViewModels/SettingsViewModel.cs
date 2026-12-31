@@ -3,6 +3,8 @@ using QuickAudioSwitcher.Localization;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -13,6 +15,7 @@ using QuickAudioSwitcher.Core;
 using QuickAudioSwitcher.Core.Models;
 using QuickAudioSwitcher.Core.Services;
 using QuickAudioSwitcher.Core.Services.DualOutput;
+using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
 
 namespace QuickAudioSwitcher.ViewModels
 {
@@ -23,26 +26,6 @@ namespace QuickAudioSwitcher.ViewModels
         AudioRouting = 2,
         Automation = 3,
         Hotkeys = 4
-    }
-
-    public abstract class ViewModelBase : INotifyPropertyChanged
-    {
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        protected bool SetProperty<T>(ref T storage, T value, [CallerMemberName] string? propertyName = null)
-        {
-            if (EqualityComparer<T>.Default.Equals(storage, value))
-                return false;
-
-            storage = value;
-            OnPropertyChanged(propertyName);
-            return true;
-        }
-
-        protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
-        {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-        }
     }
 
     public partial class SettingsViewModel : ViewModelBase, IDisposable
@@ -103,6 +86,9 @@ namespace QuickAudioSwitcher.ViewModels
         // Sub-ViewModels
         public GeneralTabViewModel GeneralTab { get; }
         public GeneralSettings GeneralSettings => _settings.General;
+        internal SettingsManager SettingsManager => _settingsManager;
+        internal IAudioDeviceService DeviceService => _deviceService;
+        internal IAutoSwitchRuleEngine RuleEngine => _ruleEngine;
         public SoundLabTabViewModel SoundLabTab { get; }
         public HotkeysTabViewModel HotkeysTab { get; }
         public DevicesTabViewModel DevicesTab { get; }
@@ -433,7 +419,14 @@ namespace QuickAudioSwitcher.ViewModels
             GeneralTab.VolumeStepPercent = _settings.General.VolumeStepPercent;
             GeneralTab.OsdDurationMs = _settings.Osd.DurationMs;
             GeneralTab.OsdEnabled = _settings.Osd.Enabled;
-            GeneralTab.StartWithWindows = _startupService.IsStartWithWindowsEnabled();
+            if (StoreLicenseService.IsRunningPackaged())
+            {
+                _ = GeneralTab.RefreshStartupStateFromSystemAsync();
+            }
+            else
+            {
+                GeneralTab.StartWithWindows = _startupService.IsStartWithWindowsEnabled();
+            }
             GeneralTab.IsFlyoutCompactMode = _settings.General.IsFlyoutCompactMode;
             GeneralTab.EnableSpatialAudioToggle = _settings.General.EnableSpatialAudioToggle;
             GeneralTab.PresentationPrivacyEnabled = !string.Equals(_settings.General.PresentationPrivacyMode, "Off", StringComparison.OrdinalIgnoreCase);
@@ -443,11 +436,7 @@ namespace QuickAudioSwitcher.ViewModels
             GeneralTab.NightModeMaxVolumePercent = _settings.General.NightMode.NightMaxVolumePercent;
             var sl = _settings.SoundLab ?? new SoundLabSettings();
             GeneralTab.ShowAlbumArtVisualizer = sl.ShowAlbumArtVisualizer;
-            GeneralTab.ShowSyncedLyrics = sl.ShowSyncedLyrics;
-            GeneralTab.FloatingLyricsPillEnabled = sl.FloatingLyricsPillEnabled;
-            GeneralTab.FloatingLyricsClickThrough = sl.FloatingLyricsClickThrough;
             GeneralTab.EnableUiSounds = _settings.General.EnableUiSounds;
-            GeneralTab.EdgeVisualizerPosition = _settings.DeskVisuals?.EdgeVisualizerPosition ?? "Bottom";
             SoundLabTab.RefreshFromModel(_settings);
             HotkeysTab.RefreshFromModel(_settings);
             DevicesTab.RefreshDevices();
@@ -553,6 +542,110 @@ namespace QuickAudioSwitcher.ViewModels
             DualOutput.AttachEngine(engine);
         }
 
+
+        /// <summary>F-2: Preview dialog (include settings/logs) -> SaveFileDialog (default Downloads) -> redacted zip bundle + Open Folder.</summary>
+        private async Task CreateDiagnosticBundleAsync()
+        {
+            try
+            {
+                bool includeSettings = true;
+                bool includeLogs = true;
+
+                // Preview dialog with include-settings & include-logs checkboxes
+                var dlg = new Window
+                {
+                    Title = Loc.Get("Diag_CreateBundle"),
+                    Width = 400,
+                    SizeToContent = SizeToContent.Height,
+                    ResizeMode = ResizeMode.NoResize,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    Owner = Application.Current?.Windows.OfType<QuickAudioSwitcher.Views.SettingsWindow>().FirstOrDefault(w => w.IsVisible),
+                    Background = Application.Current?.TryFindResource("ThemeWindowBackground") as System.Windows.Media.Brush,
+                    Foreground = Application.Current?.TryFindResource("ThemeTextPrimary") as System.Windows.Media.Brush,
+                };
+
+                var chkSettings = new System.Windows.Controls.CheckBox
+                {
+                    Content = Loc.Get("Diag_IncludeSettings"),
+                    IsChecked = true,
+                    Margin = new Thickness(0, 0, 0, 8)
+                };
+                var chkLogs = new System.Windows.Controls.CheckBox
+                {
+                    Content = Loc.Get("Diag_IncludeLogs"),
+                    IsChecked = true,
+                    Margin = new Thickness(0, 0, 0, 16)
+                };
+                var btnOk = new Wpf.Ui.Controls.Button
+                {
+                    Content = Loc.Get("Diag_CreateBundle"),
+                    Appearance = Wpf.Ui.Controls.ControlAppearance.Primary,
+                    Margin = new Thickness(8, 0, 0, 0)
+                };
+                var btnCancel = new Wpf.Ui.Controls.Button
+                {
+                    Content = Loc.Get("Common_Cancel"),
+                    Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary
+                };
+                btnOk.Click += (_, _) => { includeSettings = chkSettings.IsChecked == true; includeLogs = chkLogs.IsChecked == true; dlg.DialogResult = true; };
+                btnCancel.Click += (_, _) => { dlg.DialogResult = false; };
+
+                var btnRow = new System.Windows.Controls.StackPanel
+                {
+                    Orientation = System.Windows.Controls.Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right
+                };
+                btnRow.Children.Add(btnCancel);
+                btnRow.Children.Add(btnOk);
+
+                var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(20) };
+                panel.Children.Add(chkSettings);
+                panel.Children.Add(chkLogs);
+                panel.Children.Add(btnRow);
+                dlg.Content = panel;
+
+                if (dlg.ShowDialog() != true) return;
+
+                string downloadsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                var saveDialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    Filter = "ZIP Archive (*.zip)|*.zip",
+                    FileName = DiagnosticBundleBuilder.DefaultFileName,
+                    InitialDirectory = Directory.Exists(downloadsDir) ? downloadsDir : AppPaths.DiagnosticsDir,
+                    AddExtension = true
+                };
+                if (saveDialog.ShowDialog() != true) return;
+
+                var options = new DiagnosticBundleOptions(includeSettings, includeLogs);
+                string zipPath = await DiagnosticBundleBuilder.BuildBundleAsync(
+                    saveDialog.FileName,
+                    _settingsManager,
+                    _deviceService,
+                    _hotkeyService,
+                    options);
+
+                ShowStatus(Loc.Get("Diag_CreatedSuccess"));
+                var openResult = AppDialog.Show(new QuickAudioSwitcher.Views.DialogOptions
+                {
+                    Title = Loc.Get("Diag_CreateBundle"),
+                    Message = $"{Loc.Get("Diag_CreatedSuccess")}\n\n{zipPath}",
+                    Buttons = MessageBoxButton.YesNo,
+                    Icon = SymbolRegular.CheckmarkCircle24,
+                    PrimaryText = Loc.Get("Diag_OpenFolder"),
+                    SecondaryText = Loc.Get("Common_Cancel")
+                });
+                if (openResult == MessageBoxResult.Yes)
+                {
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{zipPath}\"") { UseShellExecute = true });
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Instance.LogError("[Settings] Diagnostic bundle creation failed", ex);
+                ShowStatus(ex.Message);
+            }
+        }
+
         public void Dispose()
         {
             SoundLabTab.Dispose();
@@ -571,6 +664,7 @@ namespace QuickAudioSwitcher.ViewModels
             }
             _debounceCts?.Cancel();
             _debounceCts?.Dispose();
+            GC.SuppressFinalize(this);
         }
     }
 }

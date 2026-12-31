@@ -3,6 +3,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Interop;
 using QuickAudioSwitcher.Core.Services;
+using QuickAudioSwitcher.Views;
 using Windows.Services.Store;
 
 namespace QuickAudioSwitcher.Services
@@ -14,8 +15,22 @@ namespace QuickAudioSwitcher.Services
     /// On .NET 5+ the classic <c>(IInitializeWithWindow)(object)context</c> ComImport cast does NOT work with
     /// CsWinRT projections; <see cref="WinRT.Interop.InitializeWithWindow"/> is the supported way.
     /// </summary>
-    internal static class StoreWindowInterop
+    public static class StoreWindowInterop
     {
+        /// <summary>
+        /// Returns true only for interactive app windows that can host a native Store modal dialog.
+        /// Excludes click-through / WS_EX_NOACTIVATE / transient overlays (OSD, EdgeVisualizer, Lyrics, MiniPlayer, BT Popup, Splash).
+        /// </summary>
+        public static bool IsEligibleStoreOwnerType(Type? windowType)
+        {
+            if (windowType == null) return false;
+            return windowType == typeof(FlyoutWindow)
+                || windowType == typeof(SettingsWindow)
+                || windowType == typeof(PaywallWindow)
+                || windowType == typeof(OnboardingWindow)
+                || windowType == typeof(SupportStudioWindow);
+        }
+
         /// <summary>
         /// Returns a fresh StoreContext bound to <paramref name="owner"/> (or the best available app window).
         /// A fresh context is used per UI operation because a context can only be initialized once.
@@ -43,19 +58,27 @@ namespace QuickAudioSwitcher.Services
             return context;
         }
 
-        /// <summary>Active visible WPF window, else any visible one. Must be called on the UI thread.</summary>
-        public static IntPtr ResolveOwnerWindow()
+        /// <summary>Active visible interactive WPF window, else any visible interactive one. Must be called on the UI thread.</summary>
+        public static Window? ResolveOwnerWpfWindow()
         {
             var app = Application.Current;
-            if (app == null) return IntPtr.Zero;
+            if (app == null) return null;
 
             if (!app.Dispatcher.CheckAccess())
             {
-                return app.Dispatcher.Invoke(ResolveOwnerWindow);
+                return app.Dispatcher.Invoke(ResolveOwnerWpfWindow);
             }
 
-            var windows = app.Windows.OfType<Window>().Where(w => w.IsVisible).ToList();
-            var owner = windows.FirstOrDefault(w => w.IsActive) ?? windows.FirstOrDefault();
+            var windows = app.Windows.OfType<Window>()
+                .Where(w => w.IsVisible && IsEligibleStoreOwnerType(w.GetType()))
+                .ToList();
+            return windows.FirstOrDefault(w => w.IsActive) ?? windows.FirstOrDefault();
+        }
+
+        /// <summary>Active visible interactive WPF window handle, else any visible interactive one. Must be called on the UI thread.</summary>
+        public static IntPtr ResolveOwnerWindow()
+        {
+            var owner = ResolveOwnerWpfWindow();
             return owner == null ? IntPtr.Zero : new WindowInteropHelper(owner).Handle;
         }
 

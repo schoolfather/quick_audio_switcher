@@ -58,7 +58,7 @@ namespace QuickAudioSwitcher.Core.Services
 
                 string jsonRequest = JsonSerializer.Serialize(request, JsonOptions);
                 await writer.WriteLineAsync(jsonRequest.AsMemory(), cts.Token).ConfigureAwait(false);
-                await writer.FlushAsync().ConfigureAwait(false);
+                await writer.FlushAsync(cts.Token).ConfigureAwait(false);
 
                 string? jsonResponse = await reader.ReadLineAsync(cts.Token).ConfigureAwait(false);
                 if (string.IsNullOrWhiteSpace(jsonResponse))

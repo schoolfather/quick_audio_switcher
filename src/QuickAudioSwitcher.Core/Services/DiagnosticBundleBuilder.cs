@@ -246,9 +246,9 @@ namespace QuickAudioSwitcher.Core.Services
         private static string BuildReadme(DiagnosticBundleOptions options)
         {
             var sb = new StringBuilder();
-            sb.AppendLine($"{AppInfo.ProductName} Diagnostic Bundle");
-            sb.AppendLine($"Version: {AppInfo.Version}");
-            sb.AppendLine($"Generated (UTC): {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}Z");
+            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"{AppInfo.ProductName} Diagnostic Bundle");
+            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"Version: {AppInfo.Version}");
+            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"Generated (UTC): {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}Z");
             sb.AppendLine();
             sb.AppendLine("Contents:");
             sb.AppendLine("  - system.json   : OS, .NET runtime, app version, and CPU count");

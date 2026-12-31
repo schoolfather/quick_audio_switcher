@@ -1235,7 +1235,7 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
 
         foreach (var proc in toDispose)
         {
-            try { proc.Dispose(); } catch { }
+            ComHelper.SafeDispose(proc);
         }
     }
 
@@ -1442,7 +1442,10 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
                         {
                             if (p.SessionId == CurrentSessionId) anyInSession = true;
                         }
-                        catch { }
+                        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                        {
+                            // Process exited or access denied while inspecting SessionId.
+                        }
                     }
                     if (anyInSession)
                     {
@@ -1485,7 +1488,7 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
 
                 foreach (var p in toDispose)
                 {
-                    try { p.Dispose(); } catch { }
+                    ComHelper.SafeDispose(p);
                 }
 
                 EvaluateRules();
@@ -1597,9 +1600,11 @@ public class AutoSwitchRuleEngine : IAutoSwitchRuleEngine
 
         public void Dispose()
         {
-            try { RegisteredWait?.Unregister(null); } catch { }
-            try { WaitHandle.Dispose(); } catch { }
-            try { Process.Dispose(); } catch { }
+            try { RegisteredWait?.Unregister(null); }
+            catch (ObjectDisposedException) { }
+            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
+            ComHelper.SafeDispose(WaitHandle);
+            ComHelper.SafeDispose(Process);
         }
     }
 

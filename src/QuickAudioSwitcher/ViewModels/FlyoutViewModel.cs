@@ -15,301 +15,6 @@ using QuickAudioSwitcher.Core.Services.Ui;
 
 namespace QuickAudioSwitcher.ViewModels
 {
-    public class DeviceViewModel : ViewModelBase
-    {
-        private string _id = "";
-        private string _displayName = "";
-        private bool _isDefaultConsole;
-        private float _masterVolume;
-        private bool _isMuted;
-        private float _peakValue;
-        private bool _isBluetooth;
-        private int? _batteryLevelPercent;
-        private EDataFlow _dataFlow = EDataFlow.eRender;
-        private string? _interfaceName;
-        private bool _showInterfaceSubLabel;
-        private string? _audioFormatLabel;
-        private bool _isFormatProHint;
-        private bool _formatLoadAttempted;
-
-        public string? InterfaceName
-        {
-            get => _interfaceName;
-            set => SetProperty(ref _interfaceName, value);
-        }
-
-        public bool ShowInterfaceSubLabel
-        {
-            get => _showInterfaceSubLabel;
-            set => SetProperty(ref _showInterfaceSubLabel, value);
-        }
-
-        public string? AudioFormatLabel
-        {
-            get => _audioFormatLabel;
-            set
-            {
-                if (SetProperty(ref _audioFormatLabel, value))
-                {
-                    OnPropertyChanged(nameof(HasAudioFormatLabel));
-                }
-            }
-        }
-
-        public bool HasAudioFormatLabel => !string.IsNullOrWhiteSpace(AudioFormatLabel);
-
-        public bool IsFormatProHint
-        {
-            get => _isFormatProHint;
-            set => SetProperty(ref _isFormatProHint, value);
-        }
-
-        internal bool FormatLoadAttempted
-        {
-            get => _formatLoadAttempted;
-            set => _formatLoadAttempted = value;
-        }
-
-        public EDataFlow DataFlow
-        {
-            get => _dataFlow;
-            set
-            {
-                if (SetProperty(ref _dataFlow, value))
-                {
-                    OnPropertyChanged(nameof(Symbol));
-                    OnPropertyChanged(nameof(MuteSymbol));
-                }
-            }
-        }
-
-        public string Id
-        {
-            get => _id;
-            set => SetProperty(ref _id, value);
-        }
-
-        public string DisplayName
-        {
-            get => _displayName;
-            set
-            {
-                if (SetProperty(ref _displayName, value))
-                {
-                    OnPropertyChanged(nameof(Symbol));
-                }
-            }
-        }
-
-        public bool IsDefaultConsole
-        {
-            get => _isDefaultConsole;
-            set
-            {
-                if (SetProperty(ref _isDefaultConsole, value))
-                {
-                    OnPropertyChanged(nameof(BorderBrush));
-                }
-            }
-        }
-
-        public string BorderBrush => IsDefaultConsole ? "#0078D4" : "#22FFFFFF";
-
-        /// <summary>Fluent vector icon for the device type (renders correctly in every theme, unlike emoji).</summary>
-        private string? _customIcon;
-
-        /// <summary>Icon chosen by the user in Settings → Devices ("Speaker"/"Microphone" = automatic).</summary>
-        public string? CustomIcon
-        {
-            get => _customIcon;
-            set
-            {
-                if (SetProperty(ref _customIcon, value))
-                {
-                    OnPropertyChanged(nameof(Symbol));
-                }
-            }
-        }
-
-        public Wpf.Ui.Controls.SymbolRegular Symbol => CustomIcon switch
-        {
-            "Headset" => Wpf.Ui.Controls.SymbolRegular.Headset24,
-            "Headphones" => Wpf.Ui.Controls.SymbolRegular.Headphones24,
-            "Speakers" => Wpf.Ui.Controls.SymbolRegular.Speaker224,
-            "Monitor" => Wpf.Ui.Controls.SymbolRegular.Desktop24,
-            "TV" => Wpf.Ui.Controls.SymbolRegular.DesktopSpeaker24,
-            "Mic" => Wpf.Ui.Controls.SymbolRegular.Mic24,
-            "Studio Mic" => Wpf.Ui.Controls.SymbolRegular.Mic24,
-            _ => AutoSymbol,
-        };
-
-        private Wpf.Ui.Controls.SymbolRegular AutoSymbol => HardwareIcon switch
-        {
-            "🎙️" => Wpf.Ui.Controls.SymbolRegular.Mic24,
-            "🎧" => Wpf.Ui.Controls.SymbolRegular.Headphones24,
-            "📺" => Wpf.Ui.Controls.SymbolRegular.DesktopSpeaker24,
-            _ => Wpf.Ui.Controls.SymbolRegular.Speaker224,
-        };
-
-        public Wpf.Ui.Controls.SymbolRegular MuteSymbol => DataFlow == EDataFlow.eCapture
-            ? ((IsMuted || MasterVolumePercent <= 0) ? Wpf.Ui.Controls.SymbolRegular.MicOff24 : Wpf.Ui.Controls.SymbolRegular.Mic24)
-            : ((IsMuted || MasterVolumePercent <= 0) ? Wpf.Ui.Controls.SymbolRegular.SpeakerMute24 : Wpf.Ui.Controls.SymbolRegular.Speaker224);
-
-        public bool IsSilent => IsMuted || MasterVolumePercent <= 0;
-
-        public string HardwareIcon
-        {
-            get
-            {
-                if (DataFlow == EDataFlow.eCapture) return "🎙️";
-                if (IsBluetooth) return "🎧";
-                string name = (DisplayName ?? "").ToLowerInvariant();
-                if (name.Contains("headphone") || name.Contains("headset") || name.Contains("tai nghe") || name.Contains("earphone") || name.Contains("airpod") || name.Contains("buds"))
-                    return "🎧";
-                if (name.Contains("hdmi") || name.Contains("displayport") || name.Contains("tv") || name.Contains("monitor") || name.Contains("nvidia") || name.Contains("amd") || name.Contains("intel(r) display"))
-                    return "📺";
-                return "🔊";
-            }
-        }
-
-        public float MasterVolume
-        {
-            get => _masterVolume;
-            set
-            {
-                if (SetProperty(ref _masterVolume, value))
-                {
-                    OnPropertyChanged(nameof(MasterVolumePercent));
-                    OnPropertyChanged(nameof(MasterVolumePercentText));
-                    OnPropertyChanged(nameof(MuteIcon));
-                    OnPropertyChanged(nameof(MuteSymbol));
-                    OnPropertyChanged(nameof(IsSilent));
-                    OnPropertyChanged(nameof(VolumeTextColor));
-                }
-            }
-        }
-
-        public double MasterVolumePercent
-        {
-            get => Math.Clamp(Math.Round(MasterVolume * 100.0), 0, 100);
-            set
-            {
-                MasterVolume = (float)Math.Clamp(value / 100.0, 0.0, 1.0);
-                OnPropertyChanged(nameof(MasterVolumePercent));
-                OnPropertyChanged(nameof(MasterVolumePercentText));
-                OnPropertyChanged(nameof(MuteIcon));
-                OnPropertyChanged(nameof(VolumeTextColor));
-            }
-        }
-
-        public float PeakValue
-        {
-            get => _peakValue;
-            set => SetProperty(ref _peakValue, value);
-        }
-
-        private double _maxPercent = 100;
-
-        /// <summary>Pro: the device's volume limit; the flyout slider ends here.</summary>
-        public double MaxPercent
-        {
-            get => _maxPercent;
-            set => SetProperty(ref _maxPercent, value);
-        }
-
-        public bool IsMuted
-        {
-            get => _isMuted;
-            set
-            {
-                if (SetProperty(ref _isMuted, value))
-                {
-                    OnPropertyChanged(nameof(MuteIcon));
-                    OnPropertyChanged(nameof(MuteSymbol));
-                    OnPropertyChanged(nameof(IsSilent));
-                    OnPropertyChanged(nameof(MasterVolumePercentText));
-                    OnPropertyChanged(nameof(VolumeTextColor));
-                }
-            }
-        }
-
-        public string MasterVolumePercentText => (IsMuted || MasterVolumePercent <= 0) ? Loc.Get("Common_Muted") : $"{(int)MasterVolumePercent}%";
-        public string MuteIcon => (IsMuted || MasterVolumePercent <= 0) ? "🔇" : "🔊";
-        public string VolumeTextColor => (IsMuted || MasterVolumePercent <= 0) ? "#34D399" : "#4CC2FF";
-
-        public bool IsBluetooth
-        {
-            get => _isBluetooth;
-            set
-            {
-                if (SetProperty(ref _isBluetooth, value))
-                {
-                    OnPropertyChanged(nameof(Symbol));
-                    OnPropertyChanged(nameof(HasBatteryInfo));
-                    OnPropertyChanged(nameof(IsLowBattery));
-                    OnPropertyChanged(nameof(BatteryText));
-                }
-            }
-        }
-
-        public int? BatteryLevelPercent
-        {
-            get => _batteryLevelPercent;
-            set
-            {
-                if (SetProperty(ref _batteryLevelPercent, value))
-                {
-                    OnPropertyChanged(nameof(HasBatteryInfo));
-                    OnPropertyChanged(nameof(IsLowBattery));
-                    OnPropertyChanged(nameof(BatteryText));
-                }
-            }
-        }
-
-        public bool HasBatteryInfo => IsBluetooth && BatteryLevelPercent.HasValue;
-        public bool IsLowBattery => HasBatteryInfo && BatteryLevelPercent!.Value <= 20;
-        public string BatteryText => HasBatteryInfo ? $"{BatteryLevelPercent}%" : "";
-    }
-
-    public sealed class AudioDoctorIssueItem
-    {
-        public AudioDoctorIssue Issue { get; }
-        public string Title => Issue.Title;
-        public string Detail => Issue.Detail;
-        public string FixLabel => Issue.FixLabel;
-        public AudioDoctorSeverity Severity => Issue.Severity;
-
-        public AudioDoctorIssueItem(AudioDoctorIssue issue)
-        {
-            Issue = issue ?? throw new ArgumentNullException(nameof(issue));
-        }
-    }
-
-    public class FlyoutProfilePillViewModel : ViewModelBase
-    {
-        private string _id = "";
-        private string _name = "";
-        private bool _isActive;
-
-        public string Id
-        {
-            get => _id;
-            set => SetProperty(ref _id, value);
-        }
-
-        public string Name
-        {
-            get => _name;
-            set => SetProperty(ref _name, value);
-        }
-
-        public bool IsActive
-        {
-            get => _isActive;
-            set => SetProperty(ref _isActive, value);
-        }
-    }
-
     public partial class FlyoutViewModel : ViewModelBase, IDisposable
     {
         private readonly IAudioDeviceService _deviceService;
@@ -342,9 +47,6 @@ namespace QuickAudioSwitcher.ViewModels
         private PublicSafeModeService? _publicSafeMode;
         private EventHandler<(string Reason, string DeviceName)>? _publicSafeTriggeredHandler;
         private SoundPresetMode _activeSoundMode = SoundPresetMode.Off;
-        private SyncedLyricsService? _syncedLyrics;
-        private EventHandler<string>? _lyricsUpdatedHandler;
-        private Action<bool>? _floatingLyricsPillToggledCallback;
         private System.Windows.Media.Color _albumArtAccentColor = AlbumArtColorExtractor.DefaultDarkAccent;
         private System.Windows.Media.Brush? _nowPlayingBorderBrush;
         private System.Windows.Media.Brush? _nowPlayingGlowBrush;
@@ -358,156 +60,14 @@ namespace QuickAudioSwitcher.ViewModels
         private IProfileManager? _profileManager;
         private EventHandler<AudioProfile?>? _activeProfileChangedHandler;
         private float _cachedChatMixBalance;
-        private float? _pendingChatMixBalance;
-        private bool _chatMixWriterRunning;
-        private readonly object _chatMixWriteLock = new object();
+        private readonly CoalescedBackgroundWriter<int, float> _chatMixWriter;
         private bool _disposed;
         private bool _isCompactMode;
         private string? _softUnlockMessage;
         private bool _showSoftUnlockButton;
-        private IAudioDoctorService? _audioDoctor;
-        private AudioDoctorReport? _lastAudioDoctorReport;
-        private bool _isAudioDoctorOpen;
-        private bool _isAudioDoctorHealthy;
-        private string _audioDoctorSummaryText = "";
-        private string? _audioDoctorStatusText;
-
-        public ObservableCollection<AudioDoctorIssueItem> AudioDoctorIssues { get; } = [];
-
-        public bool IsAudioDoctorOpen
-        {
-            get => _isAudioDoctorOpen;
-            private set => SetProperty(ref _isAudioDoctorOpen, value);
-        }
-
-        public bool IsAudioDoctorHealthy
-        {
-            get => _isAudioDoctorHealthy;
-            private set => SetProperty(ref _isAudioDoctorHealthy, value);
-        }
-
-        public bool HasAudioDoctorIssues => AudioDoctorIssues.Count > 0;
-        public bool HasMultipleAudioDoctorIssues => AudioDoctorIssues.Count > 1;
-
-        public string AudioDoctorSummaryText
-        {
-            get => _audioDoctorSummaryText;
-            private set => SetProperty(ref _audioDoctorSummaryText, value);
-        }
-
-        public string? AudioDoctorStatusText
-        {
-            get => _audioDoctorStatusText;
-            private set
-            {
-                if (SetProperty(ref _audioDoctorStatusText, value))
-                    OnPropertyChanged(nameof(HasAudioDoctorStatus));
-            }
-        }
-
-        public bool HasAudioDoctorStatus => !string.IsNullOrWhiteSpace(AudioDoctorStatusText);
-
-        public void AttachAudioDoctor(IAudioDoctorService? audioDoctor)
-        {
-            _audioDoctor = audioDoctor;
-        }
-
-        public void ToggleAudioDoctor()
-        {
-            if (IsAudioDoctorOpen)
-            {
-                IsAudioDoctorOpen = false;
-                return;
-            }
-
-            AudioDoctorStatusText = null;
-            RunAudioDoctorScan();
-            IsAudioDoctorOpen = true;
-        }
-
-        public void CloseAudioDoctor()
-        {
-            IsAudioDoctorOpen = false;
-        }
-
-        public void RunAudioDoctorScan()
-        {
-            try
-            {
-                if (_audioDoctor == null)
-                {
-                    AudioDoctorIssues.Clear();
-                    IsAudioDoctorHealthy = true;
-                    AudioDoctorSummaryText = Loc.Format("AudioDoctor_AllClear", 0);
-                    OnPropertyChanged(nameof(HasAudioDoctorIssues));
-                    OnPropertyChanged(nameof(HasMultipleAudioDoctorIssues));
-                    return;
-                }
-
-                var report = _audioDoctor.Scan();
-                _lastAudioDoctorReport = report;
-                AudioDoctorIssues.Clear();
-                foreach (var issue in report.Issues)
-                {
-                    AudioDoctorIssues.Add(new AudioDoctorIssueItem(issue));
-                }
-
-                IsAudioDoctorHealthy = report.IsHealthy;
-                AudioDoctorSummaryText = report.IsHealthy
-                    ? Loc.Format("AudioDoctor_AllClear", report.ChecksRun)
-                    : Loc.Format("AudioDoctor_IssuesFound", report.Issues.Count);
-                OnPropertyChanged(nameof(HasAudioDoctorIssues));
-                OnPropertyChanged(nameof(HasMultipleAudioDoctorIssues));
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogError("[AudioDoctor] Scan failed", ex);
-                AudioDoctorStatusText = ex.Message;
-            }
-        }
-
-        public void FixAudioDoctorIssue(AudioDoctorIssueItem? item)
-        {
-            if (_audioDoctor == null || item == null) return;
-            try
-            {
-                var result = _audioDoctor.FixIssue(item.Issue);
-                AudioDoctorStatusText = result.Summary;
-                RefreshDevices();
-                RefreshSessions();
-                RunAudioDoctorScan();
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogError("[AudioDoctor] FixIssue failed", ex);
-                AudioDoctorStatusText = ex.Message;
-            }
-        }
-
-        public void FixAllAudioDoctorIssues()
-        {
-            if (_audioDoctor == null || _lastAudioDoctorReport == null || _lastAudioDoctorReport.Issues.Count == 0)
-                return;
-
-            try
-            {
-                var results = _audioDoctor.FixAll(_lastAudioDoctorReport);
-                int fixedCount = results.Count(r => r.Fixed);
-                AudioDoctorStatusText = Loc.Format("AudioDoctor_FixedSummary", fixedCount, results.Count);
-                RefreshDevices();
-                RefreshSessions();
-                RunAudioDoctorScan();
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogError("[AudioDoctor] FixAll failed", ex);
-                AudioDoctorStatusText = ex.Message;
-            }
-        }
 
         public event EventHandler? RequestPaywall;
         public event EventHandler? RateOnStoreRequested;
-        public event EventHandler<bool>? FloatingLyricsPillToggled;
 
         public bool IsPro => _licenseService == null || _licenseService.IsPro;
         public bool IsOpenBetaFree => _licenseService?.IsOpenBetaFree == true;
@@ -567,550 +127,6 @@ namespace QuickAudioSwitcher.ViewModels
             return false;
         }
 
-        // ---------- Module 2: Compact Now Playing & Presentation Privacy ----------
-
-        public bool IsPresentationPrivacyActive => _isPresentationPrivacyActive;
-
-        public bool HasNowPlaying => _currentMedia != null && (!string.IsNullOrWhiteSpace(_currentMedia.Title) || _currentMedia.IsPlaying);
-
-        public bool ShowNowPlaying => HasNowPlaying;
-
-        public string NowPlayingTitle => _isPresentationPrivacyActive
-            ? Loc.Get("Flyout_PrivacyHiddenTitle")
-            : (_currentMedia?.Title ?? "");
-
-        public string NowPlayingSubtitle
-        {
-            get
-            {
-                if (_isPresentationPrivacyActive)
-                    return Loc.Get("Flyout_PrivacyHiddenSubtitle");
-                if (_currentMedia == null)
-                    return "";
-                bool hasArtist = !string.IsNullOrWhiteSpace(_currentMedia.Artist);
-                bool hasSource = !string.IsNullOrWhiteSpace(_currentMedia.SourceApp);
-                if (hasArtist && hasSource)
-                    return $"{_currentMedia.Artist} · {_currentMedia.SourceApp}";
-                return hasArtist ? _currentMedia.Artist : (_currentMedia.SourceApp ?? "");
-            }
-        }
-
-        public bool IsMediaPlaying => _currentMedia?.IsPlaying == true;
-        public bool CanMediaPrevious => _currentMedia?.CanPrevious == true;
-        public bool CanMediaNext => _currentMedia?.CanNext == true;
-        public bool CanMediaPlayPause => _currentMedia?.CanPlayPause ?? true;
-        public Wpf.Ui.Controls.SymbolRegular PlayPauseSymbol => IsMediaPlaying
-            ? Wpf.Ui.Controls.SymbolRegular.Pause24
-            : Wpf.Ui.Controls.SymbolRegular.Play24;
-
-        public System.Windows.Media.ImageSource? NowPlayingArtwork => _isPresentationPrivacyActive ? null : _cachedArtImage;
-        public bool HasNowPlayingArtwork => NowPlayingArtwork != null;
-        public bool ShowNowPlayingPrivacyIcon => _isPresentationPrivacyActive;
-
-        // ---------- v5.1.1: Adaptive Album-Art Glow, Mini Visualizer & Synced Lyrics ----------
-
-        public bool ShowAlbumArtVisualizer => !_isPresentationPrivacyActive && (_settings?.SoundLab?.ShowAlbumArtVisualizer ?? true);
-        public bool ShowNowPlayingVisualizer => ShowNowPlaying && ShowAlbumArtVisualizer && IsMediaPlaying;
-
-        public System.Windows.Media.Brush NowPlayingBorderBrush =>
-            _nowPlayingBorderBrush ?? CreateFallbackBrush(ThemeManager.IsDarkTheme
-                ? System.Windows.Media.Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF)
-                : System.Windows.Media.Color.FromArgb(0x18, 0x00, 0x00, 0x00));
-
-        public System.Windows.Media.Brush NowPlayingGlowBrush =>
-            _nowPlayingGlowBrush ?? System.Windows.Media.Brushes.Transparent;
-
-        public System.Windows.Media.Brush NowPlayingVisualizerBrush =>
-            _nowPlayingVisualizerBrush ?? CreateFallbackBrush(ThemeManager.IsDarkTheme
-                ? AlbumArtColorExtractor.DefaultDarkAccent
-                : AlbumArtColorExtractor.DefaultLightAccent);
-
-        public double VisualizerBar1
-        {
-            get => _visBar1;
-            private set
-            {
-                if (SetProperty(ref _visBar1, value))
-                    OnPropertyChanged(nameof(VisualizerBar1Scale));
-            }
-        }
-
-        public double VisualizerBar2
-        {
-            get => _visBar2;
-            private set
-            {
-                if (SetProperty(ref _visBar2, value))
-                    OnPropertyChanged(nameof(VisualizerBar2Scale));
-            }
-        }
-
-        public double VisualizerBar3
-        {
-            get => _visBar3;
-            private set
-            {
-                if (SetProperty(ref _visBar3, value))
-                    OnPropertyChanged(nameof(VisualizerBar3Scale));
-            }
-        }
-
-        public double VisualizerBar4
-        {
-            get => _visBar4;
-            private set
-            {
-                if (SetProperty(ref _visBar4, value))
-                    OnPropertyChanged(nameof(VisualizerBar4Scale));
-            }
-        }
-
-        public double VisualizerBar5
-        {
-            get => _visBar5;
-            private set
-            {
-                if (SetProperty(ref _visBar5, value))
-                    OnPropertyChanged(nameof(VisualizerBar5Scale));
-            }
-        }
-
-        public double VisualizerBar1Scale => Math.Clamp(_visBar1 / 15.0, 0.2, 1.0);
-        public double VisualizerBar2Scale => Math.Clamp(_visBar2 / 15.0, 0.2, 1.0);
-        public double VisualizerBar3Scale => Math.Clamp(_visBar3 / 15.0, 0.2, 1.0);
-        public double VisualizerBar4Scale => Math.Clamp(_visBar4 / 15.0, 0.2, 1.0);
-        public double VisualizerBar5Scale => Math.Clamp(_visBar5 / 15.0, 0.2, 1.0);
-
-        public string SyncedLyricLine
-        {
-            get
-            {
-                if (_isPresentationPrivacyActive) return "";
-                if (_settings?.SoundLab?.ShowSyncedLyrics == false) return "";
-                if (_syncedLyrics == null || _syncedLyrics.IsPrivacyMasked) return "";
-                return _syncedLyrics.CurrentLineText ?? "";
-            }
-        }
-
-        public bool HasSyncedLyricLine => !string.IsNullOrWhiteSpace(SyncedLyricLine);
-
-        public bool IsFloatingLyricsPillEnabled
-        {
-            get => _settings?.SoundLab?.FloatingLyricsPillEnabled == true;
-            set
-            {
-                if (_settings?.SoundLab != null)
-                {
-                    if (_settings.SoundLab.FloatingLyricsPillEnabled == value) return;
-                    _settings.SoundLab.FloatingLyricsPillEnabled = value;
-                    try { SaveSettingsCallback?.Invoke(); }
-                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                }
-
-                OnPropertyChanged(nameof(IsFloatingLyricsPillEnabled));
-                try { _floatingLyricsPillToggledCallback?.Invoke(value); }
-                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                FloatingLyricsPillToggled?.Invoke(this, value);
-            }
-        }
-
-        public ICommand ToggleFloatingLyricsPillCommand { get; }
-
-        public void ToggleFloatingLyricsPill()
-        {
-            IsFloatingLyricsPillEnabled = !IsFloatingLyricsPillEnabled;
-        }
-
-        public void AttachSyncedLyrics(SyncedLyricsService? syncedLyrics, Action<bool>? onFloatingLyricsPillToggled = null)
-        {
-            if (_syncedLyrics != null && _lyricsUpdatedHandler != null)
-            {
-                _syncedLyrics.LyricsUpdated -= _lyricsUpdatedHandler;
-            }
-
-            _syncedLyrics = syncedLyrics;
-            _lyricsUpdatedHandler = null;
-            _floatingLyricsPillToggledCallback = onFloatingLyricsPillToggled;
-
-            if (_syncedLyrics != null && !_disposed)
-            {
-                _lyricsUpdatedHandler = (_, _) => _dispatcher(() =>
-                {
-                    if (_disposed) return;
-                    OnPropertyChanged(nameof(SyncedLyricLine));
-                    OnPropertyChanged(nameof(HasSyncedLyricLine));
-                });
-                _syncedLyrics.LyricsUpdated += _lyricsUpdatedHandler;
-            }
-
-            OnPropertyChanged(nameof(SyncedLyricLine));
-            OnPropertyChanged(nameof(HasSyncedLyricLine));
-            OnPropertyChanged(nameof(IsFloatingLyricsPillEnabled));
-        }
-
-        // ---------- v5.1.1: 1-Click Sound Modes & SoundLab Status Chips ----------
-
-        public SoundPresetMode ActiveSoundMode => _activeSoundMode;
-        public bool IsSoundModeOff => _activeSoundMode == SoundPresetMode.Off;
-        public bool IsSoundModeMusic => _activeSoundMode == SoundPresetMode.Music;
-        public bool IsSoundModeFps => _activeSoundMode == SoundPresetMode.FpsGaming;
-        public bool IsSoundModePodcast => _activeSoundMode == SoundPresetMode.PodcastVoice;
-        public bool IsSoundModeNight => _activeSoundMode == SoundPresetMode.NightMode;
-
-        public bool IsBtStereoGuardActive =>
-            _btStereoGuard?.IsStereoProtectedActive == true ||
-            (_btStereoGuard?.IsEnabled == true && OutputDevices.Any(d => d.IsDefaultConsole && d.IsBluetooth));
-
-        public bool IsPublicSafeModeActive =>
-            _publicSafeMode?.IsPublicSafeActive == true ||
-            _publicSafeMode?.IsEnabled == true ||
-            (_publicSafeMode == null && _settings?.SoundLab?.PublicSafeModeEnabled == true);
-
-        public bool HasActiveSoundLabChips => IsBtStereoGuardActive || IsPublicSafeModeActive;
-
-        public ICommand SetSoundModeCommand { get; }
-        public ICommand RateOnStoreCommand { get; }
-
-        public void AttachSoundLabServices(
-            ISoundEnhancerService? soundEnhancer,
-            BluetoothStereoGuardService? btGuard = null,
-            PublicSafeModeService? publicSafe = null)
-        {
-            if (_soundEnhancer != null && _soundModeChangedHandler != null)
-            {
-                _soundEnhancer.ModeChanged -= _soundModeChangedHandler;
-            }
-            if (_btStereoGuard != null && _btStereoProtectedHandler != null)
-            {
-                _btStereoGuard.StereoProtected -= _btStereoProtectedHandler;
-            }
-            if (_publicSafeMode != null && _publicSafeTriggeredHandler != null)
-            {
-                _publicSafeMode.PublicSafeTriggered -= _publicSafeTriggeredHandler;
-            }
-
-            _soundEnhancer = soundEnhancer;
-            _soundModeChangedHandler = null;
-            _btStereoGuard = btGuard;
-            _btStereoProtectedHandler = null;
-            _publicSafeMode = publicSafe;
-            _publicSafeTriggeredHandler = null;
-
-            if (_soundEnhancer != null && !_disposed)
-            {
-                _activeSoundMode = _soundEnhancer.ActiveMode;
-                _soundModeChangedHandler = (_, mode) => _dispatcher(() =>
-                {
-                    if (_disposed) return;
-                    _activeSoundMode = mode;
-                    NotifySoundModeProperties();
-                });
-                _soundEnhancer.ModeChanged += _soundModeChangedHandler;
-            }
-            else if (Enum.TryParse<SoundPresetMode>(_settings?.SoundLab?.ActiveSoundMode, ignoreCase: true, out var parsed))
-            {
-                _activeSoundMode = parsed;
-            }
-
-            if (_btStereoGuard != null && !_disposed)
-            {
-                _btStereoProtectedHandler = (_, _) => _dispatcher(NotifySoundLabChips);
-                _btStereoGuard.StereoProtected += _btStereoProtectedHandler;
-            }
-
-            if (_publicSafeMode != null && !_disposed)
-            {
-                _publicSafeTriggeredHandler = (_, _) => _dispatcher(NotifySoundLabChips);
-                _publicSafeMode.PublicSafeTriggered += _publicSafeTriggeredHandler;
-            }
-
-            NotifySoundModeProperties();
-            NotifySoundLabChips();
-            RefreshFocusAndScenes();
-        }
-
-        public void SetSoundMode(SoundPresetMode mode)
-        {
-            if (_disposed) return;
-            _activeSoundMode = mode;
-
-            try
-            {
-                _soundEnhancer?.SetMode(mode);
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogSwallowed(ex);
-            }
-
-            if (_settings?.SoundLab != null)
-            {
-                _settings.SoundLab.ActiveSoundMode = mode.ToString();
-                try { SaveSettingsCallback?.Invoke(); }
-                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            }
-
-            NotifySoundModeProperties();
-        }
-
-        public void RequestRateOnStore()
-        {
-            if (_disposed) return;
-            if (RateOnStoreRequested != null)
-            {
-                RateOnStoreRequested.Invoke(this, EventArgs.Empty);
-                return;
-            }
-
-            try
-            {
-                Process.Start(new ProcessStartInfo($"ms-windows-store://review/?ProductId={StoreConstants.ProductId}")
-                {
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogSwallowed(ex);
-            }
-        }
-
-        public void RefreshThemeAdaptiveBrushes()
-        {
-            if (_disposed) return;
-            UpdateAlbumArtAdaptiveBrushes();
-            OnPropertyChanged(nameof(NowPlayingBorderBrush));
-            OnPropertyChanged(nameof(NowPlayingGlowBrush));
-            OnPropertyChanged(nameof(NowPlayingVisualizerBrush));
-        }
-
-        private void NotifySoundModeProperties()
-        {
-            OnPropertyChanged(nameof(ActiveSoundMode));
-            OnPropertyChanged(nameof(IsSoundModeOff));
-            OnPropertyChanged(nameof(IsSoundModeMusic));
-            OnPropertyChanged(nameof(IsSoundModeFps));
-            OnPropertyChanged(nameof(IsSoundModePodcast));
-            OnPropertyChanged(nameof(IsSoundModeNight));
-        }
-
-        private void NotifySoundLabChips()
-        {
-            OnPropertyChanged(nameof(IsBtStereoGuardActive));
-            OnPropertyChanged(nameof(IsPublicSafeModeActive));
-            OnPropertyChanged(nameof(HasActiveSoundLabChips));
-        }
-
-        private void UpdateAlbumArtAdaptiveBrushes()
-        {
-            bool isDark = ThemeManager.IsDarkTheme;
-            bool allowArtGlow = ShowAlbumArtVisualizer && HasNowPlayingArtwork;
-
-            if (allowArtGlow)
-            {
-                if (_cachedArtImage is System.Windows.Media.Imaging.BitmapSource bmp)
-                {
-                    _albumArtAccentColor = AlbumArtColorExtractor.ExtractDominantColor(bmp, isDark);
-                }
-                else if (_cachedArtBytes != null && _cachedArtBytes.Length > 0)
-                {
-                    _albumArtAccentColor = AlbumArtColorExtractor.ExtractDominantColor(_cachedArtBytes, isDark);
-                }
-                else
-                {
-                    _albumArtAccentColor = isDark ? AlbumArtColorExtractor.DefaultDarkAccent : AlbumArtColorExtractor.DefaultLightAccent;
-                }
-
-                var c = _albumArtAccentColor;
-                _nowPlayingVisualizerBrush = CreateFallbackBrush(c);
-                _nowPlayingBorderBrush = CreateFallbackBrush(System.Windows.Media.Color.FromArgb(isDark ? (byte)0x88 : (byte)0x66, c.R, c.G, c.B));
-
-                var glow = new System.Windows.Media.LinearGradientBrush(
-                    System.Windows.Media.Color.FromArgb(isDark ? (byte)0x30 : (byte)0x20, c.R, c.G, c.B),
-                    System.Windows.Media.Colors.Transparent,
-                    new System.Windows.Point(0, 0),
-                    new System.Windows.Point(1, 1));
-                glow.Freeze();
-                _nowPlayingGlowBrush = glow;
-            }
-            else
-            {
-                _albumArtAccentColor = isDark ? AlbumArtColorExtractor.DefaultDarkAccent : AlbumArtColorExtractor.DefaultLightAccent;
-                _nowPlayingVisualizerBrush = CreateFallbackBrush(_albumArtAccentColor);
-                _nowPlayingBorderBrush = null;
-                _nowPlayingGlowBrush = System.Windows.Media.Brushes.Transparent;
-            }
-        }
-
-        private static System.Windows.Media.SolidColorBrush CreateFallbackBrush(System.Windows.Media.Color color)
-        {
-            var brush = new System.Windows.Media.SolidColorBrush(color);
-            brush.Freeze();
-            return brush;
-        }
-
-        private void UpdateMiniVisualizerBars(float peak)
-        {
-            const double minH = 3.0;
-            const double maxH = 15.0;
-
-            if (!ShowNowPlayingVisualizer || peak <= 0.005f)
-            {
-                VisualizerBar1 = LerpBar(_visBar1, minH, 0.35);
-                VisualizerBar2 = LerpBar(_visBar2, minH, 0.35);
-                VisualizerBar3 = LerpBar(_visBar3, minH, 0.35);
-                VisualizerBar4 = LerpBar(_visBar4, minH, 0.35);
-                VisualizerBar5 = LerpBar(_visBar5, minH, 0.35);
-                return;
-            }
-
-            _visPhase++;
-            double energy = Math.Clamp(peak * 1.45, 0.16, 1.0);
-            double phase = _visPhase * 0.42;
-
-            VisualizerBar1 = LerpBar(_visBar1, minH + (maxH - minH) * energy * (0.50 + 0.30 * Math.Abs(Math.Sin(phase + 0.2))), 0.45);
-            VisualizerBar2 = LerpBar(_visBar2, minH + (maxH - minH) * energy * (0.65 + 0.32 * Math.Abs(Math.Sin(phase + 1.1))), 0.45);
-            VisualizerBar3 = LerpBar(_visBar3, minH + (maxH - minH) * energy * (0.72 + 0.28 * Math.Abs(Math.Sin(phase + 2.0))), 0.45);
-            VisualizerBar4 = LerpBar(_visBar4, minH + (maxH - minH) * energy * (0.62 + 0.32 * Math.Abs(Math.Sin(phase + 2.9))), 0.45);
-            VisualizerBar5 = LerpBar(_visBar5, minH + (maxH - minH) * energy * (0.48 + 0.30 * Math.Abs(Math.Sin(phase + 3.8))), 0.45);
-        }
-
-        private static double LerpBar(double current, double target, double factor)
-        {
-            double next = current + (target - current) * factor;
-            return Math.Abs(next - target) < 0.05 ? target : next;
-        }
-
-        private void ResetMiniVisualizerBars()
-        {
-            VisualizerBar1 = 3.0;
-            VisualizerBar2 = 3.0;
-            VisualizerBar3 = 3.0;
-            VisualizerBar4 = 3.0;
-            VisualizerBar5 = 3.0;
-        }
-
-        public void AttachNowPlaying(INowPlayingService? nowPlaying)
-        {
-            if (_nowPlaying != null && _nowPlayingChangedHandler != null)
-            {
-                _nowPlaying.Changed -= _nowPlayingChangedHandler;
-            }
-
-            _nowPlaying = nowPlaying;
-            _nowPlayingChangedHandler = null;
-
-            if (_nowPlaying != null && !_disposed)
-            {
-                _nowPlayingChangedHandler = (_, _) => _dispatcher(SyncNowPlaying);
-                _nowPlaying.Changed += _nowPlayingChangedHandler;
-            }
-
-            SyncNowPlaying();
-        }
-
-        public void SetPresentationPrivacyActive(bool isActive)
-        {
-            if (_isPresentationPrivacyActive == isActive) return;
-            _isPresentationPrivacyActive = isActive;
-            UpdateAlbumArtAdaptiveBrushes();
-            NotifyNowPlayingProperties();
-        }
-
-        public void SyncNowPlaying()
-        {
-            if (_disposed) return;
-            _currentMedia = _nowPlaying?.Current;
-
-            var art = _currentMedia?.Art;
-            if (art == null || art.Length == 0)
-            {
-                _cachedArtBytes = null;
-                _cachedArtImage = null;
-            }
-            else if (!AreArtBytesEqual(_cachedArtBytes, art))
-            {
-                _cachedArtBytes = art;
-                _cachedArtImage = DecodeArtwork(art);
-            }
-
-            UpdateAlbumArtAdaptiveBrushes();
-            NotifyNowPlayingProperties();
-        }
-
-        public async System.Threading.Tasks.Task TogglePlayPauseAsync()
-        {
-            if (_disposed || _nowPlaying == null) return;
-            try { await _nowPlaying.TogglePlayPauseAsync(); }
-            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-        }
-
-        public async System.Threading.Tasks.Task NextMediaAsync()
-        {
-            if (_disposed || _nowPlaying == null) return;
-            try { await _nowPlaying.NextAsync(); }
-            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-        }
-
-        public async System.Threading.Tasks.Task PreviousMediaAsync()
-        {
-            if (_disposed || _nowPlaying == null) return;
-            try { await _nowPlaying.PreviousAsync(); }
-            catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-        }
-
-        private void NotifyNowPlayingProperties()
-        {
-            OnPropertyChanged(nameof(IsPresentationPrivacyActive));
-            OnPropertyChanged(nameof(HasNowPlaying));
-            OnPropertyChanged(nameof(ShowNowPlaying));
-            OnPropertyChanged(nameof(NowPlayingTitle));
-            OnPropertyChanged(nameof(NowPlayingSubtitle));
-            OnPropertyChanged(nameof(IsMediaPlaying));
-            OnPropertyChanged(nameof(CanMediaPrevious));
-            OnPropertyChanged(nameof(CanMediaNext));
-            OnPropertyChanged(nameof(CanMediaPlayPause));
-            OnPropertyChanged(nameof(PlayPauseSymbol));
-            OnPropertyChanged(nameof(NowPlayingArtwork));
-            OnPropertyChanged(nameof(HasNowPlayingArtwork));
-            OnPropertyChanged(nameof(ShowNowPlayingPrivacyIcon));
-            OnPropertyChanged(nameof(ShowAlbumArtVisualizer));
-            OnPropertyChanged(nameof(ShowNowPlayingVisualizer));
-            OnPropertyChanged(nameof(NowPlayingBorderBrush));
-            OnPropertyChanged(nameof(NowPlayingGlowBrush));
-            OnPropertyChanged(nameof(NowPlayingVisualizerBrush));
-            OnPropertyChanged(nameof(SyncedLyricLine));
-            OnPropertyChanged(nameof(HasSyncedLyricLine));
-            OnPropertyChanged(nameof(IsFloatingLyricsPillEnabled));
-        }
-
-        private static bool AreArtBytesEqual(byte[]? a, byte[]? b)
-        {
-            if (ReferenceEquals(a, b)) return true;
-            if (a == null || b == null || a.Length != b.Length) return false;
-            return a.AsSpan().SequenceEqual(b.AsSpan());
-        }
-
-        private static System.Windows.Media.ImageSource? DecodeArtwork(byte[] bytes)
-        {
-            try
-            {
-                using var ms = new System.IO.MemoryStream(bytes);
-                var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                bmp.DecodePixelWidth = 84;
-                bmp.StreamSource = ms;
-                bmp.EndInit();
-                bmp.Freeze();
-                return bmp;
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogSwallowed(ex);
-                return null;
-            }
-        }
 
         // ---------- Module 1: Quick Profile Pill Selector (Pro) ----------
 
@@ -1134,10 +150,6 @@ namespace QuickAudioSwitcher.ViewModels
             if (_publicSafeMode != null && _publicSafeTriggeredHandler != null)
             {
                 _publicSafeMode.PublicSafeTriggered -= _publicSafeTriggeredHandler;
-            }
-            if (_syncedLyrics != null && _lyricsUpdatedHandler != null)
-            {
-                _syncedLyrics.LyricsUpdated -= _lyricsUpdatedHandler;
             }
 
             _profileManager = profileManager;
@@ -1240,172 +252,8 @@ namespace QuickAudioSwitcher.ViewModels
         public bool IsMixerTabActive => !IsCompactMode && _activeTabIndex == 1;
         public bool IsFocusTabActive => !IsCompactMode && _activeTabIndex == 2;
         public bool IsChatMixTabActive => !IsCompactMode && _activeTabIndex == 3;
-        public double PopupWindowWidth => IsCompactMode ? 356.0 : 412.0; // 336px compact / 392px full + 20px shadow margin
+        public double PopupWindowWidth => 360.0;
 
-        private string? _selectedChatMixGameKey;
-        private string? _selectedChatMixVoiceKey;
-        private bool _hasChatMixDuplicateWarning;
-
-        public string? SelectedChatMixGameKey
-        {
-            get => _selectedChatMixGameKey;
-            set
-            {
-                if (SetProperty(ref _selectedChatMixGameKey, value))
-                {
-                    ApplyChatMixPair();
-                }
-            }
-        }
-
-        public string? SelectedChatMixVoiceKey
-        {
-            get => _selectedChatMixVoiceKey;
-            set
-            {
-                if (SetProperty(ref _selectedChatMixVoiceKey, value))
-                {
-                    ApplyChatMixPair();
-                }
-            }
-        }
-
-        public bool HasChatMixDuplicateWarning
-        {
-            get => _hasChatMixDuplicateWarning;
-            private set => SetProperty(ref _hasChatMixDuplicateWarning, value);
-        }
-
-        public void EnsureChatMixPairSuggested()
-        {
-            if (_chatMixEngine is not ChatMixEngine engine) return;
-            if (!string.IsNullOrWhiteSpace(_selectedChatMixGameKey) || !string.IsNullOrWhiteSpace(_selectedChatMixVoiceKey)) return;
-            var (g, v) = engine.SuggestSessionPair();
-            _selectedChatMixGameKey = g;
-            _selectedChatMixVoiceKey = v;
-            OnPropertyChanged(nameof(SelectedChatMixGameKey));
-            OnPropertyChanged(nameof(SelectedChatMixVoiceKey));
-            ApplyChatMixPair();
-        }
-
-        private void ApplyChatMixPair()
-        {
-            if (_chatMixEngine is not ChatMixEngine engine) return;
-            bool ok = engine.SetSessionPair(_selectedChatMixGameKey, _selectedChatMixVoiceKey);
-            HasChatMixDuplicateWarning = !ok;
-            if (ok && _settings != null)
-            {
-                _settings.ChatMix.SelectedGameSessionKey = _selectedChatMixGameKey;
-                _settings.ChatMix.SelectedVoiceSessionKey = _selectedChatMixVoiceKey;
-            }
-        }
-
-        public bool IsCompactMode
-        {
-            get => _isCompactMode;
-            set
-            {
-                if (SetProperty(ref _isCompactMode, value))
-                {
-                    OnPropertyChanged(nameof(CompactModeIcon));
-                    OnPropertyChanged(nameof(CompactModeSymbol));
-                    OnPropertyChanged(nameof(CompactModeTooltip));
-                    OnPropertyChanged(nameof(ShowApplicationsSection));
-                    OnPropertyChanged(nameof(ShowDevicesTabContent));
-                    OnPropertyChanged(nameof(ShowProfilesInFlyout));
-                    OnPropertyChanged(nameof(IsDevicesTabActive));
-                    OnPropertyChanged(nameof(IsMixerTabActive));
-                    OnPropertyChanged(nameof(IsFocusTabActive));
-                    OnPropertyChanged(nameof(IsChatMixTabActive));
-                    OnPropertyChanged(nameof(PopupWindowWidth));
-                    if (_settings != null)
-                    {
-                        _settings.General.IsFlyoutCompactMode = value;
-                    }
-                }
-            }
-        }
-
-        public bool ShowApplicationsSection => !IsCompactMode;
-        public bool ShowProfilesInFlyout => !IsCompactMode && HasProfiles;
-        public string CompactModeIcon => IsCompactMode ? "↕️" : "↔️";
-        public Wpf.Ui.Controls.SymbolRegular CompactModeSymbol => IsCompactMode ? Wpf.Ui.Controls.SymbolRegular.ArrowMaximize24 : Wpf.Ui.Controls.SymbolRegular.ArrowMinimize24;
-        public string CompactModeTooltip => Loc.Get(IsCompactMode ? "Flyout_ExpandTooltip" : "Flyout_CompactTooltip");
-
-        public bool HasChatMix => _chatMixEngine != null;
-
-        public float ChatMixBalance
-        {
-            get => _cachedChatMixBalance;
-            set
-            {
-                if (Math.Abs(_cachedChatMixBalance - value) <= 0.0001f) return;
-                if (!EnsureFlyoutProFeature(ProFeature.ChatMix, "Pro_FeatureChatMix"))
-                {
-                    NotifyChatMixProperties();
-                    return;
-                }
-
-                _cachedChatMixBalance = value;
-                NotifyChatMixProperties();
-
-                if (_chatMixEngine == null || _disposed) return;
-
-                if (_applyVolumeSynchronously)
-                {
-                    try { _chatMixEngine.SetBalance(value); }
-                    catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                    return;
-                }
-
-                lock (_chatMixWriteLock)
-                {
-                    _pendingChatMixBalance = value;
-                    if (_chatMixWriterRunning) return;
-                    _chatMixWriterRunning = true;
-                }
-
-                System.Threading.Tasks.Task.Run(() =>
-                {
-                    while (true)
-                    {
-                        float target;
-                        lock (_chatMixWriteLock)
-                        {
-                            if (_disposed || !_pendingChatMixBalance.HasValue)
-                            {
-                                _chatMixWriterRunning = false;
-                                return;
-                            }
-                            target = _pendingChatMixBalance.Value;
-                            _pendingChatMixBalance = null;
-                        }
-                        try { _chatMixEngine.SetBalance(target); }
-                        catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                        System.Threading.Thread.Sleep(15);
-                    }
-                });
-            }
-        }
-
-        public int ChatMixGamePercent => (int)Math.Round(ChatMixEngine.CalculateScales(_cachedChatMixBalance).GameScale * 100f);
-
-        public int ChatMixChatPercent => (int)Math.Round(ChatMixEngine.CalculateScales(_cachedChatMixBalance).ChatScale * 100f);
-
-        public string ChatMixText => $"🎮 {ChatMixGamePercent}% · {ChatMixChatPercent}% 🎧";
-
-        public void ResetChatMix()
-        {
-            ChatMixBalance = 0.0f;
-        }
-
-        private void NotifyChatMixProperties()
-        {
-            OnPropertyChanged(nameof(ChatMixBalance));
-            OnPropertyChanged(nameof(ChatMixGamePercent));
-            OnPropertyChanged(nameof(ChatMixChatPercent));
-            OnPropertyChanged(nameof(ChatMixText));
-        }
 
         public bool IsSpatialAudioEnabled => _spatialAudioService?.IsSpatialAudioEnabled ?? false;
         public string SpatialAudioStatusText => Loc.Get(IsSpatialAudioEnabled ? "Flyout_SpatialOn" : "Flyout_SpatialOff");
@@ -1468,7 +316,7 @@ namespace QuickAudioSwitcher.ViewModels
         public bool IsAppFocusActive => _appFocusMixer?.IsFocusActive == true;
         public string FocusedAppDisplayName => _appFocusMixer?.FocusedDisplayName ?? "";
         public string FocusBannerText => IsAppFocusActive
-            ? string.Format(Loc.Get("Flyout_Apps_FocusingBanner"), FocusedAppDisplayName)
+            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Loc.Get("Flyout_Apps_FocusingBanner"), FocusedAppDisplayName)
             : "";
 
         public Action? SaveSettingsCallback { get; set; }
@@ -1486,8 +334,6 @@ namespace QuickAudioSwitcher.ViewModels
             {
                 _appFocusMixer.FocusStateChanged -= _focusStateChangedHandler;
             }
-
-            DisposeFocusAndScenes();
 
             _appFocusMixer = appFocusMixer;
             _focusStateChangedHandler = null;
@@ -1766,6 +612,18 @@ namespace QuickAudioSwitcher.ViewModels
             _chatMixEngine = chatMixEngine;
             SaveSettingsCallback = saveSettings;
 
+            _masterVolumeWriter = new CoalescedBackgroundWriter<string, float>(
+                (id, vol) => { if (!_disposed) ApplyMasterVolume(id, vol); },
+                debounceMs: 15,
+                comparer: StringComparer.OrdinalIgnoreCase);
+            _sessionVolumeWriter = new CoalescedBackgroundWriter<string, float>(
+                (key, vol) => { if (!_disposed) _sessionService.SetSessionVolume(key, vol); },
+                debounceMs: 15,
+                comparer: StringComparer.OrdinalIgnoreCase);
+            _chatMixWriter = new CoalescedBackgroundWriter<int, float>(
+                (_, bal) => { if (!_disposed) _chatMixEngine?.SetBalance(bal); },
+                debounceMs: 15);
+
             HideSessionCommand = new RelayCommand(param =>
             {
                 if (param is string key && !string.IsNullOrWhiteSpace(key))
@@ -1820,7 +678,6 @@ namespace QuickAudioSwitcher.ViewModels
                     SetSoundMode(parsed);
                 }
             });
-            ToggleFloatingLyricsPillCommand = new RelayCommand(ToggleFloatingLyricsPill);
             RateOnStoreCommand = new RelayCommand(RequestRateOnStore);
 
             if (_settings != null)
@@ -1924,8 +781,12 @@ namespace QuickAudioSwitcher.ViewModels
             _sessionService.SessionVolumeChanged += OnSessionVolumeChanged;
             _routingService.ProcessRouteChanged += OnProcessRouteChanged;
 
-            AttachAppFocusMixer(appFocusMixer ?? (Application.Current as App)?.AppFocusMixer);
+            if (appFocusMixer != null)
+            {
+                AttachAppFocusMixer(appFocusMixer);
+            }
             InitializeFocusAndScenes();
+            InitializeQuickSettings();
 
             Refresh();
         }
@@ -1948,137 +809,6 @@ namespace QuickAudioSwitcher.ViewModels
         }
 
         // ─── v5.2.4: 4-Step Interactive Flyout Tour Guide ────────────────────────────
-        public const int TotalTourSteps = 4;
-
-        private bool _isTourActive;
-        private int _tourStep = 1;
-
-        public bool IsTourActive
-        {
-            get => _isTourActive;
-            private set
-            {
-                if (SetProperty(ref _isTourActive, value))
-                {
-                    NotifyTourProperties();
-                }
-            }
-        }
-
-        public int TourStep
-        {
-            get => _tourStep;
-            private set
-            {
-                int clamped = Math.Clamp(value, 1, TotalTourSteps);
-                if (SetProperty(ref _tourStep, clamped))
-                {
-                    SyncTabForTourStep(clamped);
-                    NotifyTourProperties();
-                }
-            }
-        }
-
-        public string TourStepBadgeText => Loc.Format("Tour_StepBadge", _tourStep, TotalTourSteps);
-
-        public string TourTitle => _tourStep switch
-        {
-            1 => Loc.Get("Tour_Step1Title"),
-            2 => Loc.Get("Tour_Step2Title"),
-            3 => Loc.Get("Tour_Step3Title"),
-            _ => Loc.Get("Tour_Step4Title")
-        };
-
-        public string TourBody => _tourStep switch
-        {
-            1 => Loc.Get("Tour_Step1Body"),
-            2 => Loc.Get("Tour_Step2Body"),
-            3 => Loc.Get("Tour_Step3Body"),
-            _ => Loc.Get("Tour_Step4Body")
-        };
-
-        public Wpf.Ui.Controls.SymbolRegular TourIcon => _tourStep switch
-        {
-            1 => Wpf.Ui.Controls.SymbolRegular.Speaker224,
-            2 => Wpf.Ui.Controls.SymbolRegular.SoundWaveCircle24,
-            3 => Wpf.Ui.Controls.SymbolRegular.Target24,
-            _ => Wpf.Ui.Controls.SymbolRegular.Headphones24
-        };
-
-        public bool CanTourGoBack => _tourStep > 1;
-        public bool IsTourLastStep => _tourStep >= TotalTourSteps;
-        public bool ShowTourBluetoothPreview => _isTourActive && _tourStep == 4;
-        public string TourNextButtonText => IsTourLastStep ? Loc.Get("Tour_Finish") : Loc.Get("Tour_Next");
-
-        public void StartInteractiveTour()
-        {
-            if (IsCompactMode)
-            {
-                IsCompactMode = false;
-            }
-            _tourStep = 1;
-            _isTourActive = true;
-            SyncTabForTourStep(1);
-            OnPropertyChanged(nameof(IsTourActive));
-            OnPropertyChanged(nameof(TourStep));
-            NotifyTourProperties();
-        }
-
-        public void NextTourStep()
-        {
-            if (!_isTourActive) return;
-            if (_tourStep < TotalTourSteps)
-            {
-                TourStep = _tourStep + 1;
-            }
-            else
-            {
-                StopInteractiveTour(markCompleted: true);
-            }
-        }
-
-        public void PrevTourStep()
-        {
-            if (!_isTourActive || _tourStep <= 1) return;
-            TourStep = _tourStep - 1;
-        }
-
-        public void StopInteractiveTour(bool markCompleted = true)
-        {
-            if (markCompleted && _settings != null && !_settings.General.HasCompletedFlyoutTour)
-            {
-                _settings.General.HasCompletedFlyoutTour = true;
-                try { SaveSettingsCallback?.Invoke(); }
-                catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-            }
-            IsTourActive = false;
-        }
-
-        private void SyncTabForTourStep(int step)
-        {
-            // Step 3 showcases the Supercharged Per-App Mixer (Apps tab = 1); all other steps use Devices tab = 0.
-            ActiveTabIndex = step == 3 ? 1 : 0;
-        }
-
-        private void NotifyTourLocalizationChanged()
-        {
-            if (_isTourActive)
-            {
-                NotifyTourProperties();
-            }
-        }
-
-        private void NotifyTourProperties()
-        {
-            OnPropertyChanged(nameof(TourStepBadgeText));
-            OnPropertyChanged(nameof(TourTitle));
-            OnPropertyChanged(nameof(TourBody));
-            OnPropertyChanged(nameof(TourIcon));
-            OnPropertyChanged(nameof(CanTourGoBack));
-            OnPropertyChanged(nameof(IsTourLastStep));
-            OnPropertyChanged(nameof(ShowTourBluetoothPreview));
-            OnPropertyChanged(nameof(TourNextButtonText));
-        }
 
         public void UpdatePeakMeters()
         {
@@ -2213,8 +943,7 @@ namespace QuickAudioSwitcher.ViewModels
             }
         }
 
-        private readonly Dictionary<string, float> _pendingSessionWrites = new(StringComparer.OrdinalIgnoreCase);
-        private bool _sessionWriterRunning;
+        private readonly CoalescedBackgroundWriter<string, float> _sessionVolumeWriter;
 
         /// <summary>Per-app volume (Free): instant UI, coalesced background COM writes (latest value per app wins).</summary>
         public void SetSessionVolume(string groupKey, float linear)
@@ -2232,36 +961,7 @@ namespace QuickAudioSwitcher.ViewModels
                 return;
             }
 
-            lock (_volumeWriteLock)
-            {
-                _pendingSessionWrites[groupKey] = linear;
-                if (_sessionWriterRunning) return;
-                _sessionWriterRunning = true;
-            }
-
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                while (true)
-                {
-                    KeyValuePair<string, float>[] batch;
-                    lock (_volumeWriteLock)
-                    {
-                        if (_disposed || _pendingSessionWrites.Count == 0)
-                        {
-                            _sessionWriterRunning = false;
-                            return;
-                        }
-                        batch = _pendingSessionWrites.ToArray();
-                        _pendingSessionWrites.Clear();
-                    }
-                    foreach (var (key, value) in batch)
-                    {
-                        try { _sessionService.SetSessionVolume(key, value); }
-                        catch (Exception ex) { DiagnosticLogger.Instance.LogSwallowed(ex); }
-                    }
-                    System.Threading.Thread.Sleep(15);
-                }
-            });
+            _sessionVolumeWriter.Enqueue(groupKey, linear);
         }
 
         public void SetSessionMute(string groupKey, bool isMuted)
@@ -2300,6 +1000,7 @@ namespace QuickAudioSwitcher.ViewModels
             NotifySoundModeProperties();
             NotifySoundLabChips();
             RefreshFocusAndScenes();
+            NotifyQuickSettingsRefreshed();
         }
 
         private void OnDevicesChanged(object? sender, EventArgs e)
@@ -2431,6 +1132,7 @@ namespace QuickAudioSwitcher.ViewModels
                 RefreshDualOutputOptions();
                 OnPropertyChanged(nameof(HasNoInputDevices));
                 NotifySoundLabChips();
+                NotifyQuickSettingsRefreshed();
 
                 if (AlwaysShowAudioFormat)
                 {
@@ -2502,9 +1204,7 @@ namespace QuickAudioSwitcher.ViewModels
 
         // ---------- master volume: instant UI, coalesced COM writes ----------
 
-        private readonly object _volumeWriteLock = new();
-        private (string DeviceId, float Volume)? _pendingVolumeWrite;
-        private bool _volumeWriterRunning;
+        private readonly CoalescedBackgroundWriter<string, float> _masterVolumeWriter;
         private bool _refreshDeferredWhileAdjusting;
         private bool _isUserAdjustingVolume;
 
@@ -2532,39 +1232,7 @@ namespace QuickAudioSwitcher.ViewModels
                 return;
             }
 
-            lock (_volumeWriteLock)
-            {
-                _pendingVolumeWrite = (deviceId, volume);
-                if (_volumeWriterRunning) return;
-                _volumeWriterRunning = true;
-            }
-
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                while (true)
-                {
-                    (string DeviceId, float Volume) next;
-                    lock (_volumeWriteLock)
-                    {
-                        if (_disposed || _pendingVolumeWrite == null)
-                        {
-                            _volumeWriterRunning = false;
-                            return;
-                        }
-                        next = _pendingVolumeWrite.Value;
-                        _pendingVolumeWrite = null;
-                    }
-                    try
-                    {
-                        ApplyMasterVolume(next.DeviceId, next.Volume);
-                    }
-                    catch (Exception ex)
-                    {
-                        DiagnosticLogger.Instance.LogSwallowed(ex);
-                    }
-                    System.Threading.Thread.Sleep(15); // ~60 writes/s max; intermediate values are skipped
-                }
-            });
+            _masterVolumeWriter.Enqueue(deviceId, volume);
         }
 
         private void ApplyMasterVolume(string deviceId, float volume)
@@ -2852,16 +1520,15 @@ namespace QuickAudioSwitcher.ViewModels
             {
                 _publicSafeMode.PublicSafeTriggered -= _publicSafeTriggeredHandler;
             }
-            if (_syncedLyrics != null && _lyricsUpdatedHandler != null)
-            {
-                _syncedLyrics.LyricsUpdated -= _lyricsUpdatedHandler;
-            }
             if (_appFocusMixer != null && _focusStateChangedHandler != null)
             {
                 _appFocusMixer.FocusStateChanged -= _focusStateChangedHandler;
             }
 
-            DisposeFocusAndScenes();
+            DisposeFocusServices();
+            _masterVolumeWriter.Dispose();
+            _sessionVolumeWriter.Dispose();
+            _chatMixWriter.Dispose();
 
             _cachedArtBytes = null;
             _cachedArtImage = null;
@@ -2870,13 +1537,16 @@ namespace QuickAudioSwitcher.ViewModels
             OutputDevices.Clear();
             InputDevices.Clear();
             MasterPlaybackRoutes.Clear();
+            GC.SuppressFinalize(this);
         }
 
-        // Partial hooks implemented in FlyoutViewModel.Focus.cs & FlyoutViewModel.Scenes.cs
+        // Partial hooks implemented in FlyoutViewModel.Focus.cs
         partial void InitializeFocusAndScenes();
         partial void RefreshFocusAndScenes();
         partial void NotifyFocusAndScenesLocalizationChanged();
         partial void NotifyFocusAndScenesLicenseChanged();
-        partial void DisposeFocusAndScenes();
+        partial void DisposeFocusServices();
+        partial void InitializeQuickSettings();
+        partial void NotifyQuickSettingsRefreshed();
     }
 }

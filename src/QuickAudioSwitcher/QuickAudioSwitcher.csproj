@@ -14,7 +14,7 @@
     <Platforms>x64;AnyCPU</Platforms>
 
     <!-- Version/Company/Copyright come from Directory.Build.props -->
-    <Description>SoundBar — macOS-inspired audio switcher and per-app volume mixer for Windows 10/11</Description>
+    <Description>SoundBar — lightweight gamer &amp; office audio utility, device switcher, and Rust DSP equalizer for Windows 10/11</Description>
 
     <!-- MSIX Packaging -->
     <EnableMsixTooling>true</EnableMsixTooling>
@@ -53,6 +53,15 @@
     <ProjectReference Include="..\QuickAudioSwitcher.Core\QuickAudioSwitcher.Core.csproj" />
   </ItemGroup>
 
+  <!-- Native zero-GC Rust DSP engine (10-band EQ + FxSound macros + RNNoise 48 kHz AI mic) -->
+  <ItemGroup>
+    <None Include="..\..\native\soundbar_dsp\target\x86_64-pc-windows-msvc\release\soundbar_dsp.dll"
+          Link="soundbar_dsp.dll"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          Condition="Exists('..\..\native\soundbar_dsp\target\x86_64-pc-windows-msvc\release\soundbar_dsp.dll')" />
+  </ItemGroup>
+
   <!-- Step C: Exclude cold/rarely-hit framework assemblies from ReadyToRun native codegen -->
   <ItemGroup>
     <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
@@ -82,8 +91,16 @@
         '%(Filename)' == 'Microsoft.VisualBasic.Forms' or
         '%(Filename)' == 'Microsoft.VisualBasic.Forms.resources' or
         '%(Filename)' == 'Microsoft.VisualBasic' or
+        '%(Filename)' == 'Microsoft.VisualBasic.Core' or
         '%(Filename)' == 'System.Design' or
         '%(Filename)' == 'System.Drawing.Design' or
+        '%(Filename)' == 'System.Net.Http' or
+        '%(Filename)' == 'System.Net.Http.Json' or
+        '%(Filename)' == 'System.Net.Quic' or
+        '%(Filename)' == 'msquic' or
+        '%(Filename)' == 'System.Data.Common' or
+        '%(Filename)' == 'System.DirectoryServices' or
+        '%(Filename)' == 'Microsoft.CSharp' or
         '%(Filename)' == 'createdump' or
         '%(Filename)' == 'mscordbi' or
         '%(Filename)' == 'mscordaccore' or

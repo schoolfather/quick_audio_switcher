@@ -679,6 +679,7 @@ namespace QuickAudioSwitcher.Core.Services
             }
 
             _audioSessionService.SessionVolumeChanged -= OnSessionVolumeChanged;
+            GC.SuppressFinalize(this);
         }
     }
 }

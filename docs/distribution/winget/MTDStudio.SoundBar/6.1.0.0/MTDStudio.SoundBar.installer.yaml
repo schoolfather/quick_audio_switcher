@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+
+PackageIdentifier: MTDStudio.SoundBar
+PackageVersion: 6.1.0.0
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.19041.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: QuickAudioSwitcher.exe
+  PortableCommandAlias: soundbar
+Commands:
+- soundbar
+UpgradeBehavior: install
+ReleaseDate: 2026-12-31
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/schoolfather/quick_audio_switcher/releases/download/v6.1.0/SoundBar_6.1.0.0_win-x64_portable.zip
+  InstallerSha256: 0059A72B66FF135204CE630A4A68BEE5787083854C65E6188E97CA5C865A332D
+ManifestType: installer
+ManifestVersion: 1.6.0

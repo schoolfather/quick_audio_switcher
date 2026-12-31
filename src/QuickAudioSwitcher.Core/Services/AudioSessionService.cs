@@ -315,7 +315,7 @@ namespace QuickAudioSwitcher.Core.Services
                                     if (!AudioHResults.IsSuccess(regHr))
                                     {
                                         LogComFailure("RegisterSessionNotification", regHr);
-                                        try { Marshal.ReleaseComObject(manager); } catch { }
+                                        ComHelper.SafeRelease(manager);
                                     }
                                     else
                                     {
@@ -329,7 +329,7 @@ namespace QuickAudioSwitcher.Core.Services
                             }
                             finally
                             {
-                                try { Marshal.ReleaseComObject(device); } catch { }
+                                ComHelper.SafeRelease(device);
                             }
                         }
                     }
@@ -406,7 +406,7 @@ namespace QuickAudioSwitcher.Core.Services
                         // v5.0.1 (EarTrumpet-inspired): prune zombie sessions whose owning process has already exited.
                         if (IsZombieSession(pid, isSystemSounds))
                         {
-                            _processInfoCache.TryRemove(pid, out _);
+                            ProcessLivenessProbe.InvalidateProcessInfo(pid);
                             continue;
                         }
 
@@ -499,7 +499,7 @@ namespace QuickAudioSwitcher.Core.Services
                     {
                         if (!ownershipTransferred && sessionControl != null)
                         {
-                            try { Marshal.ReleaseComObject(sessionControl); } catch { }
+                            ComHelper.SafeRelease(sessionControl);
                         }
                     }
                 }
@@ -523,7 +523,7 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 if (sessionEnum != null)
                 {
-                    try { Marshal.ReleaseComObject(sessionEnum); } catch { }
+                    ComHelper.SafeRelease(sessionEnum);
                 }
             }
         }
@@ -931,193 +931,23 @@ namespace QuickAudioSwitcher.Core.Services
             {
                 if (newSession != null)
                 {
-                    try { Marshal.ReleaseComObject(newSession); } catch { }
+                    ComHelper.SafeRelease(newSession);
                 }
             }
             return AudioHResults.S_OK;
         }
 
-        private static readonly ConcurrentDictionary<int, (string ProcName, string DispName, string? IconPath)> _processInfoCache = new();
-        private static readonly ConcurrentDictionary<int, (bool IsAlive, long CheckedAtTickMs)> _processLivenessCache = new();
-        private const long ProcessLivenessCacheTtlMs = 2000;
-        private const int ERROR_ACCESS_DENIED = 5;
-        private const int ERROR_INVALID_PARAMETER = 87;
+        public static bool IsZombieSession(int pid, bool isSystemSounds, Func<int, bool>? isAliveProbe = null) =>
+            ProcessLivenessProbe.IsZombieSession(pid, isSystemSounds, isAliveProbe);
 
-        /// <summary>
-        /// Returns true when a non-system audio session belongs to a process that has already exited (zombie session).
-        /// Accepts an optional probe for deterministic unit testing.
-        /// </summary>
-        public static bool IsZombieSession(int pid, bool isSystemSounds, Func<int, bool>? isAliveProbe = null)
-        {
-            if (isSystemSounds || pid <= 0) return false;
-            return !(isAliveProbe ?? IsProcessAlive)(pid);
-        }
+        public static void ClearProcessLivenessCache() => ProcessLivenessProbe.ClearProcessLivenessCache();
 
-        /// <summary>
-        /// Clears the short-lived PID liveness cache (used by tests and diagnostics).
-        /// </summary>
-        public static void ClearProcessLivenessCache() => _processLivenessCache.Clear();
+        public static bool IsProcessAlive(int pid) => ProcessLivenessProbe.IsProcessAlive(pid);
 
-        /// <summary>
-        /// Checks whether a process with the given PID is still running, using a short-lived cache
-        /// (2 s TTL) and disposing all <see cref="Process"/> / kernel handles cleanly.
-        /// Access-denied (elevated/protected) processes are conservatively treated as alive.
-        /// </summary>
-        public static bool IsProcessAlive(int pid)
-        {
-            if (pid <= 0) return false;
+        private static (string ProcName, string DispName, string? IconPath) ResolveProcessInfo(int pid) =>
+            ProcessLivenessProbe.ResolveProcessInfo(pid);
 
-            long now = Environment.TickCount64;
-            if (_processLivenessCache.TryGetValue(pid, out var cached) &&
-                now - cached.CheckedAtTickMs < ProcessLivenessCacheTtlMs)
-            {
-                return cached.IsAlive;
-            }
-
-            bool alive = ProbeProcessAlive(pid);
-
-            if (_processLivenessCache.Count > 512)
-            {
-                _processLivenessCache.Clear();
-            }
-            _processLivenessCache[pid] = (alive, now);
-            return alive;
-        }
-
-        private static bool ProbeProcessAlive(int pid)
-        {
-            try
-            {
-                using var proc = Process.GetProcessById(pid);
-                try
-                {
-                    return !proc.HasExited;
-                }
-                catch (System.ComponentModel.Win32Exception)
-                {
-                    // Protected/elevated process: Process.HasExited requires higher access; fall back to limited query.
-                    return ProbeProcessAliveViaKernel(pid);
-                }
-                catch (InvalidOperationException)
-                {
-                    return false;
-                }
-            }
-            catch (ArgumentException)
-            {
-                // Process with this PID is not running.
-                return false;
-            }
-            catch (InvalidOperationException)
-            {
-                return false;
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.Instance.LogSwallowed(ex);
-                return true;
-            }
-        }
-
-        private static bool ProbeProcessAliveViaKernel(int pid)
-        {
-            nint hProcess = Win32Native.OpenProcess(Win32Native.PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
-            if (hProcess != nint.Zero)
-            {
-                Win32Native.CloseHandle(hProcess);
-                return true;
-            }
-
-            int err = Marshal.GetLastWin32Error();
-            if (err == ERROR_INVALID_PARAMETER)
-            {
-                return false;
-            }
-            // ERROR_ACCESS_DENIED or other transient kernel error: never falsely prune a live protected process.
-            return err == ERROR_ACCESS_DENIED || true;
-        }
-
-        private static (string ProcName, string DispName, string? IconPath) ResolveProcessInfo(int pid)
-        {
-            if (pid <= 0) return ($"process_{pid}", $"process_{pid}", null);
-
-            if (_processInfoCache.TryGetValue(pid, out var cached))
-            {
-                return cached;
-            }
-
-            string procName = $"process_{pid}";
-            string dispName = procName;
-            string? iconPath = null;
-
-            try
-            {
-                // Query image path using PROCESS_QUERY_LIMITED_INFORMATION
-                // Safe kernel query: works on protected/elevated processes, zero window messages, never hangs.
-                nint hProcess = Win32Native.OpenProcess(Win32Native.PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
-                if (hProcess != nint.Zero)
-                {
-                    try
-                    {
-                        var sb = new System.Text.StringBuilder(1024);
-                        uint size = (uint)sb.Capacity;
-                        if (Win32Native.QueryFullProcessImageName(hProcess, 0, sb, ref size))
-                        {
-                            iconPath = sb.ToString();
-                        }
-                    }
-                    finally
-                    {
-                        Win32Native.CloseHandle(hProcess);
-                    }
-                }
-
-                if (!string.IsNullOrEmpty(iconPath))
-                {
-                    procName = System.IO.Path.GetFileNameWithoutExtension(iconPath).ToLowerInvariant();
-                    dispName = System.IO.Path.GetFileNameWithoutExtension(iconPath);
-
-                    if (System.IO.File.Exists(iconPath))
-                    {
-                        try
-                        {
-                            var fvi = System.Diagnostics.FileVersionInfo.GetVersionInfo(iconPath);
-                            if (!string.IsNullOrWhiteSpace(fvi.FileDescription))
-                            {
-                                dispName = fvi.FileDescription;
-                            }
-                        }
-                        catch (System.Exception swallowedEx6) { QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx6); }
-                    }
-                }
-                else
-                {
-                    using var proc = Process.GetProcessById(pid);
-                    procName = proc.ProcessName.ToLowerInvariant();
-                    dispName = proc.ProcessName;
-                }
-            }
-            catch (System.Exception swallowedEx11)
-            {
-                QuickAudioSwitcher.Core.Services.DiagnosticLogger.Instance.LogSwallowed(swallowedEx11);
-                // Process protected or terminated
-            }
-
-            if (_processInfoCache.Count > 256)
-            {
-                _processInfoCache.Clear();
-            }
-
-            var result = (procName, dispName, iconPath);
-            _processInfoCache[pid] = result;
-            return result;
-        }
-
-        private static string? ResolveProcessName(int pid)
-        {
-            if (pid <= 0) return null;
-            return ResolveProcessInfo(pid).ProcName;
-        }
+        private static string? ResolveProcessName(int pid) => ProcessLivenessProbe.ResolveProcessName(pid);
 
         public void Dispose()
         {

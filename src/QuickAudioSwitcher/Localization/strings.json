@@ -147,70 +147,6 @@
   "en": "Output: system default",
   "vi": "Định tuyến: Mặc định hệ thống (System Default)"
  },
- "MicPill_DisableClickThrough": {
-  "en": "Disable click-through (allow dragging)",
-  "vi": "Tắt chế độ Click-Through (Mở khóa kéo thả)"
- },
- "MicPill_EnableClickThrough": {
-  "en": "Enable click-through (game mode)",
-  "vi": "Bật chế độ Click-Through (Game Mode)"
- },
- "MicPill_ResetPosition": {
-  "en": "Reset position (bottom right)",
-  "vi": "Đặt lại vị trí (Góc dưới phải)"
- },
- "MicPill_Collapse": {
-  "en": "Collapse (compact)",
-  "vi": "Thu gọn"
- },
- "MicPill_Expand": {
-  "en": "Expand",
-  "vi": "Phóng ra"
- },
- "MicPill_ZoomIn": {
-  "en": "Zoom in (+)",
-  "vi": "Phóng to (+)"
- },
- "MicPill_ZoomOut": {
-  "en": "Zoom out (-)",
-  "vi": "Thu nhỏ (-)"
- },
- "MicPill_ZoomReset": {
-  "en": "Reset size (100%)",
-  "vi": "Kích thước mặc định (100%)"
- },
- "StreamerHud_Collapse": {
-  "en": "Collapse HUD",
-  "vi": "Thu gọn"
- },
- "StreamerHud_Expand": {
-  "en": "Expand HUD",
-  "vi": "Phóng ra"
- },
- "StreamerHud_ResetPosition": {
-  "en": "Reset position (bottom right)",
-  "vi": "Đặt lại vị trí (Góc dưới phải)"
- },
- "StreamerHud_LockClickThrough": {
-  "en": "Lock click-through mode",
-  "vi": "Khóa chế độ click-through"
- },
- "StreamerHud_UnlockClickThrough": {
-  "en": "Unlock click-through (Hold Ctrl to click)",
-  "vi": "Mở khóa click-through (Giữ Ctrl để bấm)"
- },
- "MicPill_Hide": {
-  "en": "Hide this widget",
-  "vi": "Ẩn Widget này"
- },
- "MicPill_OpenSettings": {
-  "en": "Open audio settings...",
-  "vi": "Mở Cài đặt âm thanh..."
- },
- "MicPill_ClickThroughActive": {
-  "en": "Click-through is on (game mode)",
-  "vi": "Chế độ click-through đang bật (Game Mode)"
- },
  "Pro_Title": {
   "en": "QAS Pro",
   "vi": "QAS Pro"
@@ -1150,14 +1086,6 @@
  "Flyout_ProPitch": {
   "en": "Auto-switching, per-app output and more",
   "vi": "Tự động chuyển thiết bị, định tuyến từng app và hơn thế"
- },
- "MicPill_Muted": {
-  "en": "Mic muted",
-  "vi": "Mic đã tắt"
- },
- "MicPill_Live": {
-  "en": "Mic on",
-  "vi": "Mic đang bật"
  },
  "Paywall_B1Title": {
   "en": "Per-app mixer, routing & Chat-Mix",

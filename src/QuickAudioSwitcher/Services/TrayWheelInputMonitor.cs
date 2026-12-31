@@ -40,13 +40,6 @@ namespace QuickAudioSwitcher.Services
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct POINT
-        {
-            public int X;
-            public int Y;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
         private struct NOTIFYICONIDENTIFIER
         {
             public uint cbSize;
@@ -360,7 +353,7 @@ namespace QuickAudioSwitcher.Services
                     return;
                 }
 
-                if (!GetCursorPos(out var pt))
+                if (!Win32Native.GetCursorPos(out var pt))
                 {
                     return;
                 }
@@ -443,10 +436,6 @@ namespace QuickAudioSwitcher.Services
             ref byte pData,
             ref uint pcbSize,
             uint cbSizeHeader);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetCursorPos(out POINT lpPoint);
 
         [DllImport("shell32.dll")]
         private static extern int Shell_NotifyIconGetRect(ref NOTIFYICONIDENTIFIER identifier, out RECT iconLocation);

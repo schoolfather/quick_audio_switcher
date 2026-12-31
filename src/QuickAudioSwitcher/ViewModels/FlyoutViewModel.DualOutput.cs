@@ -9,14 +9,6 @@ using QuickAudioSwitcher.Localization;
 
 namespace QuickAudioSwitcher.ViewModels
 {
-    public sealed class DualOutputOptionItem
-    {
-        public string Id { get; init; } = "";
-        public string DisplayName { get; init; } = "";
-        public bool IsBluetooth { get; init; }
-        public override string ToString() => DisplayName;
-    }
-
     public partial class FlyoutViewModel
     {
         private IDualOutputEngine? _dualOutputEngine;
